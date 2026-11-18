@@ -901,6 +901,25 @@ detect_cmds() {
   elif [ -f "$repo/Makefile" ]; then
     if grep -qE '^build:' "$repo/Makefile"; then DETECT_INSTALL="make build"
     else DETECT_INSTALL="make verify"; fi
+  # QA-BUNKER-117 (2026-11-18): a requirements.txt-only Python repo (no
+  # pyproject.toml / setup.py / setup.cfg / package.json / Cargo.toml / Makefile)
+  # matched NO arm and fell through to the no-op `echo no-standard-install-path`,
+  # so fresh-install graded OK while the agent installed ZERO deps and every
+  # suite leg then died 'No module named pytest' (or a bare ImportError) against
+  # the system interpreter — the dependencies the repo declares were never
+  # provisioned, and a cd into the synced tree cannot conjure them.
+  # The arm sits LAST in the ladder on purpose: any repo that already owns an
+  # install story (go / pnpm / npm / pyproject / cargo / make) keeps it
+  # byte-for-byte, so only repos that previously hit the no-op fallback change.
+  # It targets the SAME ~/tools/venv the toolchain-bootstrap cell and the pytest
+  # runner arms use, and mirrors that cell's idempotency: create the venv only
+  # when the interpreter is absent, then run `pip install -r` on EVERY call. `&&`
+  # chains the two steps, so a pip that exits non-zero IS the fresh-install rc —
+  # fail-closed, never a silent OK (no `|| true`, no fallback installer).
+  # ~/tools (not $HOME/tools) is deliberate: this string is baked host-side and
+  # executed on the AGENT, whose home is the bunker agent's, not this host's.
+  elif [ -f "$repo/requirements.txt" ]; then
+    DETECT_INSTALL="{ [ -x ~/tools/venv/bin/python ] || python3 -m venv ~/tools/venv; } && ~/tools/venv/bin/python -m pip install -r requirements.txt"
   else DETECT_INSTALL="echo no-standard-install-path"
   fi
   fi
@@ -959,6 +978,20 @@ detect_cmds() {
   # ci-pass OK in 57ms with zero tests run while the repo carries 210 tests.
   # If pytest itself is absent (both PATH and venv) the suite NEVER RAN
   # and native_runner_missing grades UNVERIFIED (honest), never OK.
+  # QA-BUNKER-117 (2026-11-18): a requirements.txt repo carrying a pytest marker
+  # must run its suite through the venv the install arm just provisioned. The two
+  # generic pytest arms below bake "$HOME/tools/venv/bin/pytest" — THIS HOST's
+  # path — into a script that executes on the AGENT (whose home is the bunker
+  # agent's), so on the agent that path does not exist and the only pytest ever
+  # resolved was the system interpreter's: 'No module named pytest' on a fresh
+  # agent, every suite leg dead for an environment gap. Emit the agent-relative
+  # venv interpreter (bash expands ~ on the agent) and let the repo's own deps —
+  # installed by the QA-BUNKER-117 install arm into the same venv — be importable.
+  # A repo WITHOUT requirements.txt never reaches this arm, so the existing
+  # pyproject / pytest.ini selection is untouched.
+  elif [ -f "$repo/requirements.txt" ] && { [ -f "$repo/pytest.ini" ] || [ -f "$repo/conftest.py" ]; }; then
+    # shellcheck disable=SC2088  # intentional: the literal ~ expands on the AGENT
+    native_cmd='~/tools/venv/bin/python -m pytest -q'
   elif [ -f "$repo/pytest.ini" ] || [ -f "$repo/conftest.py" ]; then
     if ! command -v pytest >/dev/null 2>&1 && [ -x "$HOME/tools/venv/bin/pytest" ]; then
       native_cmd="$HOME/tools/venv/bin/pytest -x -q"
@@ -1906,7 +1939,13 @@ if [ -f package.json ] && ! command -v node >/dev/null 2>&1 && [ ! -x ~/tools/no
     && cell toolchain-bootstrap OK "node v22.22.3 installed (~/tools/node)" \
     || cell toolchain-bootstrap FAIL "\$(tail -2 \$LOGD/toolchain.log)"
 fi
-if [ -f pyproject.toml ] && [ ! -x ~/tools/venv/bin/python ]; then
+if { [ -f pyproject.toml ] || [ -f requirements.txt ]; } && [ ! -x ~/tools/venv/bin/python ]; then
+  # QA-BUNKER-117 (2026-11-18): the gate also arms for a requirements.txt-only
+  # repo. Without it such a repo got NO venv at all (the install arm is the only
+  # other creator) and the suite-adjacent cells ran against the system
+  # interpreter, where the harness runner (pytest) and the repo's declared deps
+  # are absent — 'No module named pytest' on every leg. Creating it here, with
+  # pytest, is the same model the pyproject arm already relies on.
   # QA-BUNKER-57 (2026-10-04): a fresh JIT agent's ensurepip can fail (broken
   # venv, no sudo to fix it), leaving NO pip in the venv — the old chain then
   # died at the first \`pip install\` and four battery cells cascaded rc=127
@@ -1948,7 +1987,7 @@ fi
 # a venv created before that fix or offline at venv-build time left such repos
 # with no pytest at all and every suite leg died 'No module named pytest'
 # (auger chaos-resource UNVERIFIED 2026-09-27).
-if { [ -f pyproject.toml ] || [ -f pytest.ini ] || [ -f conftest.py ]; } \
+if { [ -f pyproject.toml ] || [ -f pytest.ini ] || [ -f conftest.py ] || [ -f requirements.txt ]; } \
    && [ -x ~/tools/venv/bin/python ] && [ ! -x ~/tools/venv/bin/pytest ]; then
   ( ~/tools/venv/bin/pip install pytest ) >\$LOGD/venv-pytest.log 2>&1 \
     && cell toolchain-bootstrap OK "pytest topped up into ~/tools/venv (QA-TERMINAL-JAIL-9)" \
@@ -2178,7 +2217,12 @@ install_artifact_snapshot | LC_ALL=C sort -u > "\$INSTALL_ARTIFACT_BEFORE"
 # rc=127 as a false repo FAIL. Grade UNVERIFIED before running anything.
 # (QA_ECOSYSTEM is only assigned later, in the upgrade block — test the
 # ecosystem here the same way the installer is picked, from $install_cmd.)
-if printf '%s' "$install_cmd" | grep -q pip && ! qa_have_pip; then
+# QA-BUNKER-117 (2026-11-18): an install command that CREATES its own venv gets
+# pip from the venv itself (ensurepip), so the pip-absent gate must not preempt
+# it — otherwise a requirements.txt repo on an agent whose system pip is missing
+# grades UNVERIFIED with its install never attempted (the very "graded OK/UNVERIFIED
+# having installed ZERO deps" class this row closes).
+if printf '%s' "$install_cmd" | grep -q pip && ! printf '%s' "$install_cmd" | grep -q 'python3 -m venv' && ! qa_have_pip; then
   cell fresh-install UNVERIFIED "pip absent on agent (ensurepip failed; no sudo) — the install step was never run, so the repo is untested by this cell"
 else
 # QA-BUNKER-60 (2026-10-07): the install leg is bounded by a host-tunable
