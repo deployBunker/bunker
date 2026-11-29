@@ -6099,8 +6099,9 @@ tasks:
     gates green including hostile paths; in-tree BenchmarkSnapshotHTTP100k16MiBRaw
     exists; allocs per op down at least 15 percent with 4 of 4 same-direction pairs
     and loadavg quoted; go build and go test green.
-  status: in_progress
+  status: complete
   created_at: '2026-11-29T10:43:47.207359+00:00'
+  completed_at: '2026-11-29T13:13:26.450105+00:00'
 - id: DF-BUNKER-122
   title: Refuse absent --config path instead of silent defaults
   criteria:
@@ -6130,3 +6131,12 @@ tasks:
   status: complete
   created_at: '2026-11-29T10:43:51.377659+00:00'
   completed_at: '2026-11-29T11:19:29.229694+00:00'
+- id: INT-CI-098
+  title: Persist tier-1 guard stages + wall seconds in the legacy verdict.json (build_verdict_data)
+  criteria:
+  - python3 -m pytest (gitreins) tests/test_persist.py -q exits 0 with a new case
+    asserting build_verdict_data emits a tier1 section listing each guard lane with
+    wall_seconds and passed; a live judged verdict on deployBunker/bunker then carries
+    .tier1.go_tests.wall_seconds
+  status: in_progress
+  created_at: '2026-11-29T13:33:02.726789+00:00'
