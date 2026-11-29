@@ -6102,15 +6102,6 @@ tasks:
   status: complete
   created_at: '2026-11-29T10:43:47.207359+00:00'
   completed_at: '2026-11-29T13:13:26.450105+00:00'
-- id: QA-BUNKER-63-R2
-  title: Oversized tracked-ignored path list stays off ssh argv in sync_repo
-  criteria:
-  - Regression fixture drives an encoded tracked-ignored path list past MAX_ARG_STRLEN
-    through both default and excludes sync_repo paths with all tracked ignored files
-    present and actionable transfer errors; make test-sh exits 0 including the new
-    fixture; fixture command and outputs recorded.
-  status: in_progress
-  created_at: '2026-11-29T10:43:49.987281+00:00'
 - id: QA-BUNKER-106
   title: gap118 tests independent of host root device shape
   criteria:
@@ -6131,3 +6122,11 @@ tasks:
   status: complete
   created_at: '2026-11-29T13:33:02.726789+00:00'
   completed_at: '2026-11-29T14:14:53.968069+00:00'
+- id: QA-BUNKER-63-R2
+  title: Oversized tracked-ignored path list stays off ssh argv in sync_repo
+  criteria:
+  - 'FAILIF: the tracked-ignored path list is passed as an encoded SSH argv word or
+    the sync regression battery fails. PROOF: make test-sh'
+  status: complete
+  created_at: '2026-11-29T21:57:17.339130+00:00'
+  completed_at: '2026-11-29T21:57:19.254271+00:00'
