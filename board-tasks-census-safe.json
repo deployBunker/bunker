@@ -1,0 +1,35 @@
+{
+  "rows": 993,
+  "status_counts": [
+    {
+      "status": "blocked",
+      "count": 4
+    },
+    {
+      "status": "closed",
+      "count": 1
+    },
+    {
+      "status": "complete",
+      "count": 767
+    },
+    {
+      "status": "completed",
+      "count": 1
+    },
+    {
+      "status": "done",
+      "count": 25
+    },
+    {
+      "status": "pending",
+      "count": 194
+    },
+    {
+      "status": "review",
+      "count": 1
+    }
+  ],
+  "missing_id": 0,
+  "duplicate_ids": []
+}
