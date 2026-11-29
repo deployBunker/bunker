@@ -6138,5 +6138,6 @@ tasks:
     asserting build_verdict_data emits a tier1 section listing each guard lane with
     wall_seconds and passed; a live judged verdict on deployBunker/bunker then carries
     .tier1.go_tests.wall_seconds
-  status: in_progress
+  status: complete
   created_at: '2026-11-29T13:33:02.726789+00:00'
+  completed_at: '2026-11-29T14:14:53.968069+00:00'
