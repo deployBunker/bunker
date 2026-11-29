@@ -1383,6 +1383,37 @@ ship_prev_tag_tree() {
   fi
 }
 
+# ─── sync_readd_list <repo> <outfile> — tracked-but-ignored re-add list ───
+# QA-BUNKER-63-R2 (2026-11-29): tracked-but-ignored files (tracked at HEAD,
+# matching the repo's own .gitignore) ship in BOTH sync_repo payloads, but the
+# agent-side snapshot's `git add -A` re-applies .gitignore and drops them from
+# the snapshot index (QA-DIGEST-20260933 class: files tracked since before the
+# ignore rule vanish from `git ls-files` on the agent, and every cell that
+# asserts the tracked archive false-reds together). This helper builds the
+# re-add list CONTROLLER-SIDE: NUL-delimited, existence-filtered (index
+# entries whose worktree copy is gone would break the agent-side force-add,
+# same class as the sync_list filter below). The CALLER owns transport: ship
+# <outfile> over ssh STDIN — the list NEVER travels inside an ssh command
+# argument. The live home harness base64-encoded this list and inserted it
+# TWICE into one argv word; past the kernel MAX_ARG_STRLEN (131072) the exec
+# died E2BIG ("Argument list too long", asce-qa-2026-11-26-19-12-49) before
+# any product cell ran. stdin is quoting-safe AND argv-unbounded
+# (QA-BUNKER-40 precedent). rc 0 = <outfile> written (possibly empty);
+# rc 1 = git failure, reason printed on stdout for SYNC_ERR.
+sync_readd_list() {
+  local repo="$1" out="$2" tmp f
+  if ! git -C "$repo" ls-files -z --cached --ignored --exclude-standard > "$out" 2>/dev/null; then
+    printf 'git ls-files --ignored failed for %s' "$repo"
+    return 1
+  fi
+  tmp=$(mktemp) || { printf 'could not create filtered tracked-ignored list'; return 1; }
+  while IFS= read -r -d '' f; do
+    [ -e "$repo/$f" ] && printf '%s\0' "$f"
+  done < "$out" > "$tmp"
+  mv -f "$tmp" "$out"
+  return 0
+}
+
 # sync_repo <repo> <proj> — sync the repo to ~/qa-<proj> over SSH
 # TWO payload paths (2026-09-23, QA-TERMINAL-JAIL-9):
 #   DEFAULT — a FROZEN `git archive HEAD` stream: the audited tree is exactly
@@ -1407,7 +1438,7 @@ sync_repo() {
   local repo="$1" proj="$2"
   local sync_excludes="${BUNKER_QA_SYNC_EXCLUDES:-}"
   local sync_max="${BUNKER_QA_SYNC_MAX_BYTES:-314572800}"
-  local sync_list sync_bytes sync_out sync_ok sync_oversize
+  local sync_list sync_bytes sync_out sync_ok sync_oversize sync_readd sync_readd_err
   local -a sync_excl=()
   if [ -n "$sync_excludes" ]; then read -ra sync_excl <<< "$sync_excludes"; fi
 
@@ -1428,13 +1459,29 @@ sync_repo() {
       SYNC_ERR="$sync_oversize"
       return 1
     fi
+    # QA-BUNKER-63-R2: build + ship the tracked-ignored re-add list over ssh
+    # STDIN (argv-unbounded), then force-add it agent-side before the qa-sync
+    # commit so tracked-but-ignored files survive `git add -A`.
+    sync_readd=$(mktemp) || { SYNC_ERR='SYNC-READD-ERROR: could not create tracked-ignored list'; return 1; }
+    if ! sync_readd_err=$(sync_readd_list "$repo" "$sync_readd"); then
+      SYNC_ERR="SYNC-READD-ERROR: $sync_readd_err"
+      rm -f "$sync_readd"
+      return 1
+    fi
+    if ! sync_out=$(agent_ssh "cat > ~/qa-$proj.readd-paths" < "$sync_readd" 2>&1); then
+      SYNC_ERR="SYNC-READD-ERROR: could not ship tracked-ignored list ($(printf '%s' "$sync_out" | tail -1))"
+      rm -f "$sync_readd"
+      return 1
+    fi
     sync_out=$(git -C "$repo" archive HEAD |
-      agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
+      agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && if [ -s ~/qa-$proj.readd-paths ]; then while IFS= read -r -d '' f; do [ -e \"\$f\" ] && printf '%s\0' \"\$f\"; done < ~/qa-$proj.readd-paths | xargs -0 -r git add -f --; rm -f ~/qa-$proj.readd-paths; fi && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
     sync_ok=$(printf '%s' "$sync_out" | grep -c 'SYNC-OK')
     if [ "$sync_ok" -eq 0 ]; then
       SYNC_ERR=$(printf '%s' "$sync_out" | tail -2)
+      rm -f "$sync_readd"
       return 1
     fi
+    rm -f "$sync_readd"
     return 0
   fi
 
@@ -1474,15 +1521,31 @@ sync_repo() {
     return 1
   fi
 
+  # QA-BUNKER-63-R2: same re-add contract as the DEFAULT path — build the
+  # tracked-ignored list controller-side, ship it over ssh STDIN (never an
+  # encoded argv word), force-add agent-side before the qa-sync commit.
+  sync_readd=$(mktemp) || { SYNC_ERR='SYNC-READD-ERROR: could not create tracked-ignored list'; return 1; }
+  if ! sync_readd_err=$(sync_readd_list "$repo" "$sync_readd"); then
+    SYNC_ERR="SYNC-READD-ERROR: $sync_readd_err"
+    rm -f "$sync_readd"
+    return 1
+  fi
+  if ! sync_out=$(agent_ssh "cat > ~/qa-$proj.readd-paths" < "$sync_readd" 2>&1); then
+    SYNC_ERR="SYNC-READD-ERROR: could not ship tracked-ignored list ($(printf '%s' "$sync_out" | tail -1))"
+    rm -f "$sync_readd"
+    return 1
+  fi
   sync_out=$(tar --warning=no-file-changed --null --verbatim-files-from -C "$repo" \
       "${sync_excl[@]}" -T "$sync_list" -cf - |
-    agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
+    agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && if [ -s ~/qa-$proj.readd-paths ]; then while IFS= read -r -d '' f; do [ -e \"\$f\" ] && printf '%s\0' \"\$f\"; done < ~/qa-$proj.readd-paths | xargs -0 -r git add -f --; rm -f ~/qa-$proj.readd-paths; fi && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
   rm -f "$sync_list"
   sync_ok=$(printf '%s' "$sync_out" | grep -c 'SYNC-OK')
   if [ "$sync_ok" -eq 0 ]; then
     SYNC_ERR=$(printf '%s' "$sync_out" | tail -2)
+    rm -f "$sync_readd"
     return 1
   fi
+  rm -f "$sync_readd"
   return 0
 }
 

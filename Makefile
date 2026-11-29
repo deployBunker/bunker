@@ -144,11 +144,13 @@ test:
 test-short:
 	go test ./... -count=1 -short
 
-# Shell tests: install and offline proto freshness fixtures (no Go needed).
+# Shell tests: install, offline proto freshness, and the QA sync tracked-ignored
+# E2BIG regression fixture (no Go needed).
 .PHONY: test-sh
 test-sh:
 	sh scripts/install_test.sh
 	bash scripts/proto-freshness-test.sh
+	bash .hermes/scripts/test_bunker_qa_sync_readd_e2big.sh
 
 # Run go vet across the project
 .PHONY: vet
