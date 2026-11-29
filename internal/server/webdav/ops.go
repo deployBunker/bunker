@@ -255,6 +255,25 @@ func (h *Handler) envelopeBudget(r *http.Request) (int, *failure) {
 	return int(max) - 256, nil
 }
 
+// accountEntryLen is the per-entry byte accounting seam for the snapshot
+// budget (PERF-025). The SHIPPED default computes the entry's exact encoded
+// length arithmetically (protoEncodedLen) and falls back to json.Marshal only
+// where the fast length declines — hostile bytes whose escape rewriting makes
+// an arithmetic answer wrong — so the booked count is byte-exact on every
+// input and the marshal is no longer paid once per entry just to be measured.
+// Tests override the variable to run the pre-PERF-025 marshal-per-entry
+// accounting beside the new one in one process (perf_snapshot_accounting_test.go).
+var accountEntryLen = func(e snapshotEntry) (int, bool) {
+	if n, ok := protoEncodedLen(e); ok {
+		return n, true
+	}
+	encoded, err := json.Marshal(e)
+	if err != nil {
+		return 0, false
+	}
+	return len(encoded), true
+}
+
 // snapshotEntries walks the tree and stops at the budget, reporting whether it
 // had to. A truncated answer is always reported, never silently shortened.
 //
@@ -293,15 +312,15 @@ func (h *Handler) snapshotEntries(abs string, depthInfinity, includeHash bool, b
 				e.Hash = hash
 			}
 		}
-		encoded, err := json.Marshal(e)
-		if err != nil {
+		n, ok := accountEntryLen(e)
+		if !ok {
 			return false
 		}
-		if used+len(encoded)+2 > budget {
+		if used+n+2 > budget {
 			truncated = true
 			return false
 		}
-		used += len(encoded) + 2
+		used += n + 2
 		entries = append(entries, e)
 		return true
 	}
