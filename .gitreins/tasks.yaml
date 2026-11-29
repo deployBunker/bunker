@@ -6102,16 +6102,6 @@ tasks:
   status: complete
   created_at: '2026-11-29T10:43:47.207359+00:00'
   completed_at: '2026-11-29T13:13:26.450105+00:00'
-- id: DF-BUNKER-122
-  title: Refuse absent --config path instead of silent defaults
-  criteria:
-  - bunkerd --config with an absent path exits non-zero naming the path before jwt_secret
-    generation or the config loaded log; startup log names the file read or states
-    defaults are in force; programmatic Load contract preserved or call sites updated
-    with intent documented; probe arms 02 and 05 invert while 01 03 04 keep verdicts;
-    go build, vet and test green.
-  status: in_progress
-  created_at: '2026-11-29T10:43:48.615229+00:00'
 - id: QA-BUNKER-63-R2
   title: Oversized tracked-ignored path list stays off ssh argv in sync_repo
   criteria:
