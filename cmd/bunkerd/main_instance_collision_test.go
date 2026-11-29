@@ -42,7 +42,9 @@ func TestRun_ForeignCollisionGatePrecedesSecretWriteAndServe(t *testing.T) {
 	// foreign tree, and the identity file must never be adopted.
 	for _, later := range []string{
 		"cfg.EnsureJWTSecret()",
-		"server.New(cfg)",
+		// DF-BUNKER-122: New now takes the config provenance, so the
+		// ordering literal matches the call prefix, not the full expression.
+		"server.New(cfg,",
 		"srv.Run(ctx)",
 	} {
 		idx := strings.Index(body, later)

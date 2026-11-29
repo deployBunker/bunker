@@ -38,6 +38,22 @@ import (
 	"github.com/deployBunker/bunker/internal/version"
 )
 
+// ConfigSource is the DF-BUNKER-122 startup-log provenance: where the
+// daemon's configuration came from. New takes at most one. Run's startup
+// log names the file actually read, or states explicitly that no file was
+// read and built-in defaults are in force — a bare "config loaded" next to
+// a silently-ignored config path is the defect class DF-BUNKER-122 fixed.
+// The zero value (no source supplied, e.g. hand-built configs in tests)
+// honestly reports defaults.
+type ConfigSource struct {
+	// Path is the config path the daemon was pointed at (flag, env tier,
+	// or the built-in default). Never a secret.
+	Path string
+	// FileRead is true only when the boot actually read that file
+	// (config.Load's internal stat gate succeeded and ReadInConfig ran).
+	FileRead bool
+}
+
 // BunkerdServer is the main bunkerd daemon server.
 type BunkerdServer struct {
 	cfg      *config.Config
@@ -49,13 +65,20 @@ type BunkerdServer struct {
 	// store (nil until then — Run is fail-before-listen when it cannot be
 	// opened).
 	opMgr *operator.Manager
+	// configSrc is the DF-BUNKER-122 config provenance for the startup log.
+	configSrc ConfigSource
 }
 
-// New creates a new BunkerdServer with the given configuration.
-func New(cfg *config.Config) *BunkerdServer {
+// New creates a new BunkerdServer with the given configuration. The optional
+// ConfigSource (at most one; a later argument wins) records the config
+// provenance Run reports at startup.
+func New(cfg *config.Config, source ...ConfigSource) *BunkerdServer {
 	s := &BunkerdServer{
 		cfg:    cfg,
 		logger: slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})),
+	}
+	if len(source) > 0 {
+		s.configSrc = source[len(source)-1]
 	}
 
 	// Open the daemon-side audit trail when enabled. Failure is non-fatal
@@ -103,6 +126,21 @@ func New(cfg *config.Config) *BunkerdServer {
 	return s
 }
 
+// configLogAttr (DF-BUNKER-122) renders the startup log's config provenance:
+// the file path when a config file was actually read, the named path plus an
+// explicit "not read" statement when the boot fell back to defaults, or a
+// defaults-in-force note when no provenance was supplied (hand-built configs
+// in tests). Never a secret — paths only.
+func (s *BunkerdServer) configLogAttr() string {
+	if s.configSrc.FileRead {
+		return s.configSrc.Path
+	}
+	if s.configSrc.Path != "" {
+		return s.configSrc.Path + " (not read — built-in defaults in force)"
+	}
+	return "(built-in defaults in force — no config file was read)"
+}
+
 // Run starts the bunkerd server and blocks until shutdown.
 func (s *BunkerdServer) Run(ctx context.Context) error {
 	if err := s.cfg.Validate(); err != nil {
@@ -144,7 +182,11 @@ func (s *BunkerdServer) Run(ctx context.Context) error {
 		// supervisor that captures only stderr still records it.
 		fmt.Fprintln(os.Stderr, warn)
 	}
-	s.logger.Info("bunkerd config loaded", "max_agents", s.cfg.Agent.MaxAgents)
+	// DF-BUNKER-122: name the config file actually read, or state
+	// explicitly that no file was read and defaults are in force. The
+	// previous line logged "config loaded" with no provenance, which was a
+	// false statement whenever the configured path could not be read.
+	s.logger.Info("bunkerd config loaded", "config", s.configLogAttr(), "max_agents", s.cfg.Agent.MaxAgents)
 	// GAP-067: safe startup note about containment disclosure state. Only
 	// the boolean is logged — never secrets, tokens, or host paths.
 	if s.cfg.Containment.Disclosure {

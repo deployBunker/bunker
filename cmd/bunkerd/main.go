@@ -104,6 +104,21 @@ Docker agent hosts. Send SIGINT/SIGTERM for graceful shutdown.
 		return err
 	}
 
+	// DF-BUNKER-122: an explicitly configured config path is a contract —
+	// the operator named a file to read, so a path that cannot be read is
+	// fatal, never a silent fall-through to built-in defaults. A path left
+	// at its default keeps the lenient "defaults are in force" behaviour the
+	// daemon has always had for "no config file configured", and programmatic
+	// config.Load callers keep that contract too (internal/config tests rely
+	// on it). fs.Visit is what distinguishes an explicit -config/-c from the
+	// flag default; the BUNKERD_CONFIG env tier below counts as explicit.
+	configExplicit := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "config" || f.Name == "c" {
+			configExplicit = true
+		}
+	})
+
 	// Positional arguments (GAP-078). Go's flag package stops parsing at the
 	// first non-flag token, so without this block `bunkerd version` leaves
 	// cfgPath at the default and falls straight through to config.Load and the
@@ -136,6 +151,16 @@ Docker agent hosts. Send SIGINT/SIGTERM for graceful shutdown.
 			if len(args) > 2 {
 				return fmt.Errorf("unexpected argument %q (usage: bunkerd port-pool check)", args[2])
 			}
+			// DF-BUNKER-122: this diagnostic validates the config the
+			// operator named. A path that cannot be read is fatal here too —
+			// a green verdict computed from defaults is the exact defect this
+			// row closes. (port-pool resolves the flag path only;
+			// BUNKERD_CONFIG has never applied to this verb.)
+			if configExplicit {
+				if err := requireExplicitConfigReadable(cfgPath); err != nil {
+					return err
+				}
+			}
 			return runPortPoolCheck(cfgPath)
 		default:
 			return fmt.Errorf("unknown argument %q", args[0])
@@ -156,6 +181,22 @@ Docker agent hosts. Send SIGINT/SIGTERM for graceful shutdown.
 	if cfgPath == defaultConfigPath {
 		if envPath := os.Getenv("BUNKERD_CONFIG"); envPath != "" {
 			cfgPath = envPath
+			// DF-BUNKER-122: a configured env path is as explicit as a
+			// flag path — the same unreadable-path gate applies.
+			configExplicit = true
+		}
+	}
+
+	// DF-BUNKER-122: the explicitly-configured-path gate, covering both
+	// remaining entry points below (--show-paths and the daemon boot). It
+	// must fire BEFORE config.Load so an unreadable named path can never
+	// reach the lenient stat-fallback inside Load — and therefore never
+	// reach EnsureJWTSecret (which would write a generated secret into a
+	// tree chosen by defaults the operator never selected) nor the
+	// "bunkerd config loaded" startup log.
+	if configExplicit {
+		if err := requireExplicitConfigReadable(cfgPath); err != nil {
+			return fmt.Errorf("load config: %w", err)
 		}
 	}
 
@@ -179,6 +220,18 @@ Docker agent hosts. Send SIGINT/SIGTERM for graceful shutdown.
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
+	}
+
+	// DF-BUNKER-122 provenance: mirror Load's internal read gate at
+	// reporting time. A successful Load plus a readable, non-directory path
+	// means the file was actually read; anything else means this boot runs
+	// on built-in defaults (possible only when the path was NOT explicitly
+	// configured, per the gate above). The startup log reports exactly this
+	// (server.ConfigSource), so "bunkerd config loaded" is never a false
+	// statement.
+	configFileRead := false
+	if st, serr := os.Stat(cfgPath); serr == nil && !st.IsDir() {
+		configFileRead = true
 	}
 
 	// Arm the host-level rootless installer cache (GAP-091): env wins over
@@ -249,7 +302,7 @@ Docker agent hosts. Send SIGINT/SIGTERM for graceful shutdown.
 	}
 
 	// Create and run server
-	srv := server.New(cfg)
+	srv := server.New(cfg, server.ConfigSource{Path: cfgPath, FileRead: configFileRead})
 
 	// Context that cancels on SIGINT/SIGTERM
 	ctx, cancel := context.WithCancel(context.Background())
@@ -263,4 +316,21 @@ Docker agent hosts. Send SIGINT/SIGTERM for graceful shutdown.
 	}()
 
 	return srv.Run(ctx)
+}
+
+// requireExplicitConfigReadable (DF-BUNKER-122) refuses an explicitly
+// configured config path that cannot be stat-ed. internal/config.Load keeps
+// its lenient absent-path contract for the DEFAULT path and for programmatic
+// callers (internal/config/config_test.go and rootless_cache_test.go rely on
+// it); the defect this closes is at the flag boundary. An operator who named
+// a file asked to read THAT file, so ENOENT — and EACCES on an unsearchable
+// parent — must fail the command instead of silently booting defaults (a
+// green port-pool verdict, a "bunkerd config loaded" log line and a
+// generated jwt_secret were all previously computed from defaults the
+// operator never chose).
+func requireExplicitConfigReadable(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("config file %s is not readable: %w — built-in defaults are NOT substituted for an explicitly configured path (omit --config to accept defaults)", path, err)
+	}
+	return nil
 }
