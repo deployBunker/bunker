@@ -1,0 +1,79 @@
+Bunker README health sweep
+Tick: bunker-readme-2026-11-29-10-01-16
+Published tip: c41a5db13ed1532fd5e51ce715c4a2f7deee4e32
+Published README content sha256: 0ff354ff41b776a9919c87a40acb1eab0bf3b9a4f1dea169fc3a7faa4f8af812
+
+Freshness and release boundary
+Command: git fetch origin --prune; git rev-parse origin/main; git tag --sort=-version:refname
+Observed: origin/main=c41a5db13ed1532fd5e51ce715c4a2f7deee4e32; newest tag=v0.3.0.
+Command: sed -n '1,12p' CHANGELOG.md
+Observed: ## Unreleased is empty; ## 0.4.0 (2026-11-16) follows it, and that section says the cut remains gated.
+Existing owner: README-009 covers the stale Unreleased-based freshness recipe; no sibling filed.
+
+Documented command and install probes
+Command: make docs-check
+Exit: 0
+Output: go run ./cmd/docs-drift; docs OK: README/CHANGELOG/docs match v0.3.0 (42 released commands, 312 commit(s) after the tag)
+
+Command: ./scripts/install.sh --dry-run
+Exit: 0
+Output: install.sh: installing bunker latest for linux/amd64; target directory: /home/kara/.local/bin; dry-run complete: nothing was downloaded, built or written
+
+Command: bash e2e-full-battery.sh --show-plan
+Exit: 0
+Output: PLAN: OK (nothing was changed); certification verdict MISMATCH (binary reports bff29c84; repo HEAD c41a5db13ed1532fd5e51ce715c4a2f7deee4e32)
+Classification: the plan arm is safe and passed; the full root-required battery was not run.
+
+Command: bash e2e-full-battery.sh --self-test
+Environment: inherited TMPDIR=/mnt/ssd/tmp
+Exit: 1
+Output: the harness's own scratch dir was not removed by remove_own_state_dir; SELF-TEST: FAIL (1 check(s) failed)
+Control: TMPDIR=/tmp bash e2e-full-battery.sh --self-test
+Exit: 0
+Output: SELF-TEST: PASS
+Existing owner: README-016 covers this documented-command failure; the new reading reproduces the known TMPDIR-dependent defect, no sibling filed.
+
+Command: make build PREFIX=/home/kara/.hermes/stand-in/readme/bunker
+Exit: 0
+Output: make build emitted ldflags Version=0.4.0 and built bunker/bunkerd; bunker --version reported bunker 0.4.0, commit c41a5db, caps isolation-grant on bunkerd.
+
+Command: mkdir -p <prefix>; ./scripts/install.sh --build --dir <prefix>
+Working tree: public clone at c41a5db13ed1532fd5e51ce715c4a2f7deee4e32, fresh HOME not required for this source install
+Exit: 0
+Output:
+install.sh: installing bunker built from source for linux/amd64
+install.sh: target directory: /home/kara/.hermes/stand-in/readme/bunker/stranger-20261129-1001/prefix
+install.sh: building /home/kara/.hermes/stand-in/readme/bunker/stranger-20261129-1001/src with go build (version 1.26.5, commit c41a5db)
+install.sh: installed /home/kara/.hermes/stand-in/readme/bunker/stranger-20261129-1001/prefix/bunker
+install.sh: installed /home/kara/.hermes/stand-in/readme/bunker/stranger-20261129-1001/prefix/bunkerd
+bunker 1.26.5
+  commit:     c41a5db
+  built:      2026-11-29T10:15:32Z
+  go version: go1.26.11
+  platform:   linux/amd64
+install.sh: smoke check OK: /home/kara/.hermes/stand-in/readme/bunker/stranger-20261129-1001/prefix/bunker --version -> 1.26.5
+install.sh: done: bunker and bunkerd are installed in /home/kara/.hermes/stand-in/readme/bunker/stranger-20261129-1001/prefix
+
+Comparison: the README says ./scripts/install.sh --build applies the same version stamping as make build (README.md:314-319, 332-336), but make build reports 0.4.0 while the documented install script reports 1.26.5. This is a broken documented install path, not an unexecuted claim.
+
+Command: python3 /home/kara/.hermes/skills/coding-hermes/coding-hermes-readme/scripts/check-md-anchors.py README.md
+Exit: 1
+Output: anchors_checked=16 broken=2; README.md:582 #the-tls-insecure-knob-2026-09; README.md:657 #the-tls_insecure-knob-2026-09
+Existing owner: README-013 covers both dead anchors; no sibling filed.
+
+Command: python3 /home/kara/.hermes/skills/coding-hermes/coding-hermes-readme/scripts/readme-link-check.py <repo-root>
+Exit: 0
+Output: readme=README.md local_links=32 external_links=12; local_missing=0 external_non_200=0
+
+Command: python3 /home/kara/.hermes/skills/coding-hermes/coding-hermes-readme/scripts/readme-structure-census.py README.md --cli-name bunker
+Exit: 0
+Output: h2_total=12 contents_bullets=0; parser warning says every heading reports NO-TOC and must be treated as a parser artifact; documented command rows=19 distinct=16.
+Classification: no structure row filed from this parser-artifact warning.
+
+Stranger clone
+Command: git clone --depth 1 https://github.com/deployBunker/bunker.git <stand-in>/stranger-20261129-1001/src
+Exit: 0
+Observed: clone HEAD=c41a5db13ed1532fd5e51ce715c4a2f7deee4e32; README sha256=0ff354ff41b776a9919c87a40acb1eab0bf3b9a4f1dea169fc3a7faa4f8af812.
+
+Unverified
+The full root-required e2e battery, regression-tests.sh, live daemon/client walkthrough, and destructive provisioning/spawn/destroy commands were not run. The release binary execution arm was not run; release metadata and SHA256SUMS HEAD probes returned HTTP 200, while source and README probes were executed locally.
