@@ -1,0 +1,49 @@
+{
+  "tick": "bunker-foreman-2026-11-29-10-12-52",
+  "wave_id": "bunker-foreman-2026-11-29-10-12-52",
+  "created_at": "2026-11-29T10:40:00Z",
+  "repo": "/home/kara/deployBunker/bunker",
+  "base_sha": "f6202e3244cba925e41408f1edfb67eadc5abc03",
+  "slots": 6,
+  "wave_budget": 8,
+  "wave_size": 3,
+  "worker_model": "glm-5.3-flash",
+  "worker_provider": "opencode-go-2",
+  "cos_ruling": "CHANGES: dropped QA-BUNKER-106 from the wave (AC already satisfied at HEAD: gap118PinWholeDiskDevice via INT-CI-096 dae577c2, dm-root fixture in internal/agent/intci095_test.go via INT-CI-095 99f918d7); foreman verify-and-closes it instead. Remaining three workers run as proposed.",
+  "rows": [
+    {
+      "id": "PERF-025",
+      "block": "PERF-025",
+      "worktree": "/home/kara/worktrees/bunker-PERF-025",
+      "branch": "wt/PERF-025",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-11-29-10-12-52/d1/brief-PERF-025.md",
+      "independence": "internal/server/webdav/ops.go + in-tree bench; no depends_on"
+    },
+    {
+      "id": "DF-BUNKER-122",
+      "block": "DF-BUNKER-126",
+      "worktree": "/home/kara/worktrees/bunker-DF-BUNKER-122",
+      "branch": "wt/DF-BUNKER-122",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-11-29-10-12-52/d1/brief-DF-BUNKER-122.md",
+      "independence": "internal/config/config.go + internal/server/server.go startup log; no depends_on"
+    },
+    {
+      "id": "QA-BUNKER-63-R2",
+      "block": "QA-BUNKER-63-R2",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-63-R2",
+      "branch": "wt/QA-BUNKER-63-R2",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-11-29-10-12-52/d1/brief-QA-BUNKER-63-R2.md",
+      "independence": ".hermes/scripts/bunker-qa.sh + shell fixture; no depends_on"
+    }
+  ],
+  "foreman_direct": [
+    "QA-BUNKER-106 verify-and-close at HEAD (COS CHANGES ruling; fixtures INT-CI-095 99f918d7 + INT-CI-096 dae577c2)"
+  ],
+  "parked": [
+    "INFRA-ACCESS-001: deferred, owner consent for tailnet HostName (review 2026-12-06)",
+    "RELEASE-031: AC1 forbids progress without owner authorization naming v0.4.0",
+    "PERF-006: deferred, dedi-2 owner action (review 2026-12-06)",
+    "INT-CI-093: quiet-window gitreins task complete deferred to next tick (never concurrent with wave merges/judges)"
+  ],
+  "merge_plan": "serial, one branch at a time, full guard per merge commit, push origin/main after each green merge, verify rev-list parity 0"
+}
