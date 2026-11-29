@@ -27,13 +27,14 @@ func TestServerInfoResidueInventory(t *testing.T) {
 
 	mgr := &fakeAgentManager{
 		residue: agent.ResidueInventory{
-			OrphanUsers: 11,
-			OrphanHomes: 3,
-			OrphanKeys:  2,
-			StaleLinger: 4,
-			Registered:  0,
-			Status:      agent.ResidueStatusPartial,
-			Detail:      "keys: open /etc/bunkerd/ssh: permission denied",
+			OrphanUsers:    11,
+			OrphanHomes:    3,
+			OrphanKeys:     2,
+			StaleLinger:    4,
+			OrphanProfiles: 165,
+			Registered:     0,
+			Status:         agent.ResidueStatusPartial,
+			Detail:         "keys: open /etc/bunkerd/ssh: permission denied",
 		},
 	}
 	svc := &bunkerdService{cfg: config.DefaultConfig(), logger: logger, tracker: tracker, agentMgr: mgr}
@@ -51,6 +52,9 @@ func TestServerInfoResidueInventory(t *testing.T) {
 	}
 	if res.GetOrphanUsers() != 11 || res.GetOrphanHomes() != 3 || res.GetOrphanKeys() != 2 || res.GetStaleLingerEntries() != 4 {
 		t.Errorf("residue counts were not carried through: %+v", res)
+	}
+	if res.GetOrphanProfiles() != 165 {
+		t.Errorf("OrphanProfiles = %d, want 165 (DF-BUNKER-126: the profile plane must reach the wire unchanged)", res.GetOrphanProfiles())
 	}
 	if res.GetRegisteredAgents() != 0 {
 		t.Errorf("RegisteredAgents = %d, want 0 (the QA-BUNKER-19 fingerprint: residue with nothing registered)", res.GetRegisteredAgents())
@@ -85,7 +89,7 @@ func TestServerInfoResidueClampsNegativeCounts(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	mgr := &fakeAgentManager{
 		residue: agent.ResidueInventory{
-			OrphanUsers: -1, OrphanHomes: -1, OrphanKeys: -1, StaleLinger: -1, Registered: -1,
+			OrphanUsers: -1, OrphanHomes: -1, OrphanKeys: -1, StaleLinger: -1, OrphanProfiles: -1, Registered: -1,
 			Status: agent.ResidueStatusUnavailable,
 			Detail: "users: probe unavailable",
 		},
@@ -102,6 +106,9 @@ func TestServerInfoResidueClampsNegativeCounts(t *testing.T) {
 	}
 	if res.GetOrphanUsers() != 0 || res.GetOrphanHomes() != 0 || res.GetOrphanKeys() != 0 || res.GetStaleLingerEntries() != 0 {
 		t.Errorf("negative counts were not clamped to zero: %+v", res)
+	}
+	if res.GetOrphanProfiles() != 0 {
+		t.Errorf("OrphanProfiles = %d, want 0 (a negative probe count must clamp, never wrap)", res.GetOrphanProfiles())
 	}
 	if res.GetStatus() != agent.ResidueStatusUnavailable {
 		t.Errorf("Status = %q, want %q (an unavailable probe must stay visible)", res.GetStatus(), agent.ResidueStatusUnavailable)

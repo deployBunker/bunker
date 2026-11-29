@@ -208,6 +208,12 @@ message ResidueInventory {
   string status = 6;
   // Names every plane that could not be probed and why. Empty for "ok".
   string detail = 7;
+  // Managed home.<user>.bin.rootlesskit AppArmor profiles whose user is gone
+  // (DF-BUNKER-126) — exactly the class `bunker reap` reports as "would
+  // remove"; unmanaged profiles are not counted. ADDITIVE: an older CLI
+  // ignores the field; a daemon that predates it reports no count, which an
+  // operator must read as "not probed", never as "no profile orphans".
+  uint32 orphan_profiles = 8;
 }
 
 message ServerMetricsRequest {}

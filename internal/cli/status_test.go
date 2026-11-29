@@ -988,7 +988,7 @@ func runStatusSingle(t *testing.T, info *v1.ServerInfoResponse) string {
 
 // TestStatusCommand_ResidueInventoryReporting is the AC5 acceptance: an operator
 // running `bunker status` against a host carrying leaked agent state sees the
-// four counts, including the QA-BUNKER-19 shape (residue with nothing
+// five counts, including the QA-BUNKER-19 shape (residue with nothing
 // registered).
 func TestStatusCommand_ResidueInventoryReporting(t *testing.T) {
 	output := runStatusSingle(t, residueInfo(&v1.ResidueInventory{
@@ -996,12 +996,13 @@ func TestStatusCommand_ResidueInventoryReporting(t *testing.T) {
 		OrphanHomes:        9,
 		OrphanKeys:         3,
 		StaleLingerEntries: 4,
+		OrphanProfiles:     7,
 		RegisteredAgents:   0,
 		Status:             "ok",
 	}))
 
 	for _, want := range []string{
-		"  Residue:  11 orphan users, 9 orphan homes, 3 orphan keys, 4 stale linger entries (0 registered agents)",
+		"  Residue:  11 orphan users, 9 orphan homes, 3 orphan keys, 4 stale linger entries, 7 orphan profiles (0 registered agents)",
 		"residue present: this host holds agent users/homes/keys/linger entries with no registered agent behind them",
 	} {
 		if !strings.Contains(output, want) {
@@ -1010,7 +1011,7 @@ func TestStatusCommand_ResidueInventoryReporting(t *testing.T) {
 	}
 	// A clean host must NOT carry the residue-present note.
 	clean := runStatusSingle(t, residueInfo(&v1.ResidueInventory{RegisteredAgents: 2, Status: "ok"}))
-	if !strings.Contains(clean, "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries (2 registered agents)") {
+	if !strings.Contains(clean, "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 0 orphan profiles (2 registered agents)") {
 		t.Errorf("clean inventory line missing, got:\n%s", clean)
 	}
 	if strings.Contains(clean, "residue present") {
@@ -1041,7 +1042,7 @@ func TestStatusCommand_ResiduePartialProbe(t *testing.T) {
 	}))
 
 	for _, want := range []string{
-		"  Residue:  2 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries (0 registered agents)",
+		"  Residue:  2 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 0 orphan profiles (0 registered agents)",
 		"  Probe:    partial — the counts above are a LOWER BOUND (not every plane could be read)",
 		"            keys: open /etc/bunkerd/ssh: permission denied",
 	} {
@@ -1072,7 +1073,7 @@ func TestStatusCommand_AllServers_Residue(t *testing.T) {
 			t.Fatalf("Execute: %v", err)
 		}
 	})
-	if !strings.Contains(output, "  Residue:  1 orphan user, 0 orphan homes, 0 orphan keys, 1 stale linger entry (0 registered agents)") {
+	if !strings.Contains(output, "  Residue:  1 orphan user, 0 orphan homes, 0 orphan keys, 1 stale linger entry, 0 orphan profiles (0 registered agents)") {
 		t.Errorf("--all output missing the residue line, got:\n%s", output)
 	}
 }
@@ -1094,18 +1095,18 @@ func TestFormatResidue(t *testing.T) {
 		{
 			name: "ok",
 			inv:  &v1.ResidueInventory{RegisteredAgents: 3, Status: "ok"},
-			want: "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries (3 registered agents)\n",
+			want: "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 0 orphan profiles (3 registered agents)\n",
 		},
 		{
 			name: "residue present adds the note",
 			inv:  &v1.ResidueInventory{OrphanUsers: 2, OrphanHomes: 1, StaleLingerEntries: 1, Status: "ok"},
-			want: "  Residue:  2 orphan users, 1 orphan home, 0 orphan keys, 1 stale linger entry (0 registered agents)\n" +
+			want: "  Residue:  2 orphan users, 1 orphan home, 0 orphan keys, 1 stale linger entry, 0 orphan profiles (0 registered agents)\n" +
 				"            residue present: this host holds agent users/homes/keys/linger entries with no registered agent behind them\n",
 		},
 		{
 			name: "partial probe with detail",
 			inv:  &v1.ResidueInventory{OrphanKeys: 1, Status: "partial", Detail: "homes: read /home: permission denied"},
-			want: "  Residue:  0 orphan users, 0 orphan homes, 1 orphan key, 0 stale linger entries (0 registered agents)\n" +
+			want: "  Residue:  0 orphan users, 0 orphan homes, 1 orphan key, 0 stale linger entries, 0 orphan profiles (0 registered agents)\n" +
 				"  Probe:    partial — the counts above are a LOWER BOUND (not every plane could be read)\n" +
 				"            homes: read /home: permission denied\n" +
 				"            residue present: this host holds agent users/homes/keys/linger entries with no registered agent behind them\n",
@@ -1113,16 +1114,26 @@ func TestFormatResidue(t *testing.T) {
 		{
 			name: "unavailable probe",
 			inv:  &v1.ResidueInventory{Status: "unavailable", Detail: "users: probe unavailable"},
-			want: "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries (0 registered agents)\n" +
+			want: "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 0 orphan profiles (0 registered agents)\n" +
 				"  Probe:    unavailable — the counts above are a LOWER BOUND (not every plane could be read)\n" +
 				"            users: probe unavailable\n",
 		},
 		{
 			name: "counts without a status field",
 			inv:  &v1.ResidueInventory{OrphanUsers: 1},
-			want: "  Residue:  1 orphan user, 0 orphan homes, 0 orphan keys, 0 stale linger entries (0 registered agents)\n" +
+			want: "  Residue:  1 orphan user, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 0 orphan profiles (0 registered agents)\n" +
 				"  Probe:    status not reported by this daemon — the counts above may be a lower bound\n" +
 				"            residue present: this host holds agent users/homes/keys/linger entries with no registered agent behind them\n",
+		},
+		{
+			// DF-BUNKER-126: profile orphans must never render as a clean
+			// all-zeros line, and the census points at the verb that fixes
+			// the plane (dry run first).
+			name: "profile orphans add the reap pointer",
+			inv:  &v1.ResidueInventory{OrphanProfiles: 2, Status: "ok"},
+			want: "  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 2 orphan profiles (0 registered agents)\n" +
+				"            residue present: this host holds agent users/homes/keys/linger entries with no registered agent behind them\n" +
+				"            profile orphans present: `bunker reap` would remove them (dry run first; --apply is an operator decision on the host)\n",
 		},
 	}
 	for _, tt := range tests {
@@ -1131,6 +1142,43 @@ func TestFormatResidue(t *testing.T) {
 				t.Errorf("formatResidue() =\n%q\nwant\n%q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestStatusCommand_OrphanProfilesNeverReadClean is the DF-BUNKER-126 AC3
+// acceptance: the exact defect class this field exists for is `bunker status`
+// printing an all-zeros residue line while `bunker reap` counts hundreds of
+// orphan profiles on the same host (measured: 0 vs 165 on bunker-las-03). A
+// profile-only inventory must NOT render that clean-looking block — the
+// profile count appears, and the census points at the verb that fixes the
+// plane. With orphan_profiles == 0 the pointer is absent (a clean host gets no
+// operator decision advertised at it).
+func TestStatusCommand_OrphanProfilesNeverReadClean(t *testing.T) {
+	output := runStatusSingle(t, residueInfo(&v1.ResidueInventory{
+		OrphanProfiles:   165,
+		RegisteredAgents: 0,
+		Status:           "ok",
+	}))
+
+	for _, want := range []string{
+		"  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries, 165 orphan profiles (0 registered agents)",
+		"profile orphans present: `bunker reap` would remove them (dry run first; --apply is an operator decision on the host)",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output missing %q, got:\n%s", want, output)
+		}
+	}
+	// The old four-count shape MUST no longer be reachable: a line reading
+	// all-zeros on every legacy count while profiles leak is the bug.
+	if strings.Contains(output, "0 stale linger entries (0 registered agents)") {
+		t.Errorf("the legacy four-count all-zeros line is still rendered for a profile-only leak, got:\n%s", output)
+	}
+
+	// With no profile orphans the pointer line is absent — a genuinely clean
+	// host is not told to run reap.
+	clean := runStatusSingle(t, residueInfo(&v1.ResidueInventory{RegisteredAgents: 2, Status: "ok"}))
+	if strings.Contains(clean, "profile orphans present") {
+		t.Errorf("a host with zero orphan profiles must not carry the reap pointer, got:\n%s", clean)
 	}
 }
 

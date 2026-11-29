@@ -246,6 +246,7 @@ func (s *bunkerdService) residueInventory() *v1.ResidueInventory {
 		OrphanHomes:        uint32(maxInt(inv.OrphanHomes, 0)),
 		OrphanKeys:         uint32(maxInt(inv.OrphanKeys, 0)),
 		StaleLingerEntries: uint32(maxInt(inv.StaleLinger, 0)),
+		OrphanProfiles:     uint32(maxInt(inv.OrphanProfiles, 0)),
 		RegisteredAgents:   uint32(maxInt(inv.Registered, 0)),
 		Status:             inv.Status,
 		Detail:             inv.Detail,

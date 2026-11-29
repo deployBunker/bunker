@@ -18,11 +18,12 @@ import (
 // created, let alone tell a rolled-back spawn from a clean host.
 //
 // ResidueInventory answers that question from the host planes themselves — the
-// same planes spawn and the rollback create and remove — and reports the four
-// counts the board criterion names: orphan users, homes, keys and linger
-// entries. It is a PROBE, not a bookkeeping counter: every count is derived by
-// reading the plane now, and a plane that cannot be read is reported as such
-// (see Status) instead of being silently reported as zero.
+// same planes spawn and the rollback create and remove — and reports the five
+// counts the board criteria name: orphan users, homes, keys, linger entries and
+// AppArmor profiles (DF-BUNKER-126). It is a PROBE, not a bookkeeping counter:
+// every count is derived by reading the plane now, and a plane that cannot be
+// read is reported as such (see Status) instead of being silently reported as
+// zero.
 //
 // ORPHAN means: present on the host and unknown to the daemon — neither tracked
 // live (the in-memory tracker the API reports) nor known durably (the GAP-070
@@ -65,6 +66,21 @@ type ResidueInventory struct {
 	// and entries whose user still exists never count, matching what
 	// host-local `bunker linger` reports.
 	StaleLinger int
+	// OrphanProfiles counts managed rootlesskit AppArmor profile files
+	// (DF-BUNKER-126) — "home.<user>.bin.rootlesskit" under
+	// residueProfileDir — whose <user> no longer exists on the host. This is
+	// exactly the class `bunker reap` reports as "would remove (user gone)",
+	// so the status census and the reaper's dry run agree on the same plane:
+	// before this count existed, `bunker status` could read "0 orphans"
+	// while `bunker reap` counted hundreds of orphan profiles on the same
+	// host in the same minute (bunker-las-03: 165). The classification is
+	// the reap's, deliberately WITHOUT a daemon-knowledge exemption: reap
+	// removes any managed profile whose user is gone, so a count that
+	// exempted agents the daemon still knows would let the census disagree
+	// with the verb that fixes it. Unmanaged profile names (anything not
+	// matching the managed pattern, including sub-directories) are ignored —
+	// not counted, not a failure.
+	OrphanProfiles int
 	// Registered is the number of agents the daemon knows (tracker + durable
 	// registry). It is the denominator that makes the counts interpretable:
 	// "11 orphan users / 0 registered" is the QA-BUNKER-19 fingerprint.
@@ -76,9 +92,9 @@ type ResidueInventory struct {
 	Detail string
 }
 
-// Total is the sum of the four residue counts.
+// Total is the sum of the five residue counts.
 func (r ResidueInventory) Total() int {
-	return r.OrphanUsers + r.OrphanHomes + r.OrphanKeys + r.StaleLinger
+	return r.OrphanUsers + r.OrphanHomes + r.OrphanKeys + r.StaleLinger + r.OrphanProfiles
 }
 
 // daemonKnowsAgent reports whether the daemon recognises agentID as one of its
@@ -185,10 +201,41 @@ func (m *AgentManager) ResidueInventory() ResidueInventory {
 			// TTL stale — a user created or deleted mid-window is observed
 			// on the first probe after expiry, not at the flip. The first
 			// probe always pays full price (freshness at call 1). The other
-			// three planes (users/homes/keys) stay uncached: they read the
-			// live directory and tracker state, which is cheap.
+			// planes (users/homes/keys) stay uncached: they read the
+			// live directory and tracker state, which is cheap. The
+			// AppArmor-profile plane (DF-BUNKER-126) shares THIS cache — its
+			// lookups use the same full-user-name key space.
 			if !m.lingerUsers.userExists(name, lookupUser) {
 				inv.StaleLinger++
+			}
+		}
+	}
+
+	// ── AppArmor profiles ────────────────────────────────────────────────
+	// DF-BUNKER-126: the fifth plane. `bunker reap` (internal/cli/reap.go)
+	// already classifies this surface and measured 165 "would remove (user
+	// gone)" profiles on bunker-las-03 while this inventory reported zero —
+	// the status census simply had no profile plane. The classification
+	// mirrors reapScanProfiles/reapProfileUser exactly (see the constants
+	// below for the cross-reference and why the naming rule is mirrored
+	// rather than imported): a managed profile whose user lookup misses is
+	// the orphan; a managed profile whose user still exists is not counted;
+	// an unmanaged name is ignored entirely. The user-existence verdicts go
+	// through the SAME short-TTL cache the linger plane uses (PERF-007) —
+	// the key space is identical (full bunker-<id> user names), so a shared
+	// verdict is correct and a host carrying hundreds of profiles pays at
+	// most one getpwnam_r per distinct user per TTL window.
+	profileNames, err := residueProfileDirNames(residueProfileDir)
+	if err != nil {
+		failures = append(failures, "apparmor: "+err.Error())
+	} else {
+		for _, name := range profileNames {
+			profileUser, ok := residueProfileUser(name)
+			if !ok {
+				continue // unmanaged: not counted, not a failure (the reap agrees)
+			}
+			if !m.lingerUsers.userExists(profileUser, lookupUser) {
+				inv.OrphanProfiles++
 			}
 		}
 	}
@@ -323,7 +370,81 @@ func (c *lingerUserCache) userExists(username string, lookup func(string) (*user
 
 // residuePlaneCount is the number of independently probed planes; the status is
 // "unavailable" only when NONE of them could be read.
-const residuePlaneCount = 4
+const residuePlaneCount = 5
+
+// ── DF-BUNKER-126: the AppArmor-profile plane ───────────────────────────────
+//
+// MIRROR of internal/cli/reap.go's profile naming rule (reapDefaultProfileDir /
+// reapProfilePrefix / reapProfileSuffixText / reapProfileUser). It is mirrored
+// as local constants rather than imported for the same reason reap.go does not
+// import internal/agent: internal/agent is daemon-side and must not depend on
+// the CLI, and the CLI in turn refuses to drag server internals in. If the
+// spawn-side naming (internal/agent/rootless.go ensureRootlesskitAppArmor,
+// profilePath = filepath.Join("/etc/apparmor.d",
+// fmt.Sprintf("home.%s.bin.rootlesskit", username))) ever changes, BOTH mirrors
+// must move together — grep for "bin.rootlesskit" across the repo.
+
+// residueDefaultProfileDir is the directory ensureRootlesskitAppArmor installs
+// profiles into — the same path reap.go's reapDefaultProfileDir names.
+const residueDefaultProfileDir = "/etc/apparmor.d"
+
+// residueProfileDir is the directory the residue probe scans. Var (not const)
+// so tests can point it at t.TempDir(); production code never swaps it.
+var residueProfileDir = residueDefaultProfileDir
+
+// residueProfilePrefix / residueProfileSuffixText bracket the managed profile
+// filename: "home.<user>.bin.rootlesskit", where <user> is the FULL agent user
+// name (bunker-<id>) — the same name the linger plane classifies, which is why
+// the two planes can share one user-existence cache.
+const (
+	residueProfilePrefix     = "home."
+	residueProfileSuffixText = ".bin.rootlesskit"
+)
+
+// residueProfileUser extracts the user from a managed profile filename — the
+// byte-for-byte mirror of reap.go's reapProfileUser: everything between the
+// leading "home." and the trailing ".bin.rootlesskit"; anything else (dotfiles,
+// unrelated policy files, the bare prefix) is not managed and reports ok=false.
+func residueProfileUser(filename string) (string, bool) {
+	rest, ok := strings.CutPrefix(filename, residueProfilePrefix)
+	if !ok {
+		return "", false
+	}
+	user, ok := strings.CutSuffix(rest, residueProfileSuffixText)
+	if !ok || user == "" {
+		return "", false
+	}
+	return user, true
+}
+
+// residueProfileDirNames lists the FILE entries of the AppArmor profile
+// directory, sorted, dotfiles excluded, sub-directories skipped (an AppArmor
+// profile is a file; a directory carrying a profile-shaped name is unmanaged
+// space, exactly what reapScanProfiles ignores). A MISSING directory is an
+// empty plane (nil, nil) — a host that never spawned an agent has nothing to
+// report — and any OTHER read error is returned so the plane lands in
+// Status/Detail instead of silently reading as zero (the honesty contract).
+func residueProfileDirNames(dir string) ([]string, error) {
+	if dir == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		out = append(out, e.Name())
+	}
+	sort.Strings(out)
+	return out, nil
+}
 
 // countRegistered counts the agents the daemon knows: live tracker records plus
 // durable registry records the tracker does not hold (e.g. between replay and

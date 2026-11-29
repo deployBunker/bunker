@@ -31,6 +31,7 @@ type residueFixture struct {
 	homeRoot string
 	sshDir   string
 	linger   string
+	profiles string
 }
 
 func newResidueFixture(t *testing.T) *residueFixture {
@@ -40,8 +41,13 @@ func newResidueFixture(t *testing.T) *residueFixture {
 		homeRoot: filepath.Join(t.TempDir(), "home"),
 		sshDir:   filepath.Join(t.TempDir(), "ssh"),
 		linger:   filepath.Join(t.TempDir(), "linger"),
+		// DF-BUNKER-126: the AppArmor-profile plane is a host-path seam like
+		// the rest — it MUST be pinned here, or every residue test classifies
+		// the AMBIENT /etc/apparmor.d (on a real bunker host that is 165
+		// orphan profiles, not zero).
+		profiles: filepath.Join(t.TempDir(), "apparmor.d"),
 	}
-	for _, dir := range []string{f.homeRoot, f.sshDir, f.linger} {
+	for _, dir := range []string{f.homeRoot, f.sshDir, f.linger, f.profiles} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -52,6 +58,7 @@ func newResidueFixture(t *testing.T) *residueFixture {
 	swapStringSeam(t, &agentPasswdPath, f.passwd)
 	swapStringSeam(t, &agentHomeRoot, f.homeRoot)
 	swapStringSeam(t, &lingerDir, f.linger)
+	swapStringSeam(t, &residueProfileDir, f.profiles)
 
 	m := intci5Manager(t)
 	m.cfg.Agent.SSHDir = f.sshDir
@@ -200,9 +207,9 @@ func TestResidueInventory_RegisteredCountsEachAgentOnce(t *testing.T) {
 
 func TestResidueInventory_MissingPlanesAreEmptyNotFailures(t *testing.T) {
 	f := newResidueFixture(t)
-	// None of the three directories exists any more (a host where nothing has
+	// None of the directory planes exists any more (a host where nothing has
 	// been spawned yet). A MISSING plane is an empty plane.
-	for _, dir := range []string{f.homeRoot, f.sshDir, f.linger} {
+	for _, dir := range []string{f.homeRoot, f.sshDir, f.linger, f.profiles} {
 		if err := os.RemoveAll(dir); err != nil {
 			t.Fatal(err)
 		}
@@ -250,17 +257,18 @@ func TestResidueInventory_NoReadablePlaneIsUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	// users: a DIRECTORY cannot be parsed as a user database (bufio scan fails);
-	// homes/keys/linger: a plain file cannot be listed.
+	// homes/keys/linger/profiles: a plain file cannot be listed.
 	swapStringSeam(t, &agentPasswdPath, t.TempDir())
 	swapStringSeam(t, &agentHomeRoot, bogus)
 	swapStringSeam(t, &lingerDir, bogus)
+	swapStringSeam(t, &residueProfileDir, bogus)
 	f.m.cfg.Agent.SSHDir = bogus
 
 	inv := f.m.ResidueInventory()
 	if inv.Status != ResidueStatusUnavailable {
 		t.Fatalf("status = %q, want %q (no plane could be read) — counts are meaningless and must not be reported as zero residue", inv.Status, ResidueStatusUnavailable)
 	}
-	for _, want := range []string{"users:", "homes:", "keys:", "linger:"} {
+	for _, want := range []string{"users:", "homes:", "keys:", "linger:", "apparmor:"} {
 		if !strings.Contains(inv.Detail, want) {
 			t.Errorf("detail must name every unreadable plane, %q missing: %q", want, inv.Detail)
 		}

@@ -577,10 +577,14 @@ func formatTmpIsolation(level, detail string) string {
 // ServerInfo. The counts are what an operator needs after a failed spawn: the
 // QA host held 11 orphan bunker-* users, ~2.5GB of homes and fresh linger
 // entries with 0 registered agents, and no status surface said so.
+// Since DF-BUNKER-126 the census carries a fifth count — orphan
+// home.<user>.bin.rootlesskit AppArmor profiles — exactly the class
+// `bunker reap` would remove, so the status line can no longer read
+// "0 orphans" while the reaper counts hundreds on the same host.
 //
 // Three states, mirroring formatTmpIsolation's honesty contract:
 //
-//	ok        -> the four counts, one line
+//	ok        -> the five counts, one line
 //	partial / unavailable -> the counts PLUS the probe status and the exact
 //	             planes that could not be read (a "0" that came from an
 //	             unreadable directory must never read as "host is clean")
@@ -596,6 +600,7 @@ func formatResidue(inv *v1.ResidueInventory) string {
 		", " + residueCount(inv.GetOrphanHomes(), "orphan home", "orphan homes") +
 		", " + residueCount(inv.GetOrphanKeys(), "orphan key", "orphan keys") +
 		", " + residueCount(inv.GetStaleLingerEntries(), "stale linger entry", "stale linger entries") +
+		", " + residueCount(inv.GetOrphanProfiles(), "orphan profile", "orphan profiles") +
 		" (" + residueCount(inv.GetRegisteredAgents(), "registered agent", "registered agents") + ")\n")
 
 	switch inv.GetStatus() {
@@ -612,8 +617,11 @@ func formatResidue(inv *v1.ResidueInventory) string {
 		}
 	}
 
-	if inv.GetOrphanUsers()+inv.GetOrphanHomes()+inv.GetOrphanKeys()+inv.GetStaleLingerEntries() > 0 {
+	if inv.GetOrphanUsers()+inv.GetOrphanHomes()+inv.GetOrphanKeys()+inv.GetStaleLingerEntries()+inv.GetOrphanProfiles() > 0 {
 		b.WriteString("            residue present: this host holds agent users/homes/keys/linger entries with no registered agent behind them\n")
+	}
+	if inv.GetOrphanProfiles() > 0 {
+		b.WriteString("            profile orphans present: `bunker reap` would remove them (dry run first; --apply is an operator decision on the host)\n")
 	}
 	return b.String()
 }

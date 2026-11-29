@@ -642,9 +642,15 @@ type ResidueInventory struct {
 	// An empty value means the daemon predates residue reporting.
 	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
 	// Names every plane that could not be probed and why. Empty for "ok".
-	Detail        string `protobuf:"bytes,7,opt,name=detail,proto3" json:"detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Detail string `protobuf:"bytes,7,opt,name=detail,proto3" json:"detail,omitempty"`
+	// Managed home.<user>.bin.rootlesskit AppArmor profiles whose user is gone
+	// (DF-BUNKER-126) — exactly the class `bunker reap` reports as "would
+	// remove"; unmanaged profiles are not counted. ADDITIVE: an older CLI
+	// ignores the field; a daemon that predates it reports no count, which an
+	// operator must read as "not probed", never as "no profile orphans".
+	OrphanProfiles uint32 `protobuf:"varint,8,opt,name=orphan_profiles,json=orphanProfiles,proto3" json:"orphan_profiles,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ResidueInventory) Reset() {
@@ -724,6 +730,13 @@ func (x *ResidueInventory) GetDetail() string {
 		return x.Detail
 	}
 	return ""
+}
+
+func (x *ResidueInventory) GetOrphanProfiles() uint32 {
+	if x != nil {
+		return x.OrphanProfiles
+	}
+	return 0
 }
 
 type ServerMetricsRequest struct {
@@ -5100,7 +5113,7 @@ const file_proto_bunker_v1_bunker_proto_rawDesc = "" +
 	"\x14default_network_mode\x18\v \x01(\tR\x12defaultNetworkMode\x128\n" +
 	"\x18default_network_boundary\x18\f \x01(\tR\x16defaultNetworkBoundary\x124\n" +
 	"\x16egress_modes_supported\x18\r \x03(\tR\x14egressModesSupported\x12A\n" +
-	"\x1dspawn_request_timeout_seconds\x18\x0e \x01(\rR\x1aspawnRequestTimeoutSeconds\"\x88\x02\n" +
+	"\x1dspawn_request_timeout_seconds\x18\x0e \x01(\rR\x1aspawnRequestTimeoutSeconds\"\xb1\x02\n" +
 	"\x10ResidueInventory\x12!\n" +
 	"\forphan_users\x18\x01 \x01(\rR\vorphanUsers\x12!\n" +
 	"\forphan_homes\x18\x02 \x01(\rR\vorphanHomes\x12\x1f\n" +
@@ -5109,7 +5122,8 @@ const file_proto_bunker_v1_bunker_proto_rawDesc = "" +
 	"\x14stale_linger_entries\x18\x04 \x01(\rR\x12staleLingerEntries\x12+\n" +
 	"\x11registered_agents\x18\x05 \x01(\rR\x10registeredAgents\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12\x16\n" +
-	"\x06detail\x18\a \x01(\tR\x06detail\"\x16\n" +
+	"\x06detail\x18\a \x01(\tR\x06detail\x12'\n" +
+	"\x0forphan_profiles\x18\b \x01(\rR\x0eorphanProfiles\"\x16\n" +
 	"\x14ServerMetricsRequest\"\xd8\x02\n" +
 	"\x15ServerMetricsResponse\x12*\n" +
 	"\x11cpu_usage_percent\x18\x01 \x01(\x01R\x0fcpuUsagePercent\x12*\n" +
