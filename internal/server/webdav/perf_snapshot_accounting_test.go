@@ -104,10 +104,6 @@ type perfSnapResp struct {
 	raw     string
 }
 
-func perfTakeSnapshot(tb testing.TB, h *Handler) perfSnapResp {
-	return perfTakeSnapshotBudget(tb, h, 0)
-}
-
 // perfTakeSnapshotBudget drives one production-shape snapshot through the
 // real Handler. budget > 0 sets X-Bunker-Max-Bytes; 0 leaves the header off
 // (server default).
@@ -359,10 +355,10 @@ func TestSnapshotSingleEntryOverCapStill413(t *testing.T) {
 			t.Fatalf("%s: verdict header %q, want %q", name, got, VerdictResultTooLarge)
 		}
 		var env struct {
-			OK      bool `json:"ok"`
-			Trunc   bool `json:"truncated"`
-			Result  any  `json:"result"`
-			Error   *struct {
+			OK     bool `json:"ok"`
+			Trunc  bool `json:"truncated"`
+			Result any  `json:"result"`
+			Error  *struct {
 				Detail string `json:"detail"`
 			} `json:"error"`
 		}
