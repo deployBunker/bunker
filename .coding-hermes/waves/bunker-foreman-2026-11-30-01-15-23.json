@@ -1,0 +1,19 @@
+{
+  "tick_id": "bunker-foreman-2026-11-30-01-15-23",
+  "block": "SURF-019",
+  "wave_budget": 6,
+  "slots_at_dispatch": 1,
+  "mode": "serial_fallback_due_to_load",
+  "rows": [
+    {
+      "id": "SURF-005",
+      "worktree": "/home/kara/worktrees/bunker-SURF-005",
+      "branch": "wt/SURF-005",
+      "base": "99d425306c02030b994f306a359492f4839490d3",
+      "brief": "/home/kara/.hermes/cache/scratch/brief-SURF-005",
+      "status": "in_flight_then_interrupted"
+    }
+  ],
+  "not_dispatched": ["SURF-002", "SURF-003", "SURF-010", "SURF-013", "SURF-015", "SURF-019"],
+  "reason": "Current load formula produced one slot; the chosen block has code rows, so serial path was required."
+}
