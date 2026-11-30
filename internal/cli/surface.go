@@ -82,6 +82,16 @@ func runSurfaceInstall(cmd *cobra.Command, ctx context.Context, client bunkerv1c
 			"reporting UNKNOWN rather than success", agentID, vExit, tailSurfaceOutput(verifyOut, 500))
 	}
 	if vExit != 0 {
+		if state.State == "runtime-dir-not-0700" {
+			// SURF-002: the socket's agent-local 0700 runtime dir is a hard
+			// acceptance property. A missing or permissive /run/user/<uid>
+			// means the socket is not confined to the agent — fail with the
+			// measured mode named, never warn into success.
+			return fmt.Errorf("verify on agent %q failed (exit %d): the socket's runtime dir is NOT 0700 "+
+				"(dir=%s, mode=%s) — the agent-local confinement property is lost; "+
+				"refusing to report success (agent output: %s)",
+				agentID, vExit, state.RuntimeDir, state.RuntimeDirMode, tailSurfaceOutput(verifyOut, 500))
+		}
 		return fmt.Errorf("verify on agent %q failed (exit %d): unit files absent after install — "+
 			"the units were not written; refusing to report success (agent output: %s)",
 			agentID, vExit, tailSurfaceOutput(verifyOut, 500))
@@ -113,6 +123,9 @@ func runSurfaceInstall(cmd *cobra.Command, ctx context.Context, client bunkerv1c
 	fmt.Fprintf(out, "surface installed for agent %s (units %s)\n", agentID, action)
 	fmt.Fprintf(out, "  socket : %s (%s)\n", state.SocketPath, state.State)
 	fmt.Fprintf(out, "  owner  : %s, mode %s\n", state.Owner, state.Mode)
+	if state.RuntimeDir != "" {
+		fmt.Fprintf(out, "  dir    : %s (mode %s)\n", state.RuntimeDir, state.RuntimeDirMode) //nolint:errcheck
+	}
 	fmt.Fprintf(out, "  units  : %s/%s + %s/%s\n", "$HOME", surfaceUnitSubdir, "$HOME", surfaceUnitSubdir)
 	switch state.UnixReady {
 	case "present":

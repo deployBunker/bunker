@@ -1,0 +1,8 @@
+[Unit]
+Description=toolsd socket (per-connection activation)
+[Socket]
+ListenStream=%t/toolsd.sock
+SocketMode=0600
+Accept=yes
+[Install]
+WantedBy=sockets.target

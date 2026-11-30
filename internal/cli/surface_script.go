@@ -105,6 +105,15 @@ const surfacePreflightScript = `systemctl --user is-system-running 2>/dev/null |
 // socket path with its owner and mode. Exit 4 means a unit file is missing
 // after an install — an install that reports success while a unit is absent is
 // exactly the silent partial state SURF-006 forbids.
+//
+// SURF-002 adds the agent-local confinement proof: the socket MUST live in the
+// agent's own 0700 runtime dir (/run/user/<uid>, which systemd-logind creates
+// per user). The script reports the dir and its mode in the RESULT line
+// (dir=/dirmode=) and exits 7 when the runtime dir is missing or not 0700 — a
+// socket reachable by other local users is the isolation property lost, and a
+// permissive dir must fail the verify like a missing unit does, never warn
+// into success. (The socket itself is owner-only 0600 via SocketMode=0600,
+// strictly tighter than the 0700 requirement.)
 const surfaceVerifyScript = `set -eu
 s="$HOME/` + surfaceUnitSubdir + `/` + surfaceSocketUnitName + `"
 v="$HOME/` + surfaceUnitSubdir + `/` + surfaceServiceUnitName + `"
@@ -114,7 +123,16 @@ if [ ! -f "$s" ] || [ ! -f "$v" ]; then
 fi
 state=$(systemctl --user is-active ` + surfaceSocketUnitName + ` 2>/dev/null || true)
 u=$(id -u)
-p="/run/user/$u/toolsd.sock"
+rd="/run/user/$u"
+p="$rd/toolsd.sock"
+rmode=absent
+if [ -d "$rd" ]; then
+  rmode=$(stat -c '%a' "$rd" 2>/dev/null || echo unknown)
+fi
+if [ "$rmode" != "700" ]; then
+  printf 'RESULT\tstate=runtime-dir-not-0700\tsocket=%s\towner=unknown\tmode=unknown\tdir=%s\tdirmode=%s\n' "$p" "$rd" "$rmode"
+  exit 7
+fi
 if [ -S "$p" ]; then
   own=$(stat -c '%U' "$p" 2>/dev/null || echo unknown)
   mode=$(stat -c '%a' "$p" 2>/dev/null || echo unknown)
@@ -122,7 +140,7 @@ else
   own=absent
   mode=absent
 fi
-printf 'RESULT\tstate=%s\tsocket=%s\towner=%s\tmode=%s\n' "$state" "$p" "$own" "$mode"
+printf 'RESULT\tstate=%s\tsocket=%s\towner=%s\tmode=%s\tdir=%s\tdirmode=%s\n' "$state" "$p" "$own" "$mode"
 `
 
 // buildSurfaceRemoveScript stops and disables the socket, removes BOTH unit
@@ -177,6 +195,12 @@ type surfaceState struct {
 	SocketPath string `json:"socket_path"`
 	Owner      string `json:"owner"`
 	Mode       string `json:"mode"`
+	// RuntimeDir / RuntimeDirMode are the agent-local 0700 runtime dir the
+	// socket lives in (SURF-002): /run/user/<uid> owned by the agent. Empty
+	// on verify output that predates the field — absence is not a failure,
+	// the verify script's own exit code is.
+	RuntimeDir     string `json:"runtime_dir"`
+	RuntimeDirMode string `json:"runtime_dir_mode"`
 	// Changed is true when this install WROTE at least one unit file; a
 	// re-run over an identical surface reports changed=false (the
 	// idempotency evidence).
@@ -214,6 +238,10 @@ func parseSurfaceResultLine(line string) (surfaceState, bool) {
 			st.Owner = val
 		case "mode":
 			st.Mode = val
+		case "dir":
+			st.RuntimeDir = val
+		case "dirmode":
+			st.RuntimeDirMode = val
 		}
 	}
 	if st.State == "" {

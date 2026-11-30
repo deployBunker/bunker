@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- **Agent-user systemd units in-tree, with the 0700 confinement measured
+  (SURF-002).** The toolsd socket-activation units that `bunker surface
+  install` materializes on an agent now live in the repo
+  (`systemd/user/toolsd.socket`, `systemd/user/toolsd@.service`), pinned
+  byte-identical to the installer constants by tests. The surface verify step
+  now measures the agent's runtime dir and hard-fails when it is not 0700,
+  and the lifecycle contract is pinned as systemd --user socket activation —
+  never an SSH login hook, so `exec`/`cp`/`deploy` stay untouched.
+  See `docs/surface-socket-lifecycle.md`.
+
 ## 0.4.0 (2026-11-16)
 
 Range `v0.3.0..HEAD`: 114 non-merge commits, of which 2 `feat` and 1 `fix`.

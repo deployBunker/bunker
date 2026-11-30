@@ -1,0 +1,6 @@
+[Unit]
+Description=toolsd MCP (one process per connection, as the agent user)
+[Service]
+ExecStart=%h/bin/toolsd mcp
+StandardInput=socket
+StandardOutput=socket

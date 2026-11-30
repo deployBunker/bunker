@@ -159,8 +159,15 @@ through the socket.
 1. **Audit continuity (SURF-004) — a gate.** This path bypasses the daemon, so operations over the
    socket are absent from the hash-chained audit trail (GAP-047..050). Measured, not predicted.
    Solve before a MUTATING verb ships.
-2. **The units are hand-written today.** Making install/remove a supported, idempotent step is
-   SURF-006 (in flight).
+2. ~~The units are hand-written today~~ **RESOLVED (SURF-006 + SURF-002):**
+   `bunker surface install/remove` makes the step supported and idempotent,
+   and the canonical agent-user units now live in the repo at
+   `systemd/user/toolsd.socket` + `systemd/user/toolsd@.service`, pinned
+   byte-identical to the installer constants by
+   `TestSurfaceRepoUnitsMatchInstaller` (internal/cli). The lifecycle remains
+   systemd --user socket activation — never a login hook — and the verify
+   step now also proves the agent-local 0700 runtime dir
+   (`docs/surface-socket-lifecycle.md`).
 3. **HTTP-shaped surfaces need real toolsd code.** Only the JSON-RPC-over-socket surface is free.
    That is SURF-007 / CHT-055.
 4. **Lease invariant across two concurrent connections** is unproven (SURF-003).
