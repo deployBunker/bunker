@@ -526,3 +526,33 @@ real-use behavior:
   chaos-disconnect OK; lint/tests/ci-pass/chaos-corruption red on the already-owned
   QA-BUNKER-127/QA-BUNKER-099/QA-BUNKER-121 classes; terminal PARTIAL/FAILED. Destroyed rc=0
   112.53s; no residue.
+
+## Operator-introspection surface — `paths`, `registry list`, `audit status`/`verify` (verified live 2026-11-30 at bunker-las-03 v0.2.1 + bunker-drs-01 v0.4.0, CLI HEAD 20ef33c3; docs/dogfood/2026-11-30-operator-introspection.md, diagnostics.md §33)
+
+These are the verbs to reach for when you inherit a host — but each one lies in a
+specific, predictable way, and there is a wrong way to read all three.
+
+- `bunker paths` — says it prints *every* resolved secret/state path. It only
+  can when it can read the daemon config: as a non-root client it prints rows of
+  blank padding where the audit-log / registry / secrets rows belong
+  (DF-BUNKER-130). Run it as root on the owning host, or pass
+  `--daemon-config /etc/bunkerd/config.yaml`. Check line content, not just that
+  the command exited 0.
+- `bunker registry list` — prints the *durable replay* of
+  `/var/lib/bunkerd/agents.jsonl`, not a live census. Any spawn that never got a
+  terminal `destroy` record folds as "running" forever and is counted in
+  "N live agent(s)"; on las-03 that was `5 live` vs 1 real agent (DF-BUNKER-128).
+  For liveness use `bunker list --server <host>`; when the two disagree, settle
+  it on the host with `id -u bunker-<id>` and `pgrep -c -u bunker-<id>`.
+  A manual `destroy` writes its record; the 0.2.1 daemon's TTL expiry did not.
+- `bunker audit status` / `audit verify` — the chain is per-record
+  `hash`/`prev_hash`, mirrored into a keyed anchor. A `prev_hash:""` record
+  mid-file forks the chain and `verify` exits 1 with "tampered" — but a forked
+  segment still leaves **the anchor MAC matching the chain head**, whereas a
+  deleted tail breaks the anchor. Compare `last anchor hash` with `chain head`
+  before calling a breach. Pre-DF-BUNKER-29 restarts produced this fork; HEAD
+  reseeds correctly, old logs stay broken (evidence on GAP-182).
+- Traps: piping into `head`/`tail` yields the pipe's rc — capture `rc=$?`
+  first; `jq` is absent on the bunker hosts (parse on the controller or use
+  `awk`); all of these are host-local, so copy the HEAD binary to the host and
+  run it there as root.

@@ -1,0 +1,12 @@
+== daemon registry config ==
+== bunkerd unit ==
+ExecStart=/opt/bunker/bunkerd --config /etc/bunkerd/config.yaml
+== users ==
+7b01b53f user=1002 home=no proc=0
+0
+955b460a user=1001 home=yes proc=0
+0
+95bd6204 user=1003 home=no proc=0
+0
+cc3ec5a8 user=none home=yes proc=0
+78d5f130 user=1005 home=yes proc=14

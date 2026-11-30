@@ -1,0 +1,23 @@
+  line 1: 2026-11-17T04:08:53.357616799Z /bunker.v1.Bunkerd/SpawnAgent h=b746ab0bb121 prev=a23098d55550
+  line 2: 2026-11-17T04:10:56.007410168Z /bunker.v1.Bunkerd/SpawnAgent h=be24cdfc6999 prev=b746ab0bb121
+  line 3: 2026-11-17T04:14:48.975291856Z /bunker.v1.Bunkerd/SpawnAgent h=909a01fad763 prev="}
+  line 4: 2026-11-17T04:14:49.045490619Z /bunker.v1.Bunkerd/GetAgentKey h=334a8b39ce7c prev=909a01fad763
+  line 5: 2026-11-17T04:14:58.324396141Z /bunker.v1.Bunkerd/ExecAgent/command h=199c695327fc prev=334a8b39ce7c
+  line 1: 2026-08-27T06:11:05.241518036Z /bunker.v1.Bunkerd/SpawnAgent h=fb588afd044c prev=f9656a28c5b1
+  line 2: 2026-08-27T06:11:19.77584836Z /bunker.v1.Bunkerd/SpawnAgent h=6dca2eb54272 prev=fb588afd044c
+  line 3: 2026-08-27T06:12:14.844019021Z /bunker.v1.Bunkerd/ListAgents h=973e8f15592d prev="}
+  line 4: 2026-08-27T06:12:17.360900433Z /bunker.v1.Bunkerd/SpawnAgent h=898fea688989 prev=973e8f15592d
+  line 5: 2026-08-27T06:12:38.234962163Z /bunker.v1.Bunkerd/ListAgents h=3fceeff5520e prev="}
+-- last of .1 and first of live --
+  line 1: 2026-11-27T20:57:10.713006147Z /bunker.v1.Bunkerd/ListAgents h=a56847495613 prev=d000e0d7f101
+  line 1: 2026-11-27T20:57:34.122242904Z /bunker.v1.Bunkerd/ListAgents h=3cf10ac3ec7a prev=a56847495613
+ActiveEnterTimestamp=Mon 2026-11-16 23:14:26 EST
+NRestarts=0
+-- record 9 exact --
+{"ts":"2026-11-17T04:14:48.975291856Z","caller":"master","method":"/bunker.v1.Bunkerd/SpawnAgent","remote_addr":"100.97.236.14:44864","agent_id":"","session_id":"not captured","duration_ms":11022,"outcome":"ok","summary":"SpawnAgent","hash":"909a01fad76386d28f
+ActiveEnterTimestamp=Wed 2026-11-11 13:33:11 PST
+NRestarts=0
+-- .1 line 5 exact --
+{"ts":"2026-08-27T06:12:14.844019021Z","caller":"master","method":"/bunker.v1.Bunkerd/ListAgents","remote_addr":"100.97.236.14:47830","agent_id":"","duration_ms":0,"outcome":"ok","summary":"ListAgents","hash":"973e8f15592d80b3ac82126eda0621716f2b6b057c4cc440f1
+-- live line 1 prev --
+{"ts":"2026-11-27T20:57:34.122242904Z","

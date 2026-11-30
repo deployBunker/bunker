@@ -1,0 +1,16 @@
+bunker paths — resolved secret/state locations (GAP-181)
+COMPONENT  NAME                                           PATH                                                                             MODE                   RULE
+cli        config.yaml (server registry, per-host tokens) /home/kara/.config/bunker/config.yaml                                            0600                   xdg
+cli        per-host token for "bunker-las-03" (server ... /home/kara/.config/bunker/config.yaml                                            0600                   xdg
+cli        agent SSH keys directory (keys/<agent-id>, ... /home/kara/.config/bunker/keys                                                   0700                   xdg
+                                                                                                                                                                  
+                                                                                                                                                                  
+                                                                                                                                                                  
+bunkerd    daemon config file                             /etc/bunkerd/config.yaml                                                         0600                   system
+                                                                                                                                                                  
+                                                                                                                                                                  
+                                                                                                                                                                  
+
+Precedence: flag > env > per-user config dir (${XDG_CONFIG_HOME:-~/.config}/bunker) > legacy ~/.bunker (read alias) > system defaults (/etc/bunkerd, /var/log/bunkerd, /var/lib/bunkerd).
+Resolution never consults the process working directory (GAP-181): no file is ever created or read relative to CWD.
+Locations and modes only — secret VALUES are never printed (see docs/backup-set.md).

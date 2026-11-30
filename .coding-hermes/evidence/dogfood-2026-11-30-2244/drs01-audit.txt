@@ -1,0 +1,21 @@
+== status ==
+audit log:            /var/log/bunkerd/audit.log
+enabled:              true
+chain head:           468325af4aafeda45553bc55aea6042a5022089cc0e8cbe28913ffb7aa582bab
+chain length:         707 records (retained chain)
+last anchor hash:     468325af4aafeda45553bc55aea6042a5022089cc0e8cbe28913ffb7aa582bab
+records:              707 (retained chain)
+live size:            303359 bytes
+rotations:            >= 0 (lower bound; files rotated beyond the 3-backup budget are gone)
+chain status:         BROKEN at record 9 — /var/log/bunkerd/audit.log: record 9: prev_hash does not chain (tampered)
+gaps:                 /var/log/bunkerd/audit.log: record 9: prev_hash does not chain (tampered)
+local anchor:         keyed — MAC validated, key id 17588c226f73571a, head 468325af4aafeda45553bc55aea6042a5022089cc0e8cbe28913ffb7aa582bab, written 2026-11-30T22:55:16.377296951Z
+off-host anchor:      no off-host anchor configured
+health:               broken — chain integrity failure: /var/log/bunkerd/audit.log: record 9: prev_hash does not chain (tampered)
+last verify:          n/a (verify history is not recorded; the chain status line above is this run's verification)
+shipping:             disabled
+rotation sealing:     false
+== verify rc ==
+rc=1
+audit log /var/log/bunkerd/audit.log: tamper detected at record 9
+bunker: /var/log/bunkerd/audit.log: record 9: prev_hash does not chain (tampered)

@@ -1487,3 +1487,63 @@ Measured on `bunker-drs-01` v0.4.0 with CLI `0.4.0/3876678` and a fresh open-pre
   `QA-BUNKER-127` / `QA-BUNKER-099` / `QA-BUNKER-121` classes. Terminal PARTIAL/FAILED; the agent
   was destroyed rc=0 in 112.53s after collect.
 
+## 33. Dogfood run 2026-11-30 (run 36) — the operator-introspection verbs, and the right way to read them (read this before trusting `registry list` as a live census, before quoting `paths` from a non-root shell, or before telling anyone the fleet's audit chain is intact)
+
+Run 36 walked the surface an operator uses when inheriting a host rather than
+using an agent: `bunker paths`, `bunker registry list`, `bunker audit
+status`/`verify`, plus the daemon's own `list`/`status` for the same instant.
+Tested tree: product HEAD `3876678` (unchanged since run 35), CLI built from
+`20ef33c3`, sha256 `68cb892a…42553f3`. Report:
+`docs/dogfood/2026-11-30-operator-introspection.md`.
+
+**How the two durable surfaces are built, and why they mislead.**
+
+- The registry (`/var/lib/bunkerd/agents.jsonl`) is an append-only lifecycle log
+  — `spawn` records carry the full config, `destroy` records are one line — and
+  both the daemon and `bunker registry list` replay it by folding record by
+  record. A record is "live" iff no later terminal record exists for that id.
+  **Consequence:** an agent whose user/home/processes are gone but whose spawn
+  was never followed by a `destroy` folds as *running forever*, and
+  `registry list` labels the whole fold "live agent(s)" without comparing
+  `expires_at` to now (`internal/cli/registry.go:164-170`). On bunker-las-03
+  that printed `5 live agent(s)` while exactly one agent had a process; the
+  daemon's `list` printed `Total: 1`. The right way to census a host: use
+  `bunker list --server <name>` for liveness, `registry list` for *durable
+  history*, and cross-check with `id -u bunker-<id>` / `pgrep -c -u` when the
+  two disagree. A manual `destroy` does write the terminal record (verified:
+  the same host recorded `78d5f130` destroy at `22:57:56Z`); a TTL expiry on
+  the 0.2.1 daemon did not.
+- The audit trail is a hash chain: each record carries `hash` and `prev_hash`
+  (the previous record's hash), the head is mirrored into a keyed anchor file,
+  and `audit verify` recomputes the chain across the live file and its rotated
+  backups. **The trap:** a record written with `prev_hash:""` in the middle of
+  a file forks the chain — everything after it still verifies internally, so
+  `verify` reports a *single* "prev_hash does not chain (tampered)" at that
+  record and exits 1, which reads to an operator as evidence of tampering.
+  Before DF-BUNKER-29 every daemon restart produced exactly that fork. HEAD's
+  writer reseeds from the file tail (`internal/audit/audit.go:169-248`,
+  `reseedChainHead`), and the package's own restart tests pass — but the logs
+  written *before* that fix stay forked forever, and both live fleet hosts
+  measured this run (bunker-drs-01 daemon 0.4.0 live log at record 9;
+  bunker-las-03 audit.log.1 record 5) report `health: broken`. The signature is
+  diagnostic: **the anchor MAC still validates to the chain head, so the tail
+  is intact** — a genuine deletion would break the anchor, a forked segment
+  does not. Check `last anchor hash == chain head` before escalating a `verify`
+  failure as a breach. Filed as evidence on GAP-182, whose original scope
+  (a rotated Oct-17 backup) understated the population.
+
+**`bunker paths` from a client shell.** The verb resolves the daemon's config
+to name state paths; without read access to `/etc/bunkerd/config.yaml` it has
+nothing to print for those rows, and it prints *blank padding* instead of a
+reason — six 162-space lines on this controller, hiding exactly the audit-log
+and registry rows a user runs the command to find. Not width truncation
+(`COLUMNS=250` unchanged). Run it as root on the owning host, or pass
+`--daemon-config`, until DF-BUNKER-130 lands.
+
+**Method notes that cost time here.** Piping a verb into `head`/`tail` hands
+you the *pipe's* exit code: capture `rc=$?` first or `verify` looks green while
+it failed. `jq` is not installed on the bunker hosts — parse on the controller
+or use `awk`. And a local-file verb only tells you about the host it runs on;
+copying the HEAD binary to the host and running it as root is the only way to
+see the truth the daemon sees.
+

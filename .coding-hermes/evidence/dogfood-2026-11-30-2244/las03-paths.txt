@@ -1,0 +1,22 @@
+bunker 0.4.0
+  commit:     20ef33c3
+  built:      2026-11-30T22:26:36Z
+  go version: go1.26.11
+  platform:   linux/amd64
+=== PATHS ===
+bunker paths — resolved secret/state locations (GAP-181)
+COMPONENT  NAME                                           PATH                                                                             MODE                   RULE
+cli        config.yaml (server registry, per-host tokens) /root/.config/bunker/config.yaml                                                                           0600 (intended, missing) xdg
+cli        per-host token (server entry in config.yaml)   /root/.config/bunker/config.yaml                                                                           0600 (intended, missing) xdg
+cli        agent SSH keys directory (keys/<agent-id>, ... /root/.config/bunker/keys                                                                                  0700 (intended, missing) xdg
+bunkerd    auth token (master API credential)             (inline in /etc/bunkerd/config.yaml — legacy storage; move to BUNKER_AUTH_TOKEN_FILE or auth.token_file)   0600 (intended, missing) config
+bunkerd    auth.jwt_secret (JWT signing secret)           (unset — generated on first boot)                                                                          0600 (intended, missing) config
+bunkerd    generated secrets directory (jwt_secret, di... /var/lib/bunkerd/secrets                                                                                   0700                   config
+bunkerd    daemon config file                             /etc/bunkerd/config.yaml                                                                                   0600                   system
+audit      audit log (append-only JSONL, hash-chained;... /var/log/bunkerd/audit.log                                                                                 0600                   config
+audit      audit ship-state sidecar (retention queue)     /var/log/bunkerd/audit.log.shipstate                                                                       0600 (intended, missing) config
+bunkerd    agent registry (agents.jsonl)                  /var/lib/bunkerd/agents.jsonl                                                                              0600                   config
+
+Precedence: flag > env > per-user config dir (${XDG_CONFIG_HOME:-~/.config}/bunker) > legacy ~/.bunker (read alias) > system defaults (/etc/bunkerd, /var/log/bunkerd, /var/lib/bunkerd).
+Resolution never consults the process working directory (GAP-181): no file is ever created or read relative to CWD.
+Locations and modes only — secret VALUES are never printed (see docs/backup-set.md).

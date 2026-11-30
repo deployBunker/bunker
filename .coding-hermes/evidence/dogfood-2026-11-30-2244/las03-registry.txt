@@ -1,0 +1,24 @@
+== registry sizes ==
+-rw------- 1 root root 466301 Nov 30 14:20 /var/lib/bunkerd/agents.jsonl
+-rw------- 1 root root      0 Sep 20 00:18 /var/lib/bunkerd/agents.jsonl.lock
+1038 /var/lib/bunkerd/agents.jsonl
+total 5572
+drwx------  2 root root    4096 Nov 30 14:46 .
+drwxr-xr-x 12 root root    4096 Nov 30 14:20 ..
+-rw-------  1 root root  433315 Nov 30 14:46 audit.log
+-rw-------  1 root root 5243212 Nov 27 12:57 audit.log.1
+-rw-------  1 root root     227 Nov 30 14:46 audit.log.anchor
+-rw-------  1 root root      65 Nov  6 06:01 audit.log.sealkey
+== registry list (timed) ==
+bash: line 1: /usr/bin/time: No such file or directory
+registry list rc=0 wall_ms=17 rows=7
+registry: /var/lib/bunkerd/agents.jsonl
+  78d5f130                                 status=running    created=2026-11-30T22:20:08Z expires=2026-12-01T01:20:08Z
+  7b01b53f                                 status=running    created=2026-11-23T18:56:37Z expires=2026-11-23T22:56:37Z
+registry: /var/lib/bunkerd/agents.jsonl
+  78d5f130                                 status=running    created=2026-11-30T22:20:08Z expires=2026-12-01T01:20:08Z
+  7b01b53f                                 status=running    created=2026-11-23T18:56:37Z expires=2026-11-23T22:56:37Z
+  955b460a                                 status=running    created=2026-11-17T18:04:21Z expires=2026-11-17T22:04:21Z
+  95bd6204                                 status=running    created=2026-11-30T19:38:48Z expires=2026-11-30T23:38:48Z
+  cc3ec5a8                                 status=running    created=2026-11-26T06:49:39Z expires=2026-11-26T10:49:39Z
+5 live agent(s)
