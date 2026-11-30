@@ -179,3 +179,112 @@ ssh <host> 'tar xzf /root/eduos-pre-renewal-*.tgz -C /home/bunker-eduos-agent'
 If you renew with an anonymous `spawn` (not this command), the drift report
 is what protects you: run `bunker renew --agent-id <old-id>`'s pre-flight
 scan — or check the agent's files by hand — before swapping any path.
+
+## Persistent project dev box — the kept box per project (SURF-010)
+
+A kept box is ONE agent per project with a STABLE id, kept alive across
+driving-client restarts by renewal instead of anonymous re-spawns. The
+agent id IS the box: `/home/bunker-<id>` (the home path), the
+`bunker-<id>` system user, the SSH identity and every stored path derive
+from it (see "The rule" above) — which is exactly why a box is reattached
+to, not recreated.
+
+### The lifecycle contract
+
+- **Spawn the box once per project, with an explicit `--ttl`:**
+
+  ```bash
+  bunker spawn <project>-dev --ttl 7d --server <alias>
+  ```
+
+  An omitted `--ttl` gets the daemon default — 6h unless the daemon
+  config sets `agent.default_ttl` (internal/agent/manager_spawn.go:81-84).
+  The effective expiry is stamped at spawn (ExpiresAt = now + ttl,
+  internal/agent/manager_spawn.go:1030) and shown in the spawn bundle's
+  "Expires:" line and by `bunker info <id>` ("Expires At:").
+
+- **Renew before the expiry lapses — heartbeat cadence:**
+
+  ```bash
+  bunker heartbeat <project>-dev
+  ```
+
+  There is no duration flag: a heartbeat extends the expiry to
+  now + daemon default TTL and NEVER shortens a longer one
+  (internal/agent/manager.go:293-308). Cadence rule: heartbeat more often
+  than the box's current expiry — a 6h box wants at least a daily cron, a
+  7d box at least a weekly one. Watch the clock with `bunker list`
+  (live agents) and `bunker info <id>` (the exact expiry).
+
+- **Identity-preserving rebuild:** `bunker renew --agent-id <project>-dev
+  [--ttl 7d]` is the destroy + re-spawn on the same id documented above —
+  run it while the box is alive when you want a fresh home under the same
+  identity; archive first (recipe step 0).
+
+### What a missed renewal does: the box expires and is destroyed
+
+A box whose expiry lapses is destroyed by the daemon's TTL reaper on its
+next tick — the reaper scans every minute and logs
+"TTL expired, destroying agent" before it tears the box down
+(internal/agent/manager.go:372, :439). The expiry destroy is the SAME
+destroy path as `bunker destroy`: the home is archived first (runtime
+state subdirs excluded, DF-BUNKER-81), then `userdel -rf` removes it.
+So a missed renewal loses the LIVE box — its processes stop and the home
+is deleted — and leaves only the pre-destroy archive on the host. There
+is no grace period after the expiry timestamp.
+
+Two clocks to know about:
+
+- A **stopped** box still expires: `bunker stop` pauses the processes,
+  not the TTL (specs/api.md: "A stopped agent is still subject to TTL
+  expiry like a running one"). A pause longer than the remaining TTL is
+  a destroy.
+- `bunker restart` **resets** the expiry to now + default TTL — it can
+  SHORTEN a 7d box to 6h (specs/api.md:222, 258-261). Heartbeat, not
+  restart, is the extend operation.
+
+### Reattach after the driving client restarts
+
+The agent does not depend on the client that spawned it: it lives on the
+daemon host until its expiry, and its identity (id, home, user, SSH
+identity) plus the client-side key (`~/.bunker/keys/<agent-id>`, a
+deterministic path) are stable. From a NEW client process — a restarted
+Hermes session, a new shell, another machine with the same config:
+
+```bash
+bunker list --status all        # 1. find the box (the agent id is stable)
+bunker info <agent-id>          # 2. check "Expires At" before it lapses
+bunker ssh <agent-id>           # 3. interactive reattach
+bunker exec <agent-id> -- <cmd> #    or run one command
+bunker mount <agent-id> [mnt]   #    or mount the home over SSHFS
+```
+
+What survives a client restart: everything under `/home/bunker-<id>` —
+repos, installed toolchains, running services — for as long as the box
+has not expired, plus the client-side key and the server entry in the
+bunker config. The spawn-time connection bundle does NOT need to be
+kept: the key path is deterministic and `bunker info` re-derives the
+rest. What a client restart never does: extend the TTL — only heartbeat
+or renew does that, so the cadence above stays the operator's job.
+
+### Honest boundary: there is no true "never expires" mode (gap)
+
+The CLI and daemon today have NO persistent / no-expiry flag:
+
+- a TTL must be positive — `--ttl 0` is rejected
+  (internal/agent/ttl.go:49-51);
+- every spawn stamps a finite expiry
+  (internal/agent/manager_spawn.go:1030);
+- the spawn wire contract carries no persist field
+  (proto/bunker/v1 SpawnAgentRequest).
+
+A kept box is therefore ALWAYS a long explicit `--ttl` (the format
+accepts any `\d+[hmd]`, e.g. `--ttl 30d`) plus the heartbeat/renew
+cadence above — pick the TTL generously and renew before it lapses.
+The only zero-expiry records in the daemon are ADOPTED agents: the
+reconcile orphan-recovery path pins ExpiresAt to zero and the TTL
+reaper skips those records (internal/agent/reconcile.go:841-845,
+internal/agent/manager.go:429). That is a daemon-side recovery path,
+not an operator-facing persistent switch. A real "marked persistent and
+never reaped" mode is a code change to the spawn/agent lifecycle and
+needs the live E2E battery — it is the named SURF-010 residual.

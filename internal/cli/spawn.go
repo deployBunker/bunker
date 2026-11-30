@@ -84,6 +84,25 @@ clock reading.
 fails fast with the accepted format and no "Creating agent..." progress
 line. Accepted format is <digits><unit>, unit h, m, or d: 6h, 90m, 7d.
 
+Reattach after the driving client restarts (kept project box): an agent
+is a box on the daemon host, not a child of the client that spawned it.
+When the driving session ends — a restarted Hermes, a closed shell, a
+new machine with the same bunker config — the box keeps running under
+the SAME agent id until its TTL expires, so reattach instead of
+spawning a fresh anonymous agent:
+
+  bunker list --status all     find the box (the agent id is stable)
+  bunker info <agent-id>       check the current expiry before it lapses
+  bunker ssh <agent-id>        interactive reattach (bunker exec or
+                               bunker mount <agent-id> work the same way)
+
+Keep a long-lived box alive with an explicit --ttl at spawn (an omitted
+--ttl gets the daemon default, 6h unless the daemon config sets
+agent.default_ttl) and renew it before the expiry: "bunker heartbeat
+<agent-id>" extends the expiry and never shortens it. The kept-box
+lifecycle contract — renewal cadence, what a missed renewal destroys,
+what survives — is docs/renewal.md.
+
 --disk is a PER-FILE size cap, not a total-disk quota: it is applied on
 the host as systemd LimitFSIZE (RLIMIT_FSIZE), which bounds the size of
 any single file the agent writes. Nothing caps the agent's total disk
