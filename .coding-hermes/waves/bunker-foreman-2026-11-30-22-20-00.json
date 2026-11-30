@@ -1,0 +1,32 @@
+{
+  "tick_id": "bunker-foreman-2026-11-30-22-20-00",
+  "block": "SURF-019",
+  "wave_budget": 12,
+  "slots_at_dispatch": 1,
+  "slots_reason": "nproc=16, load1=33.68 -> max(1, min(6, 16-ceil(33.68)))=1; loaded box => serial path, one worker not idle",
+  "mode": "serial_wave_resumed_block",
+  "resumed_from": "bunker-foreman-2026-11-30-18-30-36",
+  "inherited_work_completed": [
+    {"row": "SURF-003", "action": "closeout lifecycle for previous tick's landed implementation 38766783 (merged+pushed, tick died mid-closeout)", "state": "judge running"}
+  ],
+  "rows": [
+    {
+      "id": "SURF-010",
+      "worktree": "/home/kara/worktrees/bunker-SURF-010",
+      "branch": "wt/SURF-010",
+      "base": "origin/main",
+      "base_sha": "20ef33c3",
+      "brief": "/home/kara/.hermes/cache/scratch/brief-SURF-010-20261130-2245",
+      "worker_model": "glm-5.3-flash",
+      "worker_provider": "zai-glm",
+      "gitreins_task": "SURF-010",
+      "status": "dispatching"
+    }
+  ],
+  "not_dispatched": [
+    "SURF-002 (COS ruling: live battery deferred; row must not be marked complete)",
+    "SURF-019 (live-host spike on dedi-2; decision input stays with Bane; needs authorized live-host tick)",
+    "SURF-013, SURF-014, SURF-015, SURF-016 (single slot; row-level reason = slots=1, loaded box)"
+  ],
+  "path_reason": "Resumed SURF-019 per prior tick manifest; SURF-003 implementation already landed (closing out); SURF-010 is the top remaining locally-verifiable P1 ready row."
+}

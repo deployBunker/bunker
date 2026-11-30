@@ -519,3 +519,10 @@ real-use behavior:
   still prints the live agent API key and local ssh key path (QA-BUNKER-112) — treat the output as
   sensitive, never archive it unredacted, and destroy the agent when the drill ends (destroy rc=0
   in 12.23s here, 248 MB home archived).
+- Install leg 2026-11-30 (bunker-las-03, agent 78d5f130): 29 rows / 29 cells, 16 OK / 4 FAIL /
+  4 N/A-or-SKIPPED / 5 INFO-WARN-UNVERIFIED, ledger SHA256
+  6918d6cbef416d7fd2ddab2cf1133ed8fb231bfdc31a238791e5abf9157a127f, collected dir
+  /home/kara/.hermes/qa/evidence/bunker/qa-20261130T225249Z/. fresh-install, upgrade and
+  chaos-disconnect OK; lint/tests/ci-pass/chaos-corruption red on the already-owned
+  QA-BUNKER-127/QA-BUNKER-099/QA-BUNKER-121 classes; terminal PARTIAL/FAILED. Destroyed rc=0
+  112.53s; no residue.

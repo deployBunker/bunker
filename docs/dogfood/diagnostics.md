@@ -1479,4 +1479,11 @@ Measured on `bunker-drs-01` v0.4.0 with CLI `0.4.0/3876678` and a fresh open-pre
   checked 20 files but its `src` held 25 because the nested `src/lib` is included; the correct probe
   returned `src_files=25` and `VERIFY-PASS`. The first two `bunker exec` attempts on the stale fixture
   are expected-to-fail arms, not product failures.
+- Install leg (same tick, fresh agent `78d5f130` on `bunker-las-03`, evidence
+  `/home/kara/.hermes/qa/evidence/bunker/qa-20261130T225249Z/`, ledger SHA256
+  `6918d6cbef416d7fd2ddab2cf1133ed8fb231bfdc31a238791e5abf9157a127f`, 29 rows / 29 cells,
+  16 OK / 4 FAIL / 4 N/A-or-SKIPPED / 5 INFO-WARN-UNVERIFIED): fresh-install, upgrade and
+  chaos-disconnect OK; lint/tests/ci-pass/chaos-corruption red on the already-owned
+  `QA-BUNKER-127` / `QA-BUNKER-099` / `QA-BUNKER-121` classes. Terminal PARTIAL/FAILED; the agent
+  was destroyed rc=0 in 112.53s after collect.
 
