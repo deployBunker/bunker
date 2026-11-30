@@ -1,0 +1,39 @@
+[2026-11-30T23:33:42Z] == ARM1: connect bunker-mvp (plain HTTP), happy path ==
+Connected to bunker-mvp (0.2.1)
+  Agents: 4/50
+  Uptime: 1444508s
+  Server registered as "df-mvp"
+arm1-connect time=0.83 sec, rss=19788 KB, rc=0 wait=88
+[2026-11-30T23:33:42Z] ARM1 connect rc=0
+bunker: reading server "df-mvp"
+── df-mvp ──
+  Hostname: bunker-mvp
+  URL:      http://100.115.67.116:18080
+  Version:  0.2.1
+  Status:   ONLINE
+  Uptime:   16d 17h 15m
+  Agents:   4/50
+  /tmp:     private (per-session pam_namespace instance)
+  Net mode: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+  Egress:   open, allowlist, none
+  Residue:  0 orphan users, 0 orphan homes, 20 orphan keys, 0 stale linger entries, 0 orphan profiles (58 registered agents)
+[2026-11-30T23:33:43Z] ARM1 status rc=141
+[2026-11-30T23:33:43Z] ARM1 scratch config written: NO
+[2026-11-30T23:33:43Z] == ARM2: connect with a WRONG token (expect loud 401, no registration) ==
+bunker: connect to http://100.115.67.116:18080: unauthenticated: invalid token
+Command exited with non-zero status 1
+arm2-badtok time=0.44 sec, rss=19536 KB, rc=1 wait=98
+[2026-11-30T23:33:44Z] ARM2 rc=1
+[2026-11-30T23:33:44Z] ARM2 entry in scratch config: 0
+[2026-11-30T23:33:44Z] == ARM3a: https self-signed WITHOUT --tls (expect loud refusal) ==
+bunker: connect to https://100.74.27.22:10001: deadline_exceeded: context deadline exceeded
+Command exited with non-zero status 1
+arm3a-notls time=10.02 sec, rss=19136 KB, rc=1 wait=99
+[2026-11-30T23:33:54Z] ARM3a rc=1
+[2026-11-30T23:33:54Z] == ARM3b: connect --tls self-signed (expect fingerprint + pin) ==
+bunker: timeout: https://100.74.27.22:10001 did not answer the TLS handshake in time — there is no certificate to pin (dial tcp 100.74.27.22:10001: i/o timeout)
+Command exited with non-zero status 1
+arm3b-tls time=15.02 sec, rss=18128 KB, rc=1 wait=101
+[2026-11-30T23:34:09Z] ARM3b rc=1
+[2026-11-30T23:34:09Z] ARM3b pin in scratch config:
+[2026-11-30T23:34:09Z] == done ==
