@@ -30,7 +30,7 @@ description: >-
   missing --config path = silent defaults (green `port-pool check`, false
   "config loaded" log) measured 2026-11-15 against HEAD
   (evidence/bunker-dogfood-2026-11-15-15-54-49/missing-config/, DF-BUNKER-122).
-version: 1.21.0
+version: 1.22.0
 category: software-development
 ---
 
@@ -502,3 +502,20 @@ real-use behavior:
 - The target HEAD `cc410552` builds CLI 0.4.0, but the deployed daemon remains v0.2.1. The README default standard-preset spawn failed after 45.54s at `slice-limits` (`memory.swap.max="max", want "0"`); `--preset open` succeeded in 24.55s. This reinforces DF-BUNKER-124/PERF-024; do not file a duplicate row.
 - Three warm `exec uname -a` calls took 0.65/0.54/0.54s and `info` took 0.41s on a 12.14/12.99/14.23 load average over 16 cores. These successful paths were not user-noticeably slow, so no PERF row was filed.
 - The required `bunker-qa.sh` install leg ran at source SHA `cc410552`, agent `68651d20`, and remained RUNNING at close. Its last ledger census was 17 rows: 13 OK, 2 FAIL, 2 N/A; fresh-install OK, lint failed with `parallel golangci-lint is running`, tests failed with known default-registry/host-environment failures. This is partial/failed evidence, not a pass or skipped leg; teardown was unverified because the agent was retained.
+
+## Deploy surface (verified live 2026-11-30 at bunker-drs-01 v0.4.0 + CLI HEAD 3876678; docs/dogfood/2026-11-30-deploy-surface.md, diagnostics.md §32)
+
+- A re-deploy into an existing destination is silently nested and still exits 0 with "Deployed": the
+  second identical deploy leaves `dest/...` plus a complete `dest/<source-basename>/...` copy, and a
+  source edit followed by redeploy leaves the ORIGINAL deployed file stale while only the nested copy
+  updates. When iterating on a project, either deploy to a fresh destination each time, clear the
+  remote path yourself, or `bunker exec` to `rm -rf` the old tree before deploy. DF-BUNKER-127.
+- Do not loop `bunker deploy` or treat per-file counts as cheap. 37 files / 84 KB cost 15.13s cold
+  and 13.66–14.01s warm over a ~77ms RTT (raw scp 13.74s, `ssh true` 0.94s), while a tar pipe over
+  the same SSH link completed in 1.29s. For any real tree, a tar archive via `exec`/`pull` is the
+  fast path until deploy itself is batched. PERF-026.
+- Standard `--preset` default spawns remain refused on deployed fleet daemons (`memory.swap.max`,
+  DF-BUNKER-124); use `--preset open` for workflow drills and state the caveat. The spawn bundle
+  still prints the live agent API key and local ssh key path (QA-BUNKER-112) — treat the output as
+  sensitive, never archive it unredacted, and destroy the agent when the drill ends (destroy rc=0
+  in 12.23s here, 248 MB home archived).

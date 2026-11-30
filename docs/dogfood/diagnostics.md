@@ -1454,3 +1454,29 @@ The target tree `cc410552` builds as CLI 0.4.0, but the deployed `bunker-las-03`
 
 The required detached `bunker-qa.sh` leg did run on `bunker-las-03` at source SHA `cc410552`, agent `68651d20`, but remained RUNNING at close. Its retained ledger contained 17 rows: 13 OK, 2 FAIL and 2 N/A. Fresh-install was OK; lint failed with `parallel golangci-lint is running`; tests failed with the known default-registry/host-environment failures. This is PARTIAL/FAILED install evidence, not a pass or a skipped leg. The agent remained intentionally live for collection, so teardown is unverified. Scratch evidence path: `~/.hermes/cache/scratch/bunker-dogfood-2026-11-27-21-33-50/install-evidence.jsonl`; last SHA256 `f0af15b4c3bd42167615b4f387f5c69753e9333243876703b54dd97b1250555b5`.
 
+## 32. Dogfood run 2026-11-30 — the deploy surface (read this before treating re-deploy as an update, or before counting per-file scp transfers)
+
+Measured on `bunker-drs-01` v0.4.0 with CLI `0.4.0/3876678` and a fresh open-preset agent (`DF-BUNKER-124` still refuses the standard preset; `--preset open` succeeds in 11.18s). 37 files / 84,044 bytes deployed to `/home/bunker-df30deploy-170800/deploy-test`:
+
+- **A re-deploy is silent nesting, not an update.** The first deploy leaves 37 files. The identical
+  second deploy also exits 0 and prints `Deployed ... to ...`, but the remote tree then holds 74
+  files: the original 37 plus a complete copy under `deploy-test/deploy-src/`. A source edit
+  (`config/app.json` `8080`→`9090`) followed by another redeploy leaves `deploy-test/config/app.json`
+  at 8080 while only the nested copy moves to 9090. `internal/cli/deploy.go` makes no destination
+  state precheck and delegates to plain recursive `scp -r`, which puts the source directory INTO an
+  existing destination. Filed `DF-BUNKER-127`.
+- **Per-file scp is the cost; the counterfactual is not a flamegraph.** The same tree costs
+  15.13 s cold right after spawn and 13.66 / 14.01 s warm on redeploys. Raw `scp -r` over the same
+  key/host/port is 13.74 s (so the CLI adds ~1–2.7 s for its own chown/handshake), `ssh true` with the
+  same options is 0.94 s, the measured RTT is 75.910/76.933/78.333 ms, and the same tree through
+  `tar -C src -cf - . | ssh tar -C dest -xf -` plus remote recursive chown lands, is readable, and
+  completes in 1.29 s — 10.8× faster. This is wait-bound rather than CPU-bound; the tar pipe is the
+  measured counterfactual. Filed `PERF-026`.
+- What held: recursive transfer, byte-correct file content, `verify.sh` keeps mode 755, recursive
+  ownership lands agent-side (`bunker-df...:bunker-df...` on every file), warm `bunker exec` checks
+  0.43–0.44s, destroy rc=0 in 12.23s with the local key removed and the agent absent from `list`.
+- Fixture note (do not count as a product finding while re-deriving this): the first `verify.sh`
+  checked 20 files but its `src` held 25 because the nested `src/lib` is included; the correct probe
+  returned `src_files=25` and `VERIFY-PASS`. The first two `bunker exec` attempts on the stale fixture
+  are expected-to-fail arms, not product failures.
+
