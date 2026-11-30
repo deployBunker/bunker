@@ -1,0 +1,3 @@
+Heartbeat acknowledged for agent df-renew-1
+Expires at: 2026-12-01T18:33:14-05:00
+TTL: the agent's expiry was extended to the daemon's default TTL (6h unless the daemon config sets agent.default_ttl); an existing longer expiry is never shortened

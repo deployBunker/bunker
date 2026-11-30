@@ -1,0 +1,2 @@
+failed to connect to the docker API at unix:///run/bunker/df-renew-3/docker.sock; check if the path is correct and if the daemon is running: dial unix /run/bunker/df-renew-3/docker.sock: connect: no such file or directory
+ls: cannot access '/run/bunker/df-renew-3/docker.sock': No such file or directory

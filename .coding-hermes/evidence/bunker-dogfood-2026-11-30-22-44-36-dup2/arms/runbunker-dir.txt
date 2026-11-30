@@ -1,0 +1,4 @@
+ls: cannot open directory '/run/bunker/': Permission denied
+total 0
+drwx------  4 bunker-df-renew-3 root  80 Nov 30 18:44 .
+drwx--x--x 17 root              root 340 Nov 30 18:43 ..

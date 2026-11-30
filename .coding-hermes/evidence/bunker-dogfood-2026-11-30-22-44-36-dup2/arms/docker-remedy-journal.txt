@@ -1,0 +1,20 @@
+× docker.service - Docker Application Container Engine (Rootless)
+     Loaded: loaded (/home/bunker-df-renew-3/.config/systemd/user/docker.service; enabled; preset: enabled)
+     Active: failed (Result: exit-code) since Mon 2026-11-30 18:44:11 EST; 52s ago
+   Duration: 3.254s
+ Invocation: 4ed263067c484229b1979c2b62040d96
+       Docs: https://docs.docker.com/go/rootless/
+    Process: 1094222 ExecStart=/home/bunker-df-renew-3/bin/dockerd-rootless.sh (code=exited, status=1/FAILURE)
+   Main PID: 1094222 (code=exited, status=1/FAILURE)
+Nov 30 18:44:09 bunker-drs-01 dockerd-rootless.sh[1094222]: + exec rootlesskit --state-dir=/run/user/1000/dockerd-rootless --net=slirp4netns --mtu=65520 --slirp4netns-sandbox=auto --slirp4netns-seccomp=auto --disable-host-loopback --port-driver=builtin --copy-up=/etc --copy-up=/run --propagation=rslave --detach-netns /home/bunker-df-renew-3/bin/dockerd-rootless.sh
+Nov 30 18:44:09 bunker-drs-01 dockerd-rootless.sh[1094222]: [rootlesskit:parent] error: failed to lock /run/user/1000/dockerd-rootless/lock, another RootlessKit is running with the same state directory?
+Nov 30 18:44:09 bunker-drs-01 systemd[1093358]: docker.service: Main process exited, code=exited, status=1/FAILURE
+Nov 30 18:44:09 bunker-drs-01 systemd[1093358]: docker.service: Failed with result 'exit-code'.
+Nov 30 18:44:09 bunker-drs-01 systemd[1093358]: Failed to start docker.service - Docker Application Container Engine (Rootless).
+Nov 30 18:44:11 bunker-drs-01 systemd[1093358]: docker.service: Scheduled restart job, restart counter is at 3.
+Nov 30 18:44:11 bunker-drs-01 systemd[1093358]: docker.service: Start request repeated too quickly.
+Nov 30 18:44:11 bunker-drs-01 systemd[1093358]: docker.service: Failed with result 'exit-code'.
+Nov 30 18:44:11 bunker-drs-01 systemd[1093358]: Failed to start docker.service - Docker Application Container Engine (Rootless).
+Nov 30 18:44:49 bunker-drs-01 systemd[1093358]: docker.service: Start request repeated too quickly.
+Nov 30 18:44:49 bunker-drs-01 systemd[1093358]: docker.service: Failed with result 'exit-code'.
+Nov 30 18:44:49 bunker-drs-01 systemd[1093358]: Failed to start docker.service - Docker Application Container Engine (Rootless).

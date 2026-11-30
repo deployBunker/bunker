@@ -1,0 +1,9 @@
+drwx-----T 5 bunker-df-renew-3 bunker-df-renew-3 120 Nov 30 18:45 docker
+drwxr-xr-x 2 bunker-df-renew-3 bunker-df-renew-3 200 Nov 30 18:45 dockerd-rootless
+-rw-r--r-T 1 bunker-df-renew-3 bunker-df-renew-3   7 Nov 30 18:45 docker.pid
+srw-rw---T 1 bunker-df-renew-3            100102   0 Nov 30 18:45 docker.sock
+1094383 rootlesskit --state-dir=/run/user/1000/dockerd-rootless --net=slirp4netns --mtu=65520 --slirp4netns-sandbox=auto --slirp4netns-seccomp=auto --disable-host-loopback --port-driver=builtin --copy-up=/etc --copy-up=/run --propagation=rslave --detach-netns /home/bunker-df-renew-3/bin/dockerd-rootless.sh
+1094395 /proc/self/exe --state-dir=/run/user/1000/dockerd-rootless --net=slirp4netns --mtu=65520 --slirp4netns-sandbox=auto --slirp4netns-seccomp=auto --disable-host-loopback --port-driver=builtin --copy-up=/etc --copy-up=/run --propagation=rslave --detach-netns /home/bunker-df-renew-3/bin/dockerd-rootless.sh
+1094422 slirp4netns --mtu 65520 -r 3 --disable-host-loopback --enable-seccomp --userns-path=/proc/1094395/ns/user --netns-type=path /proc/1094395/root/run/user/1000/dockerd-rootless/netns tap0
+1094431 dockerd
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES

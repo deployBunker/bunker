@@ -1,0 +1,6 @@
+    PID ELAPSED CMD
+1094358       0 sh -c unset PATH; set -a; [ -f /run/bunker/df-renew-3/env ] && . /run/bunker/df-renew-3/env 2>/dev/null; set +a; command -p env PATH="/home/bunker-df-renew-3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}" DOCKER_HOST=unix:///run/bunker/df-renew-3/docker.sock TMPDIR=/tmp sh -c 'sh '\''-c'\'' '\''ps -o pid,etimes,cmd -u bunker-df-renew-3 2>/dev/null | grep -iE "rootless|dockerd|PID" | head -6'\'''
+1094359       0 sh -c sh '-c' 'ps -o pid,etimes,cmd -u bunker-df-renew-3 2>/dev/null | grep -iE "rootless|dockerd|PID" | head -6'
+1094360       0 sh -c ps -o pid,etimes,cmd -u bunker-df-renew-3 2>/dev/null | grep -iE "rootless|dockerd|PID" | head -6
+1094361       0 ps -o pid,etimes,cmd -u bunker-df-renew-3
+1094362       0 grep -iE rootless|dockerd|PID

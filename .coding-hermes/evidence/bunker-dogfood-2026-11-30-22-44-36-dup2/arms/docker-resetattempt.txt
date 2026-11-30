@@ -1,0 +1,7 @@
+ls: cannot access '/run/user/1000/dockerd-rootless/': No such file or directory
+api.sock
+child_pid
+hosts
+lock
+netns
+failed to connect to the docker API at unix:///run/bunker/df-renew-3/docker.sock; check if the path is correct and if the daemon is running: dial unix /run/bunker/df-renew-3/docker.sock: connect: no such file or directory
