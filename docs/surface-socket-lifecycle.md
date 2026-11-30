@@ -111,3 +111,33 @@ they never touch the socket path and no login hook exists to intercept them.
 - **Live battery.** `e2e-full-battery.sh` on bunker-mvp ending `VERIFY-PASS`
   certifies the mechanism on a real host; repo-side, this page and the tests
   above pin everything the battery then proves.
+
+## Lease invariant across two concurrent connections (SURF-003 / CHT-007)
+
+The socket spawns one short-lived `toolsd mcp` process per connection
+(`Accept=yes`), so nothing long-lived holds state — which is exactly why the
+lease registry must stay FILE-backed in the tree's `.git`: a lease held by
+connection A has to be visible to connection B across processes. The invariant
+is no longer assumed; it is probe-proved:
+
+```
+python3 tools/lease_concurrency_probe.py
+# final line on success:
+#   ONE LEASE GRANTED, ONE REFUSAL NAMED THE HOLDER (CHT-007)
+```
+
+The probe generates the canonical unit SHAPE (SocketMode=0600, `Accept=yes`,
+socket-stdio service) into a temp dir and links it into the user manager under a
+probe-only socket name (`surf3-lease-probe-<pid>`), so it never touches the real
+`%t/toolsd.sock` surface. It then makes TWO concurrent connections, has each
+acquire a lease on the same file of the same tree, and asserts the outcome:
+exactly one grant and one refusal that names the winner's holder. Observed on
+2026-11-30 (toolsd v0.3.1): grant = holder JSON (`"holder"`, `paths`,
+`expires_at`), refusal = `path "README.md" is held by surf3-probe-holder-A`.
+Refusals here are attributable — the holder name is in the refusal line, which
+is what a cross-process lost-update defense requires. Failures are named:
+exit 2 = DEFECT (two grants, or an anonymous refusal), exit 3 = missing
+prerequisite (toolsd binary or systemd --user manager).
+
+Transport, not a boundary: the leases are cooperative bookkeeping between
+clients of one tree; nothing here is isolation.
