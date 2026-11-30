@@ -1,0 +1,50 @@
+[2026-11-30T23:52:13Z] target: https://100.79.98.66:10001 (bunker-md-01), token resolved: yes
+[2026-11-30T23:52:13Z] == ARM3a: https self-signed WITHOUT --tls (expect loud refusal) ==
+bunker: connect to https://100.79.98.66:10001: unavailable: tls: failed to verify certificate: x509: cannot validate certificate for 100.79.98.66 because it doesn't contain any IP SANs
+  The server's TLS certificate is not verifiable against the system root store.
+  If this daemon uses a self-signed certificate (tls.self_signed: true), pin it:
+    bunker connect --tls self-signed https://100.79.98.66:10001
+  If it uses a real CA-issued certificate, check the hostname and the local clock,
+  or pass --tls system explicitly.
+  Do not work around this with --tls-insecure on a network you do not control.
+Command exited with non-zero status 1
+arm3a-notls time=0.16 sec, rss=24144 KB, rc=1 wait=186
+[2026-11-30T23:52:13Z] ARM3a rc=1
+[2026-11-30T23:52:13Z] ARM3a entry in scratch configs: 
+[2026-11-30T23:52:13Z] == ARM3b: connect --tls self-signed (expect connect + pin stored) ==
+
+================================ TRUST ON FIRST USE ================================
+You are about to trust the certificate presented by https://100.79.98.66:10001 for the first time.
+
+  fingerprint      sha256:<REDACTED-TOKEN-OR-PIN>
+  to be stored as  cert_pin in /home/kara/.hermes/cache/scratch/df-connect-dup4/home/.config/bunker/config.yaml — ONLY IF the registration below succeeds
+
+There is no certificate authority behind this certificate: the trust comes from
+accepting THIS fingerprint now, exactly once, like an SSH host key. Every later
+connection verifies against it, and a different certificate will be refused.
+
+Verify the fingerprint out of band if you can (on the daemon host:
+  openssl x509 -in <tls.cert_file> -noout -fingerprint -sha256 ).
+If you cannot, connect over a channel you already trust the first time.
+====================================================================================
+
+Connected to bunker-drs-01 (0.4.0)
+  Agents: 0/20
+  Uptime: 1193867s
+  TLS: pinned certificate sha256:<REDACTED-TOKEN-OR-PIN>
+       (a different certificate will be refused; re-pin with 'bunker connect --tls self-signed --accept-cert https://100.79.98.66:10001')
+  Server registered as "df-md01b"
+arm3b-tls time=0.39 sec, rss=20808 KB, rc=0 wait=105
+[2026-11-30T23:52:14Z] ARM3b rc=0
+[2026-11-30T23:52:14Z] ARM3b scratch config read-back (redacted):
+2:    df-md01b:
+3:        name: df-md01b
+4-        url: https://100.79.98.66:10001
+5-        token: <REDACTED-TOKEN-OR-PIN>
+6-        tls_insecure: false
+7-        tls_mode: self-signed
+8-        cert_pin: <REDACTED-TOKEN-OR-PIN>
+9-        cert_pin_set_at: "2026-11-30T23:52:13Z"
+10-        connected_at: "2026-11-30T23:52:13Z"
+11:active_server: df-md01b
+[2026-11-30T23:52:14Z] == done ==
