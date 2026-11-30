@@ -1,0 +1,22 @@
+{
+  "tick_id": "bunker-foreman-2026-11-30-02-46-26",
+  "block": "SURF-019",
+  "wave_budget": 4,
+  "slots": 1,
+  "slots_reason": "nproc=16, loadavg=18.898; max(1,min(6,16-ceil(loadavg)))=1",
+  "mode": "serial_wave",
+  "tasks": [
+    {
+      "id": "SURF-002",
+      "worktree": "/home/kara/worktrees/bunker-SURF-002-20261130-024626",
+      "branch": "wt/SURF-002-20261130-024626",
+      "base": "origin/main",
+      "base_sha": "6db0bbe38d768bf0b0a09084a10cc900e4f5ac2f",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-20261130-024626/brief-SURF-002.txt",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "seat_probe_session": "local-f5520d26785c8db5556f43da0a5c7ec3860",
+      "seat_probe_evidence": "API call #1 model=glm-5.3-flash; billing_base_url=https://opencode.ai/zen/go/v1; cwd=/home/kara/deployBunker/bunker; no fallback for probe"
+    }
+  ]
+}
