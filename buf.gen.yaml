@@ -1,4 +1,28 @@
 version: v2
+# SURF-005: every generated surface comes from the ONE IDL (proto/bunker/v1/
+# bunker.proto) through this single buf configuration — no surface is
+# hand-written and no generator here is hand-written:
+#   protocolbuffers/go     → bunker.pb.go        (message types)
+#   connectrpc/go          → bunkerv1connect     (Connect protocol handler/client)
+#   grpc/go                → bunker_grpc.pb.go   (gRPC client interfaces the
+#                                                 generated REST gateway binds to)
+#   protoc-gen-grpc-gateway (local) → bunker.pb.gw.go (REST/JSON gateway handlers)
+#   protoc-gen-openapiv2   (local) → bunker.swagger.json (OpenAPI document)
+#
+# The two grpc-gateway generators are LOCAL plugins (pinned v2.30.0, installed
+# by .github/scripts/ensure-proto.sh before buf generate): the BSR serves no
+# remote plugin for grpc-gateway v2 — the upstream project's own buf.gen.yaml
+# uses local entries for exactly these two.
+#
+# Deliberately ABSENT: any QUIC plugin (QUIC is a listener concern, BFS-007,
+# never a codegen concern) and any hand-written OpenAPI generator — the
+# OpenAPI document is DERIVED from the IDL by the openapiv2 plugin.
+#
+# generate_unbound_methods=true: the IDL carries no google.api.http
+# annotations, so the gateway and the OpenAPI document are derived from the
+# RPC DECLARATIONS themselves (default /<package>.<Service>/<Method> paths,
+# served by bunkerd under the /rest/ prefix so they never collide with the
+# Connect protocol paths at the same /<package>.<Service>/<Method>).
 plugins:
   - remote: buf.build/protocolbuffers/go:v1.36.12
     out: .
@@ -8,3 +32,16 @@ plugins:
     out: .
     opt:
       - paths=source_relative
+  - remote: buf.build/grpc/go:v1.5.1
+    out: .
+    opt:
+      - paths=source_relative
+  - local: protoc-gen-grpc-gateway
+    out: .
+    opt:
+      - paths=source_relative
+      - generate_unbound_methods=true
+  - local: protoc-gen-openapiv2
+    out: .
+    opt:
+      - generate_unbound_methods=true

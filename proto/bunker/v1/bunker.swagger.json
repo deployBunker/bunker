@@ -1,0 +1,2365 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "proto/bunker/v1/bunker.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "Bunkerd"
+    },
+    {
+      "name": "Agent"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/bunker.v1.Agent/GetInfo": {
+      "post": {
+        "operationId": "Agent_GetInfo",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetInfoResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetInfoRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/bunker.v1.Agent/Heartbeat": {
+      "post": {
+        "operationId": "Agent_Heartbeat",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1HeartbeatAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1HeartbeatAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/bunker.v1.Agent/Metrics": {
+      "post": {
+        "operationId": "Agent_Metrics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AgentMetricsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AgentMetricsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/AgentMetrics": {
+      "post": {
+        "summary": "Agent actions",
+        "operationId": "Bunkerd_AgentMetrics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AgentMetricsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AgentMetricsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/DestroyAgent": {
+      "post": {
+        "operationId": "Bunkerd_DestroyAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DestroyAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DestroyAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/ExecAgent": {
+      "post": {
+        "operationId": "Bunkerd_ExecAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.(streaming responses)",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/definitions/v1ExecAgentResponse"
+                },
+                "error": {
+                  "$ref": "#/definitions/rpcStatus"
+                }
+              },
+              "title": "Stream result of v1ExecAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ExecAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/GetAgent": {
+      "post": {
+        "operationId": "Bunkerd_GetAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/GetAgentKey": {
+      "post": {
+        "summary": "GAP-128: explicit retrieval of an agent's SSH private key (spawn no\nlonger returns it by default). Master-credential gated like the other\nBunkerd RPCs.",
+        "operationId": "Bunkerd_GetAgentKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAgentKeyResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "The spawn response no longer carries private key material by default.\nCallers that need a local copy of the agent's SSH key fetch it explicitly\nwith this RPC. It sits on the Bunkerd service, so it is authorized exactly\nlike the other admin-capable RPCs (master token / master JWT only — agent\nscoped sub-keys are rejected by the master-only interceptor).",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetAgentKeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/GetSpawnProgress": {
+      "post": {
+        "summary": "DOGFOOD-015: what the daemon is DOING for a spawn that has not answered\nyet. Read-only; the only RPC a client may call WHILE its SpawnAgent call\nis in flight (it needs no spawn state, just the manager's in-memory\nstage marks). A daemon that predates this surface answers\nCodeUnimplemented and the client degrades to elapsed-time-only progress.\nThe authoritative list of stage names is internal/agent's Stage*\nconstants; this RPC reports them verbatim and never invents one.",
+        "operationId": "Bunkerd_GetSpawnProgress",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetSpawnProgressResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "The spawn RPC is synchronous and can legitimately run for minutes on a cold\nhost (rootless docker install, apt/go toolchain install for\n--tools-at-spawn). While it runs, the client has no daemon-sourced state to\nshow and a failure that arrives without a response body carries no stage at\nall — \"cannot tell a slow spawn from a hung one\".\n\nGetSpawnProgress closes that gap WITHOUT changing the spawn contract: the\ndaemon marks each stage it enters (internal/agent Stage* constants) in an\nin-memory map for the duration of the spawn, and this read-only RPC reports\nthe marks. A spawn that is not in flight is ABSENT from the reply: an empty\nreply means \"nothing in flight\", never \"stage unknown\".",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetSpawnProgressRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/HeartbeatAgent": {
+      "post": {
+        "operationId": "Bunkerd_HeartbeatAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1HeartbeatAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1HeartbeatAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/KeyList": {
+      "post": {
+        "operationId": "Bunkerd_KeyList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1KeyListResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "KeyListRequest lists active API sub-keys, optionally scoped to one agent.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1KeyListRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/ListAgents": {
+      "post": {
+        "operationId": "Bunkerd_ListAgents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAgentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListAgentsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/OperatorCreate": {
+      "post": {
+        "summary": "Operator lifecycle (GAP-130). All three sit on the Bunkerd service, so\nthey are gated by the SAME master-only interceptor as every other\nadmin-capable RPC: only the master credential and operators holding the\n`admin` role reach these handlers (the RBAC interceptor denies\n`operator`-role callers with CodePermissionDenied, and agent-scoped\ncredentials are rejected upstream with CodeUnauthenticated).",
+        "description": "OperatorCreate provisions a named identity with an explicit role and\nreturns its bearer token EXACTLY ONCE (only the SHA-256 hash is stored).\nOperatorList reports operator metadata without any secret material.\nOperatorDelete removes the identity immediately: its token stops\nvalidating before this response is sent, and the removal survives a\ndaemon restart (the registry is durable).",
+        "operationId": "Bunkerd_OperatorCreate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OperatorCreateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "OperatorCreateRequest provisions a new named operator identity.\nname must be unique and non-empty ([a-zA-Z0-9._-]{1,64}); role must be one\nof the OperatorRole values. For RoleAgentSelf, name IS the agent id the\nidentity is bound to (the token can then only operate on that agent).\nttl_seconds bounds the credential: 0 selects the daemon default, and the\neffective TTL is reported in the response.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1OperatorCreateRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/OperatorDelete": {
+      "post": {
+        "operationId": "Bunkerd_OperatorDelete",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OperatorDeleteResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "OperatorDeleteRequest removes an operator identity by name. Deletion is\nimmediate: the operator's token stops validating before the response is\nsent, and the removal persists across daemon restarts.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1OperatorDeleteRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/OperatorList": {
+      "post": {
+        "operationId": "Bunkerd_OperatorList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1OperatorListResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "OperatorListRequest lists operator identities. agent_id filters to the\noperator bound to one agent (agent:self identities); \"\" lists all.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1OperatorListRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/QueryAudit": {
+      "post": {
+        "summary": "Audit trail",
+        "operationId": "Bunkerd_QueryAudit",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QueryAuditResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "QueryAuditRequest carries optional filters for the audit trail. All\nfilters are ANDed; empty filters match everything. since/until are\nRFC3339 timestamps (RFC3339Nano accepted) compared against the record's\nts field.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1QueryAuditRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/RenewalDriftReport": {
+      "post": {
+        "summary": "DF-BUNKER-34: the renewal drift report. Scans an agent home for\nreferences to a given (old) home path across the artifact classes a\nrenewal goes stale in — systemd --user units, cron entries, shell/env\nand config files. Read-only: it reports, it never rewrites.",
+        "operationId": "Bunkerd_RenewalDriftReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RenewalDriftResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "A renewal that keeps the stable agent id keeps the home path too, but the\nartifacts INSIDE the home (systemd --user units, cron entries, shell/env\nand config files) can still carry the PREVIOUS home path from before the\nfirst stable renewal. The drift report scans those classes for references\nto a given old-home path and REPORTS every hit — it never rewrites (an\nautomatic rewrite of a user's service units is a data mutation the daemon\nhas no authority over; the recipe documents the operator's rewrite).",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RenewalDriftRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/RestartAgent": {
+      "post": {
+        "operationId": "Bunkerd_RestartAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RestartAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RestartAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/RevokeKey": {
+      "post": {
+        "operationId": "Bunkerd_RevokeKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeKeyResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "RevokeKeyRequest names an API sub-key by its key ID (as reported by\nspawn / KeyList). Revocation is immediate: tokens/credentials issued under\nthe key stop validating before the response is sent.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RevokeKeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/RotateJWTSecret": {
+      "post": {
+        "summary": "Key lifecycle (GAP-132). All three are MASTER-auth-gated: they sit on the\nBunkerd service, so the master-only interceptor rejects agent-scoped\nsub-keys before the handler runs (CodeUnauthenticated), exactly like\nSpawnAgent / GetAgentKey.",
+        "description": "RotateJWTSecret swaps the HS256 signing secret WITHOUT downtime: the new\nsecret signs immediately, while the retired one keeps VALIDATING tokens\nfor a bounded overlap window (dual accept). The new secret is returned\nin the response exactly once — the daemon itself never echoes it again.\nRevokeKey kills an API sub-key (and the credentials issued under it)\nimmediately; KeyList reports active keys without any secret material.",
+        "operationId": "Bunkerd_RotateJWTSecret",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RotateJWTSecretResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "RotateJWTSecretRequest asks the daemon to rotate the HS256 signing secret.\noverlap_seconds bounds the dual-accept window: for that long after the\nrotation the RETIRED secret still validates existing tokens (so in-flight\nclients never see an auth failure), after which it is rejected. 0 selects\nthe daemon default. The window is capped server-side (hard maximum\n3600s); values beyond the cap are clamped, not rejected.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RotateJWTSecretRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/RunAgent": {
+      "post": {
+        "operationId": "Bunkerd_RunAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RunAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RunAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/ServerInfo": {
+      "post": {
+        "summary": "Server management",
+        "operationId": "Bunkerd_ServerInfo",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ServerInfoResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ServerInfoRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/ServerMetrics": {
+      "post": {
+        "operationId": "Bunkerd_ServerMetrics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ServerMetricsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ServerMetricsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/SpawnAgent": {
+      "post": {
+        "summary": "Agent lifecycle",
+        "operationId": "Bunkerd_SpawnAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SpawnAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SpawnAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/StartAgent": {
+      "post": {
+        "operationId": "Bunkerd_StartAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StartAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StartAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    },
+    "/bunker.v1.Bunkerd/StopAgent": {
+      "post": {
+        "summary": "GAP-071: pause / resume / restart an agent WITHOUT destroying it.\n  stop    — SIGTERM the agent's session units + processes; the Linux user,\n            home directory, container and allocated port range all SURVIVE\n            (status becomes \"stopped\"; the tracker record is kept);\n  start   — re-arm a stopped agent (status back to \"running\");\n  restart — stop + start in one call and reset the heartbeat expiry.\nExec/Run/Heartbeat against a stopped agent fail with a DISTINCT\nFailedPrecondition carrying the token \"agent_stopped\" — never NotFound.",
+        "operationId": "Bunkerd_StopAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StopAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StopAgentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "Bunkerd"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "NetworkConfigMode": {
+      "type": "string",
+      "enum": [
+        "MODE_UNSPECIFIED",
+        "MODE_CLOUDFLARE_TUNNEL",
+        "MODE_TAILSCALE",
+        "MODE_DIRECT"
+      ],
+      "default": "MODE_UNSPECIFIED",
+      "description": "- MODE_CLOUDFLARE_TUNNEL: Cloudflare Tunnel (named or TryCloudflare)\n - MODE_TAILSCALE: Tailscale mesh\n - MODE_DIRECT: Direct port (behind load balancer)"
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1AgentMetricsRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AgentMetricsResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "cpuUsagePercent": {
+          "type": "number",
+          "format": "double"
+        },
+        "memoryUsedBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "memoryLimitBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "diskUsedBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "diskLimitBytes": {
+          "type": "string",
+          "format": "uint64",
+          "description": "disk_limit_bytes is the agent's PER-FILE size cap (systemd LimitFSIZE /\nRLIMIT_FSIZE), NOT a total-disk limit: it is echoed from the agent's\nResourceLimits.disk_max_bytes. Compare it against disk_used_bytes only\nas two separate facts — a used-vs-cap ratio would assert an enforcement\nthat does not exist (DF-BUNKER-54; total-disk quotas are GAP-161)."
+        },
+        "dockerContainers": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "uptime": {
+          "type": "string"
+        },
+        "hostLevelFallback": {
+          "type": "boolean",
+          "title": "true when metrics are HOST values, not the agent's own cgroup"
+        },
+        "resourceEvents": {
+          "$ref": "#/definitions/v1ResourceEvents",
+          "description": "GAP-121: per-agent resource-ceiling events and peaks. Absent (nil) on any\ndaemon that predates the surface — a caller must render that as\n\"not reported\", never as \"no ceiling was ever hit\"."
+        }
+      }
+    },
+    "v1AgentSummary": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "pending, starting, running, stopping, stopped, failed"
+        },
+        "limits": {
+          "$ref": "#/definitions/v1ResourceLimits"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "sshfsMount": {
+          "type": "string",
+          "title": "sshfs mount command"
+        },
+        "dockerHostTunnel": {
+          "type": "string",
+          "title": "ssh -L tunnel command"
+        },
+        "publicUrl": {
+          "type": "string"
+        },
+        "portRangeStart": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "portRangeEnd": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "tailnetIp": {
+          "type": "string"
+        },
+        "diskUsedBytes": {
+          "type": "string",
+          "format": "uint64",
+          "title": "per-agent disk usage in bytes"
+        },
+        "safetyPreset": {
+          "type": "string",
+          "description": "GAP-116 effective safety preset: the resolved preset name (flag \u003e env \u003e\nconfig global \u003e built-in default \"standard\") and the effective systemd knob\nset the agent was spawned under. Additive: older clients ignore both."
+        },
+        "systemdProperties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SystemdProperty"
+          }
+        },
+        "mountSpec": {
+          "$ref": "#/definitions/v1MountSpec",
+          "description": "MOUNT-006: explicit driver identity for the stored mount command.\nADDITIVE (older clients keep reading sshfs_mount = 6 and mount via\nsshfs). Populated by agents spawned after the seam; a replayed\npre-seam record reports driver \"sshfs\" derived from the stored command."
+        },
+        "orphanUidDetail": {
+          "type": "string",
+          "description": "DF-BUNKER-34 orphan-uid surfacing: when NON-EMPTY, the agent's user\nrecord (bunker-\u003cagent_id\u003e) is GONE from the host while processes are\nstill running under its uid. The value names the uid and every live\nprocess (pid + command head). Empty = healthy, unknown, or not\napplicable (the home does not exist). ADDITIVE: older clients ignore it."
+        },
+        "networkIsolation": {
+          "$ref": "#/definitions/v1NetworkIsolation",
+          "description": "NET-BUNKER-010 §5.2: the network-isolation mode the daemon resolved for\nthis agent and the boundary it ACTUALLY provides. ADDITIVE: a nil (or\nempty-mode) message means the record predates mode reporting — an\noperator must never read that absence as \"shared\"; see the\nNetworkIsolation message's three-state vocabulary."
+        },
+        "egressMode": {
+          "type": "string",
+          "description": "GAP-134 (REQ-E1): the egress policy mode the agent was ACTUALLY\nspawned under (\"open\" | \"allowlist\" | \"none\"). Empty = the record\npredates egress reporting; a bound that is not reported is not a\nbound, so absence must never render as a claim. ADDITIVE: older\nclients ignore it."
+        },
+        "spawnImageToolCount": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Number of registry tools in the recognized image built at spawn (rg and\ngopls). Absent means unknown, not zero; this is not a current probe and\nexcludes toolsd, which is delivered separately by the CLI."
+        },
+        "observedToolCount": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Current in-agent command -v census for toolsd, rg, and go. These fields\nare populated by a bounded probe on `bunker info`; absent means no live\ncensus has completed, never that the tools are absent."
+        },
+        "toolsReady": {
+          "type": "boolean"
+        },
+        "toolsObservedAt": {
+          "type": "string"
+        },
+        "toolsObservationSource": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AuditRecord": {
+      "type": "object",
+      "properties": {
+        "ts": {
+          "type": "string",
+          "title": "RFC3339Nano UTC timestamp"
+        },
+        "caller": {
+          "type": "string",
+          "title": "token/agent identity"
+        },
+        "method": {
+          "type": "string",
+          "title": "full connect procedure, e.g. /bunker.v1.Bunkerd/SpawnAgent"
+        },
+        "remoteAddr": {
+          "type": "string",
+          "title": "client address as seen by the server"
+        },
+        "agentId": {
+          "type": "string",
+          "title": "target agent of the request (\"\" when none)"
+        },
+        "durationMs": {
+          "type": "string",
+          "format": "int64",
+          "title": "wall time from request start to completion"
+        },
+        "outcome": {
+          "type": "string",
+          "title": "\"ok\" or the connect error code, e.g. \"not_found\""
+        },
+        "summary": {
+          "type": "string",
+          "title": "human-readable request summary"
+        },
+        "hash": {
+          "type": "string",
+          "title": "SHA-256 hex digest of the canonical record line"
+        },
+        "prevHash": {
+          "type": "string",
+          "title": "hash of the previous record in the chain"
+        }
+      },
+      "description": "AuditRecord is one audit log entry. Field names mirror the JSONL keys\nwritten by the daemon (internal/audit Record), so a remote query and a\nlocal export of the same log are byte-identical in content."
+    },
+    "v1DestroyAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "force": {
+          "type": "boolean",
+          "title": "Force destroy even if running"
+        },
+        "skipArchive": {
+          "type": "boolean",
+          "description": "DF-BUNKER-81: skip the fail-closed home archive for THIS destroy — the\nper-request equivalent of `agent.destroy_home_policy: purge`. The home is\nstill deleted, with NO copy kept, so only an explicit operator choice\nsets it (the CLI's --archive=false / --purge). Additive: a client that\nnever sets it gets the archive policy unchanged."
+        }
+      }
+    },
+    "v1DestroyAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "destroyed, not_found, error, home_retained, live_processes, userdel_failed"
+        }
+      }
+    },
+    "v1ExecAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "raw": {
+          "type": "boolean",
+          "title": "Bypass shell interpretation; exec directly"
+        },
+        "scriptContent": {
+          "type": "string",
+          "title": "Optional: upload and execute this script"
+        },
+        "stdinPayload": {
+          "type": "string",
+          "format": "byte",
+          "title": "Optional: piped to the command's stdin"
+        },
+        "responseEncoding": {
+          "$ref": "#/definitions/v1ExecEncoding",
+          "title": "Optional: how stdout/stderr are returned"
+        },
+        "responseCapBytes": {
+          "type": "string",
+          "format": "uint64",
+          "description": "Optional: per-request raw-output cap in bytes (each direction). 0 = server\ndefault (512MiB). Lets a cautious caller lower the cap without a server\nconfig change; can never RAISE it past the server ceiling."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Opaque client session identifier for audit attribution; never a credential."
+        },
+        "persistentMode": {
+          "$ref": "#/definitions/v1PersistentMode",
+          "description": "SURF-012: how this request treats the agent's PERSISTENT container.\nNONE (zero) is the default and is byte-identical to pre-SURF-012 behavior:\na one-shot container for image-backed agents, the host context otherwise.\nEXEC reuses (or creates, on first use) a long-lived container named\nbunker-exec-\u003cagent_id\u003e owned by the agent's own rootless dockerd, so the\ncontainer writable layer — caches, toolchains, apt-installed packages —\nsurvives between invocations. LIST and CLEANUP inspect/remove those\ncontainers. EXEC requires an image-backed agent (an empty image ref has no\ncontainer to make persistent) and the server fails the request loudly\nrather than silently degrading to the one-shot path."
+        }
+      }
+    },
+    "v1ExecAgentResponse": {
+      "type": "object",
+      "properties": {
+        "stdout": {
+          "type": "string",
+          "format": "byte"
+        },
+        "stderr": {
+          "type": "string",
+          "format": "byte"
+        },
+        "exitCode": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "truncationNotice": {
+          "type": "string",
+          "description": "Set on the FINAL frame when any output was truncated: names the cap in\nbytes and the remedy. Never set when nothing was dropped."
+        }
+      }
+    },
+    "v1ExecEncoding": {
+      "type": "string",
+      "enum": [
+        "EXEC_ENCODING_TEXT",
+        "EXEC_ENCODING_BASE64"
+      ],
+      "default": "EXEC_ENCODING_TEXT",
+      "description": "How the response carries stdout/stderr. TEXT (zero) is the default and is\nbyte-identical to pre-GAP-094 behavior; BASE64 lets a caller ship non-UTF8\nbytes through anything that insists on text without corruption.\n\n - EXEC_ENCODING_BASE64: The response carries a truncation note instead of silently dropping bytes.\n A cap response names the cap and how to narrow the query."
+    },
+    "v1GetAgentKeyRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "description": "The spawn response no longer carries private key material by default.\nCallers that need a local copy of the agent's SSH key fetch it explicitly\nwith this RPC. It sits on the Bunkerd service, so it is authorized exactly\nlike the other admin-capable RPCs (master token / master JWT only — agent\nscoped sub-keys are rejected by the master-only interceptor).",
+      "title": "── Agent SSH key retrieval (GAP-128) ─────────────────────────"
+    },
+    "v1GetAgentKeyResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "sshPrivateKey": {
+          "type": "string",
+          "title": "PEM private key (server-side persisted copy)"
+        },
+        "keyFamily": {
+          "$ref": "#/definitions/v1KeyFamily",
+          "description": "QA-BUNKER-46: the algorithm family of ssh_private_key. ADDITIVE; same\nsemantics as SpawnAgentRequest.key_family (UNSPECIFIED = unknown, infer\nfrom the key material, never assume ed25519)."
+        }
+      }
+    },
+    "v1GetAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1GetAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/v1AgentSummary"
+        }
+      }
+    },
+    "v1GetInfoRequest": {
+      "type": "object"
+    },
+    "v1GetInfoResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "dockerHost": {
+          "type": "string"
+        },
+        "publicUrl": {
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/definitions/v1ResourceLimits"
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      }
+    },
+    "v1GetSpawnProgressRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "description": "Optional: restrict the report to one agent id. Empty = every in-flight\nspawn on this daemon (the shape an auto-ID spawn uses, because the client\ndoes not learn its id before the RPC returns)."
+        }
+      },
+      "description": "The spawn RPC is synchronous and can legitimately run for minutes on a cold\nhost (rootless docker install, apt/go toolchain install for\n--tools-at-spawn). While it runs, the client has no daemon-sourced state to\nshow and a failure that arrives without a response body carries no stage at\nall — \"cannot tell a slow spawn from a hung one\".\n\nGetSpawnProgress closes that gap WITHOUT changing the spawn contract: the\ndaemon marks each stage it enters (internal/agent Stage* constants) in an\nin-memory map for the duration of the spawn, and this read-only RPC reports\nthe marks. A spawn that is not in flight is ABSENT from the reply: an empty\nreply means \"nothing in flight\", never \"stage unknown\".",
+      "title": "── In-flight spawn progress (DOGFOOD-015) ────────────────────"
+    },
+    "v1GetSpawnProgressResponse": {
+      "type": "object",
+      "properties": {
+        "spawns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SpawnProgress"
+          }
+        }
+      }
+    },
+    "v1HeartbeatAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1HeartbeatAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "acknowledged": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1ImageSpec": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string",
+          "title": "Optional: allowed base image (server default if empty)"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PackageAdd"
+          },
+          "title": "Optional: package-add directives"
+        }
+      },
+      "description": "A small declarative, additive-only customization of the per-agent image:\nbase image (from the server's allowlist) plus package-add directives for the\nregistered package managers (apt, go, npm, pip, cargo, gem, composer — the\nauthoritative list is the server's manager registry, internal/imagespec).\nThe server validates BEFORE any side effect; rejected specs return\nCodeInvalidArgument without creating the user, allocating ports, starting\ndockerd, or building an image. Arbitrary Dockerfile text is NOT\nrepresentable in this grammar (no FROM/USER/EXPOSE/VOLUME/ENV/RUN rewrites,\nno curl|sh, no mounts or namespace escapes).",
+      "title": "── Image specification (GAP-064) ─────────────────────────────"
+    },
+    "v1KeyFamily": {
+      "type": "string",
+      "enum": [
+        "KEY_FAMILY_UNSPECIFIED",
+        "KEY_FAMILY_ED25519",
+        "KEY_FAMILY_ECDSA",
+        "KEY_FAMILY_RSA"
+      ],
+      "default": "KEY_FAMILY_UNSPECIFIED",
+      "description": "Every SSH key belongs to ONE algorithm family. The 2026-10-02 incident was\nsingle-key-family fragility: every QA lane authenticated with an ed25519\nkey, so a single clobber event (a key overwritten by a 21MB ELF binary,\nthen a refused publickey) locked out every lane at once. key_family makes\nthe family an EXPLICIT, deployable fact on the wire so an operator can\nprovision and select a key from a SECOND family (e.g. RSA or ECDSA) without\nguessing from the key material.\n\n - KEY_FAMILY_UNSPECIFIED: No family declared. The legacy default: the family is unknown and must be\ninferred from the key material — never read this as ed25519.\n - KEY_FAMILY_ED25519: OpenSSH ed25519 keys (ssh-ed25519).\n - KEY_FAMILY_ECDSA: OpenSSH ECDSA keys (ecdsa-sha2-nistp256/384/521).\n - KEY_FAMILY_RSA: OpenSSH RSA keys (ssh-rsa / rsa-sha2-256 / rsa-sha2-512).",
+      "title": "── SSH key family (QA-BUNKER-46) ─────────────────────────────"
+    },
+    "v1KeyInfo": {
+      "type": "object",
+      "properties": {
+        "keyId": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "title": "RFC3339"
+        },
+        "expiresAt": {
+          "type": "string",
+          "title": "RFC3339"
+        },
+        "revoked": {
+          "type": "boolean",
+          "title": "revoked keys are listed with revoked=true until they expire out"
+        }
+      },
+      "description": "KeyInfo is one key in a KeyListResponse. Metadata only — never a token,\nhash, or any secret material."
+    },
+    "v1KeyListRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "description": "Optional exact agent_id filter (\"\" = all keys)."
+        }
+      },
+      "description": "KeyListRequest lists active API sub-keys, optionally scoped to one agent."
+    },
+    "v1KeyListResponse": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1KeyInfo"
+          }
+        }
+      }
+    },
+    "v1ListAgentsRequest": {
+      "type": "object",
+      "properties": {
+        "statusFilter": {
+          "type": "string",
+          "title": "Optional: running, stopped, all"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "pageToken": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListAgentsResponse": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AgentSummary"
+          }
+        },
+        "nextPageToken": {
+          "type": "string"
+        },
+        "totalCount": {
+          "type": "integer",
+          "format": "int64",
+          "title": "DF-BUNKER-34 orphan-uid surfacing: when NON-EMPTY, the agent's user\nrecord (bunker-\u003cagent_id\u003e) is GONE from the host while processes are"
+        }
+      }
+    },
+    "v1MemoryEvents": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "string",
+          "format": "uint64",
+          "description": "max: times the cgroup's memory usage reached memory.max and reclaim was\nattempted — a direct ceiling hit."
+        },
+        "high": {
+          "type": "string",
+          "format": "uint64",
+          "description": "high: times usage exceeded memory.high (the throttle threshold, when set)."
+        },
+        "low": {
+          "type": "string",
+          "format": "uint64",
+          "description": "low: times usage dropped below memory.low (best-effort protection)."
+        },
+        "oom": {
+          "type": "string",
+          "format": "uint64",
+          "description": "oom: times the cgroup entered an OOM state."
+        },
+        "oomKill": {
+          "type": "string",
+          "format": "uint64",
+          "description": "oom_kill: times the kernel killed a process in the cgroup to satisfy a\nmemory limit. This is the \"your workload was shot\" counter."
+        },
+        "oomGroupKill": {
+          "type": "string",
+          "format": "uint64",
+          "description": "oom_group_kill: times the whole cgroup was killed at once\n(memory.oom.group = 1)."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "available: false when memory.events could not be read (absent cgroup —\ne.g. a stopped or destroyed agent — or an unreadable file). When false,\nevery counter above is zero because nothing was measured, NOT because\nnothing happened."
+        }
+      },
+      "description": "MemoryEvents mirrors the cgroup v2 `memory.events` counters of the agent's\nown cgroup slice."
+    },
+    "v1MountSpec": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "type": "string",
+          "description": "driver is the registered mount-driver name that produced `command`.\nEmpty means the producer predates the seam and the command is sshfs."
+        },
+        "command": {
+          "type": "string",
+          "description": "command is the stored, opaque mount command for that driver. For sshfs\nit is byte-identical to the legacy `sshfs_mount` string."
+        }
+      },
+      "description": "The mount command used to be one opaque, sshfs-shaped string\n(`sshfs_mount`). MountSpec carries an EXPLICIT driver identity ALONGSIDE\nthat string so a future mount driver (rclone, FUSE/io_uring) can be\nselected on spawn/mount without guessing from the command text.\n\nBackward compatibility contract: `sshfs_mount` keeps its field number and\nits exact semantics (the sshfs command string), and remains the ONLY thing\nan older client reads. A client that ignores MountSpec therefore mounts\nvia sshfs exactly as before; a client that reads MountSpec dispatches per\ndriver and must refuse an unregistered driver by name, never silently\nfalling back to sshfs.",
+      "title": "── Mount driver seam (MOUNT-006) ──────────────────────────────"
+    },
+    "v1NetworkConfig": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/NetworkConfigMode"
+        },
+        "domain": {
+          "type": "string",
+          "title": "Optional: custom domain for Cloudflare"
+        },
+        "trycloudflare": {
+          "type": "boolean",
+          "title": "Use anonymous TryCloudflare tunnel"
+        },
+        "portRangeStart": {
+          "type": "integer",
+          "format": "int64",
+          "title": "Start of per-agent port range"
+        },
+        "portRangeEnd": {
+          "type": "integer",
+          "format": "int64",
+          "title": "End of per-agent port range"
+        }
+      }
+    },
+    "v1NetworkIsolation": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "The mode the daemon resolved for this agent: \"shared\" or \"systemd\".\nEmpty = pre-surface record (never render it as \"shared\")."
+        },
+        "boundary": {
+          "type": "string",
+          "description": "What the mode ACTUALLY provides, in one greppable line — e.g. for\nsystemd: \"private network namespace (loopback only); NO outbound\nnetworking: image pulls unavailable\". Empty when mode is empty."
+        }
+      },
+      "description": "Network-isolation reporting vocabulary (NET-BUNKER-010, the §5.2 reporting\nlaw of specs/network-isolation.md). \"A bound that is not reported is not a\nbound\": the three states are DISTINCT and must never be merged —\n  empty          the record PREDATES mode reporting (an older daemon);\n                 it must never render as safe;\n  \"unknown\"      the daemon could not verify what it actually enforced;\n                 it must not claim \"shared\";\n  explicit value the only affirmative statement (\"shared\" or \"systemd\").\nThe boundary string is the plain-language contract of what the mode\nactually provides (see internal/netmode for the canonical strings)."
+    },
+    "v1OperatorCreateRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "title": "OperatorRole value: \"admin\" | \"operator\" | \"agent:self\""
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "title": "0 = daemon default"
+        }
+      },
+      "description": "OperatorCreateRequest provisions a new named operator identity.\nname must be unique and non-empty ([a-zA-Z0-9._-]{1,64}); role must be one\nof the OperatorRole values. For RoleAgentSelf, name IS the agent id the\nidentity is bound to (the token can then only operate on that agent).\nttl_seconds bounds the credential: 0 selects the daemon default, and the\neffective TTL is reported in the response."
+    },
+    "v1OperatorCreateResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "title": "the effective TTL actually applied"
+        }
+      },
+      "description": "OperatorCreateResponse carries the new bearer token EXACTLY ONCE — only a\nSHA-256 hash is stored server-side, so losing this output means re-creating\nthe operator. expires_at is RFC3339 UTC."
+    },
+    "v1OperatorDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "OperatorDeleteRequest removes an operator identity by name. Deletion is\nimmediate: the operator's token stops validating before the response is\nsent, and the removal persists across daemon restarts."
+    },
+    "v1OperatorDeleteResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "\"deleted\" on success."
+        }
+      }
+    },
+    "v1OperatorInfo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string",
+          "title": "non-empty for agent:self identities"
+        },
+        "createdAt": {
+          "type": "string",
+          "title": "RFC3339"
+        },
+        "expiresAt": {
+          "type": "string",
+          "title": "RFC3339 (zero value = \"0001-01-01T00:00:00Z\")"
+        }
+      },
+      "description": "OperatorInfo is one operator in an OperatorListResponse. Metadata only —\nnever a token or any other secret material."
+    },
+    "v1OperatorListRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "description": "OperatorListRequest lists operator identities. agent_id filters to the\noperator bound to one agent (agent:self identities); \"\" lists all."
+    },
+    "v1OperatorListResponse": {
+      "type": "object",
+      "properties": {
+        "operators": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OperatorInfo"
+          }
+        }
+      }
+    },
+    "v1PackageAdd": {
+      "type": "object",
+      "properties": {
+        "manager": {
+          "type": "string",
+          "description": "manager is a registered manager name (\"apt\" | \"go\" | \"npm\" | \"pip\" |\n\"cargo\" | \"gem\" | \"composer\"); the server rejects any name it has no\nregistry row for."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "packages are package names with an optional manager-specific version\nsuffix (=version for apt, @version for go/npm, a PEP 440 specifier for\npip, crate@requirement for cargo, name@requirement for gem,\nvendor/package:constraint for composer). Every token is rendered\nsingle-quoted into the image's RUN line."
+        }
+      },
+      "description": "One constrained package-install directive."
+    },
+    "v1PersistentMode": {
+      "type": "string",
+      "enum": [
+        "PERSISTENT_MODE_NONE",
+        "PERSISTENT_MODE_EXEC",
+        "PERSISTENT_MODE_LIST",
+        "PERSISTENT_MODE_CLEANUP"
+      ],
+      "default": "PERSISTENT_MODE_NONE",
+      "description": "SURF-012: the persistent-container verbs ExecAgent accepts.\n\n - PERSISTENT_MODE_NONE: One-shot: no persistent container is consulted (default).\n - PERSISTENT_MODE_EXEC: Run the command inside the agent's persistent container, creating it on\nfirst use and reusing it afterwards.\n - PERSISTENT_MODE_LIST: Report the agent's persistent containers (one row per container:\nNAME, IMAGE, STATUS, CREATED).\n - PERSISTENT_MODE_CLEANUP: Destroy every persistent container belonging to the agent."
+    },
+    "v1PidsEvents": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "string",
+          "format": "uint64",
+          "description": "max: times a fork/clone was refused because pids.max (the agent's\nprocess/thread ceiling) was already reached."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "available: false when pids.events could not be read. Same zero-is-not-\nevidence rule as MemoryEvents.available."
+        }
+      },
+      "description": "PidsEvents mirrors the cgroup v2 `pids.events` counters of the agent's own\ncgroup slice."
+    },
+    "v1QueryAuditRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "title": "exact match on agent_id (\"\" = all)"
+        },
+        "method": {
+          "type": "string",
+          "title": "substring match on the procedure, e.g. \"/bunker.v1.Bunkerd/SpawnAgent\" (\"\" = all)"
+        },
+        "since": {
+          "type": "string",
+          "title": "RFC3339 lower bound (inclusive)"
+        },
+        "until": {
+          "type": "string",
+          "title": "RFC3339 upper bound (inclusive)"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int64",
+          "title": "max records to return, most recent first (0 = no limit)"
+        }
+      },
+      "description": "QueryAuditRequest carries optional filters for the audit trail. All\nfilters are ANDed; empty filters match everything. since/until are\nRFC3339 timestamps (RFC3339Nano accepted) compared against the record's\nts field."
+    },
+    "v1QueryAuditResponse": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AuditRecord"
+          }
+        }
+      }
+    },
+    "v1RenewalDriftHit": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "title": "path inside the agent home (relative)"
+        },
+        "line": {
+          "type": "integer",
+          "format": "int64",
+          "title": "1-based line number"
+        },
+        "text": {
+          "type": "string",
+          "title": "the trimmed line content"
+        }
+      },
+      "description": "RenewalDriftHit is one stale-path reference found in an agent-side file."
+    },
+    "v1RenewalDriftRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "title": "the agent whose home is scanned"
+        },
+        "oldHome": {
+          "type": "string",
+          "description": "old_home is the path searched for (the previous home path). REQUIRED:\na scan with no needle would read as \"clean\" without proving anything."
+        },
+        "home": {
+          "type": "string",
+          "description": "home is the directory to scan; empty = the agent's own home\n(/home/bunker-\u003cagent_id\u003e)."
+        }
+      },
+      "description": "A renewal that keeps the stable agent id keeps the home path too, but the\nartifacts INSIDE the home (systemd --user units, cron entries, shell/env\nand config files) can still carry the PREVIOUS home path from before the\nfirst stable renewal. The drift report scans those classes for references\nto a given old-home path and REPORTS every hit — it never rewrites (an\nautomatic rewrite of a user's service units is a data mutation the daemon\nhas no authority over; the recipe documents the operator's rewrite).",
+      "title": "── Renewal drift report (DF-BUNKER-34) ─────────────────────────"
+    },
+    "v1RenewalDriftResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "home": {
+          "type": "string",
+          "title": "the home that was scanned"
+        },
+        "oldHome": {
+          "type": "string",
+          "title": "the path searched for"
+        },
+        "filesScanned": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RenewalDriftHit"
+          }
+        },
+        "unreadable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "files that exist but could not be read"
+        },
+        "summary": {
+          "type": "string",
+          "description": "summary is the operator-facing one-line-per-hit rendering (what the CLI\nprints verbatim)."
+        }
+      }
+    },
+    "v1ResidueInventory": {
+      "type": "object",
+      "properties": {
+        "orphanUsers": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Managed (bunker-*) system users the daemon does not know: neither tracked\nlive nor present in the durable registry."
+        },
+        "orphanHomes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Managed home directories whose agent the daemon does not know. Includes\nhomes left by `userdel` without -r, i.e. a home with no user at all."
+        },
+        "orphanKeys": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Persisted agent SSH private keys whose agent the daemon does not know."
+        },
+        "staleLingerEntries": {
+          "type": "integer",
+          "format": "int64",
+          "description": "systemd linger entries for managed agent users the daemon does not know —\nthe state that makes logind resurrect a user manager for a dead agent."
+        },
+        "registeredAgents": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Agents the daemon knows (tracker + durable registry). The denominator:\n\"11 orphan users / 0 registered\" is the leak fingerprint this field exists\nto make legible."
+        },
+        "status": {
+          "type": "string",
+          "description": "Probe status (DF-BUNKER-21): \"ok\" = every plane was probed; \"partial\" =\nat least one plane could not be read, so the counts are a LOWER BOUND;\n\"unavailable\" = no plane could be read at all (counts are meaningless).\nAn empty value means the daemon predates residue reporting."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Names every plane that could not be probed and why. Empty for \"ok\"."
+        },
+        "orphanProfiles": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Managed home.\u003cuser\u003e.bin.rootlesskit AppArmor profiles whose user is gone\n(DF-BUNKER-126) — exactly the class `bunker reap` reports as \"would\nremove\"; unmanaged profiles are not counted. ADDITIVE: an older CLI\nignores the field; a daemon that predates it reports no count, which an\noperator must read as \"not probed\", never as \"no profile orphans\"."
+        }
+      },
+      "description": "ResidueInventory reports host residue counts probed from the host itself\n(never from a bookkeeping counter), so an operator can see what a failed\nspawn, a crash or a partially rolled-back agent left behind."
+    },
+    "v1ResourceEvents": {
+      "type": "object",
+      "properties": {
+        "memory": {
+          "$ref": "#/definitions/v1MemoryEvents"
+        },
+        "pids": {
+          "$ref": "#/definitions/v1PidsEvents"
+        },
+        "memoryCurrentBytes": {
+          "type": "string",
+          "format": "uint64",
+          "description": "memory_current_bytes / pids_current are the live readings at the moment\nthe RPC was served (memory.current / pids.current)."
+        },
+        "pidsCurrent": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "memoryPeakBytes": {
+          "type": "string",
+          "format": "uint64",
+          "description": "memory_peak_bytes / pids_peak are the highest usage observed for this\nagent. The cgroup exposes memory.peak (kernel \u003e= 5.19) and pids.peak\n(kernel \u003e= 6.1); where the kernel does not, the daemon's own sampler\nsupplies the peak — so the peak SOURCE is reported alongside each value\nand must not be assumed."
+        },
+        "pidsPeak": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "memoryPeakSource": {
+          "type": "string",
+          "description": "memory_peak_source / pids_peak_source are one of:\n  \"cgroup\"  — read from memory.peak / pids.peak (authoritative, survives\n              the agent's own lifetime and the daemon's restarts);\n  \"daemon\"  — the highest value the daemon sampled since it started\n              (a LOWER BOUND: it cannot see usage between samples);\n  \"\"        — no peak available at all."
+        },
+        "pidsPeakSource": {
+          "type": "string"
+        },
+        "cgroupPath": {
+          "type": "string",
+          "description": "cgroup_path is the agent's cgroup slice the readings came from, so an\noperator can read the files directly."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "available: true when the agent's cgroup was located and at least one\nevent file was read. A false block (MemoryEvents.available /\nPidsEvents.available) means THAT counter set was not measured — a\ndifferent statement from \"measured zero\"."
+        },
+        "detail": {
+          "type": "string",
+          "description": "detail names exactly which reads failed, when available is false (or when\na non-fatal read failed). Empty when everything was read."
+        }
+      },
+      "description": "ResourceEvents is the per-agent resource-ceiling observability view:\nthe cgroup event counters, the live usage, and the observed peaks."
+    },
+    "v1ResourceLimits": {
+      "type": "object",
+      "properties": {
+        "cpuQuota": {
+          "type": "number",
+          "format": "double",
+          "title": "CPU quota (cores), e.g. 2.0"
+        },
+        "memoryMaxBytes": {
+          "type": "string",
+          "format": "uint64",
+          "title": "Memory limit in bytes"
+        },
+        "diskMaxBytes": {
+          "type": "string",
+          "format": "uint64",
+          "description": "disk_max_bytes is a PER-FILE size cap, not a total-disk quota: it is\napplied on the host as systemd LimitFSIZE (RLIMIT_FSIZE), bounding the\nsize of any single file. Nothing caps an agent's TOTAL on-disk usage\n(real per-user filesystem quotas are GAP-161, not implemented), so a\nvalue of N does not bound the agent to N bytes — present it as a\nper-file cap, never as a disk limit (DF-BUNKER-54)."
+        },
+        "maxDockerContainers": {
+          "type": "integer",
+          "format": "int64",
+          "title": "Max concurrent Docker containers"
+        }
+      }
+    },
+    "v1RestartAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RestartAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "restarted, not_found"
+        },
+        "expiresAt": {
+          "type": "string",
+          "description": "Heartbeat expiry after the restart's TTL reset (RFC3339, server-local\ntimezone) — the same field name and format HeartbeatAgentResponse uses."
+        }
+      }
+    },
+    "v1RevokeKeyRequest": {
+      "type": "object",
+      "properties": {
+        "keyId": {
+          "type": "string"
+        }
+      },
+      "description": "RevokeKeyRequest names an API sub-key by its key ID (as reported by\nspawn / KeyList). Revocation is immediate: tokens/credentials issued under\nthe key stop validating before the response is sent."
+    },
+    "v1RevokeKeyResponse": {
+      "type": "object",
+      "properties": {
+        "keyId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "\"revoked\" on success."
+        }
+      }
+    },
+    "v1RotateJWTSecretRequest": {
+      "type": "object",
+      "properties": {
+        "overlapSeconds": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "description": "RotateJWTSecretRequest asks the daemon to rotate the HS256 signing secret.\noverlap_seconds bounds the dual-accept window: for that long after the\nrotation the RETIRED secret still validates existing tokens (so in-flight\nclients never see an auth failure), after which it is rejected. 0 selects\nthe daemon default. The window is capped server-side (hard maximum\n3600s); values beyond the cap are clamped, not rejected."
+    },
+    "v1RotateJWTSecretResponse": {
+      "type": "object",
+      "properties": {
+        "jwtSecret": {
+          "type": "string"
+        },
+        "rotatedAt": {
+          "type": "string"
+        },
+        "overlapSeconds": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "previousFingerprint": {
+          "type": "string",
+          "description": "Previous secret's fingerprint (sha256, first 12 hex chars) so an\noperator can correlate which secret was retired — never the value."
+        }
+      },
+      "description": "RotateJWTSecretResponse carries the NEW secret exactly once. It is never\nstored in plaintext anywhere retrievable again — persist it operator-side\n(or let the daemon's own 0600 secret file carry it) before losing this\nresponse. rotated_at is RFC3339 UTC; overlap_seconds reports the effective\nwindow actually applied (after clamping)."
+    },
+    "v1RunAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "detach": {
+          "type": "boolean",
+          "title": "Start as persistent background unit"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string",
+          "title": "Optional name suffix for the run unit"
+        },
+        "safetyPreset": {
+          "type": "string",
+          "description": "GAP-116 per-spawn safety preset override (same grammar and precedence as\nSpawnAgentRequest.safety_preset). Empty = defer to env \u003e config \u003e default."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Opaque client session identifier for audit attribution; never a credential."
+        }
+      }
+    },
+    "v1RunAgentResponse": {
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "\"running\", \"completed\", \"failed\""
+        },
+        "exitCode": {
+          "type": "integer",
+          "format": "int32",
+          "title": "-1 for detached (still running)"
+        },
+        "unitName": {
+          "type": "string",
+          "title": "systemd unit name for detached runs"
+        }
+      }
+    },
+    "v1ServerInfoRequest": {
+      "type": "object"
+    },
+    "v1ServerInfoResponse": {
+      "type": "object",
+      "properties": {
+        "hostname": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "uptimeSeconds": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "agentCount": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "maxAgents": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "totalResources": {
+          "$ref": "#/definitions/v1ResourceLimits"
+        },
+        "availableResources": {
+          "$ref": "#/definitions/v1ResourceLimits"
+        },
+        "tmpIsolation": {
+          "type": "string",
+          "description": "/tmp isolation the daemon actually enforces for agent sessions\n(DF-BUNKER-9). \"private\" = per-session pam_namespace instance provisioned\nand enforced; \"host-shared\" = agent sessions see the host /tmp; \"unknown\"\n= the state could not be verified (e.g. the daemon is not root). An EMPTY\nvalue means the daemon predates capability reporting (any tagged v0.1.x\nrelease) — the README's private-/tmp promise does NOT hold on it."
+        },
+        "tmpIsolationDetail": {
+          "type": "string",
+          "description": "Short human-readable reason/context for tmp_isolation (empty for\n\"private\"; the failing provisioning reason for \"host-shared\"; the\nverification failure for \"unknown\")."
+        },
+        "residue": {
+          "$ref": "#/definitions/v1ResidueInventory",
+          "description": "Residue inventory (DF-BUNKER-21). Host state left behind by agents the\ndaemon does not know about: orphan users, homes, keys and linger entries.\nUNSET (nil) means the daemon predates residue reporting — an older CLI must\nnot read absence of the field as \"the host is clean\"."
+        },
+        "defaultNetworkMode": {
+          "type": "string",
+          "description": "NET-BUNKER-010 §5.2: the daemon-wide DEFAULT network-isolation mode new\nspawns resolve to when the spawn request does not name one. ADDITIVE:\nan EMPTY value means the daemon predates the mode surface — the CLI\nrenders it like \"unknown\" (never as \"shared\"), because absence of the\nfield is not an affirmative statement. Same shape as tmp_isolation:\nthe default mode plus its declared boundary line."
+        },
+        "defaultNetworkBoundary": {
+          "type": "string"
+        },
+        "egressModesSupported": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "GAP-134 / DF-BUNKER-82: the egress modes THIS daemon build implements,\nverbatim from internal/egress (the netmode ownership rule — the list is\nnot restated here). ADDITIVE CAPABILITY REPORT, same empty-means-predates\nconvention as tmp_isolation (field 8) and default_network_mode (field\n11): an EMPTY value means the daemon predates the egress surface\n(pre-fd974b51 builds) — absence of the field is not an affirmative\nstatement that egress is open, and a client MUST NOT read it as \"all\nmodes supported\". A current daemon reports e.g. \"open\", \"allowlist\",\n\"none\" (the full internal/egress vocabulary, in declaration order)."
+        },
+        "spawnRequestTimeoutSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "description": "DOGFOOD-015: the daemon's EFFECTIVE budget for one SpawnAgent request\n(server.spawn_request_timeout, or the derived default). ADDITIVE, same\nempty-means-predates convention as tmp_isolation: 0 means the daemon\nkills a spawn at its ordinary request_timeout and reports nothing. A\nclient derives its own deadline from this figure (budget + margin) so it\ncan never expire while the daemon is still legitimately spawning — the\nINT-CI-050 ordering law, applied to spawn."
+        }
+      }
+    },
+    "v1ServerMetricsRequest": {
+      "type": "object"
+    },
+    "v1ServerMetricsResponse": {
+      "type": "object",
+      "properties": {
+        "cpuUsagePercent": {
+          "type": "number",
+          "format": "double"
+        },
+        "memoryUsedBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "memoryTotalBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "diskUsedBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "diskTotalBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "dockerContainersTotal": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AgentSummary"
+          }
+        }
+      }
+    },
+    "v1SpawnAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "title": "Optional: auto-generated if empty"
+        },
+        "limits": {
+          "$ref": "#/definitions/v1ResourceLimits",
+          "title": "Optional: uses server defaults if empty"
+        },
+        "network": {
+          "$ref": "#/definitions/v1NetworkConfig",
+          "title": "Optional: uses server defaults if empty"
+        },
+        "ttl": {
+          "type": "string",
+          "title": "e.g. \"6h\", \"24h\", \"7d\""
+        },
+        "sshPublicKey": {
+          "type": "string",
+          "format": "byte",
+          "title": "Optional: push existing key"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "imageSpec": {
+          "$ref": "#/definitions/v1ImageSpec",
+          "title": "Optional: secure package-add customization (GAP-064)"
+        },
+        "returnSshPrivateKey": {
+          "type": "boolean",
+          "title": "GAP-128: opt-in; response carries the private key ONLY when true"
+        },
+        "safetyPreset": {
+          "type": "string",
+          "description": "GAP-116 per-spawn safety preset override (\"open\" | \"standard\" |\n\"hardened\"). Empty = defer to BUNKERD_SAFETY_PRESET, then the config\nglobal, then the built-in default. An unknown name is a hard error —\nnever a silent fallback."
+        },
+        "mountDriver": {
+          "type": "string",
+          "description": "MOUNT-006: requested mount driver (e.g. \"sshfs\"). Empty = the server\ndefault (sshfs). An unknown driver name REFUSES the spawn with a named\nerror (CodeInvalidArgument) — never a silent fallback to sshfs."
+        },
+        "networkMode": {
+          "type": "string",
+          "description": "NET-BUNKER-010: requested network-isolation mode (\"shared\" | \"systemd\").\nEmpty = defer to the daemon's agent.network_mode config (default\n\"shared\" — specs/network-isolation.md §5.1). An unknown name REFUSES the\nspawn with a named error (CodeInvalidArgument) — never a silent fallback\nto shared (specs/network-isolation.md §5.2). A mode the daemon cannot\nprovide refuses the same way: a silent fallback is a manufactured bound."
+        },
+        "egressMode": {
+          "type": "string",
+          "description": "GAP-134 (REQ-E1): requested egress policy mode for this agent\n(\"open\" | \"allowlist\" | \"none\"). Empty = defer to the daemon's\nagent.egress.mode config (default \"open\" — the SAFE default: no\nenforcement, no firewall interaction). An unknown name REFUSES the\nspawn with a named error (CodeInvalidArgument) — never a silent\nfallback to open. The allowlist itself is daemon config\n(agent.egress.allowlist); a spawn request does not carry its own\naccept list. In allowlist/none modes a failed rule installation\nFAILS the spawn loudly — an agent never runs unenforced while its\nconfig claims it is restricted. ADDITIVE: older clients ignore it."
+        },
+        "keyFamily": {
+          "$ref": "#/definitions/v1KeyFamily",
+          "description": "QA-BUNKER-46: the algorithm family of ssh_public_key, or of the key the\ndaemon generates when none is pushed. ADDITIVE: KEY_FAMILY_UNSPECIFIED is\nthe legacy default (family unknown — infer from the key material, never\nassume ed25519). Lets an operator deploy a key from a SECOND family so a\nsingle clobber event cannot lock out every lane at once."
+        }
+      }
+    },
+    "v1SpawnAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "dockerHostSsh": {
+          "type": "string",
+          "title": "DOCKER_HOST=ssh://agent-N@host"
+        },
+        "dockerHostTunnel": {
+          "type": "string",
+          "title": "ssh -L 2376:... command"
+        },
+        "sshfsMount": {
+          "type": "string",
+          "title": "sshfs mount command"
+        },
+        "publicUrl": {
+          "type": "string",
+          "title": "https://agent-N.trycloudflare.com"
+        },
+        "portRangeStart": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "portRangeEnd": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "sshPrivateKey": {
+          "type": "string",
+          "description": "Deprecated: only populated when return_ssh_private_key=true (GAP-128).\nThe default response carries NO key material; callers fetch it explicitly\nvia the master-credential-gated GetAgentKey RPC."
+        },
+        "limits": {
+          "$ref": "#/definitions/v1ResourceLimits"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "tailnetIp": {
+          "type": "string"
+        },
+        "apiKey": {
+          "type": "string",
+          "title": "Agent-scoped opaque API sub-key (if auth enabled)"
+        },
+        "image": {
+          "type": "string",
+          "title": "Customized image ref when image_spec was supplied (GAP-064)"
+        },
+        "mountSpec": {
+          "$ref": "#/definitions/v1MountSpec",
+          "description": "MOUNT-006: explicit driver identity for the mount command. ADDITIVE:\n`sshfs_mount` above keeps its number and semantics so an older client\n(which reads only that field) keeps mounting via the sshfs default."
+        }
+      }
+    },
+    "v1SpawnProgress": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string",
+          "description": "The stage the spawn is EXECUTING right now, verbatim from the daemon's\nstage constants (validate, user-create, rootless-install, dockerd-start,\nimage-build, session-probe, ...). The daemon only reports a stage it\nactually entered; an EMPTY value must be rendered as \"not reported\",\nnever as a stage name."
+        },
+        "elapsedSeconds": {
+          "type": "string",
+          "format": "uint64",
+          "description": "Seconds since the daemon entered this spawn (the first stage mark), so a\nclient's elapsed display does not under-report a queued or retried spawn."
+        }
+      }
+    },
+    "v1StartAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1StartAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "started, already_running, not_found"
+        }
+      }
+    },
+    "v1StopAgentRequest": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1StopAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "title": "stopped, already_stopped, not_found"
+        }
+      }
+    },
+    "v1SystemdProperty": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "title": "e.g. CPUQuota, MemoryMax, TasksMax, LimitNOFILE, LimitFSIZE"
+        },
+        "value": {
+          "type": "string",
+          "title": "e.g. \"200%\", \"4294967296\""
+        }
+      },
+      "description": "One resolved systemd property of an agent's effective knob set (GAP-116):\na NAME=VALUE pair as written into the spawn unit / slice drop-in, so\n`bunker info` reports exactly what systemd enforces."
+    }
+  }
+}
