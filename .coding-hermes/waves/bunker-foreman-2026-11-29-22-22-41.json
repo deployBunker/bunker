@@ -1,0 +1,25 @@
+{
+  "tick": "bunker-foreman-2026-11-29-22-22-41",
+  "block": "DF-BUNKER-126",
+  "mode": "resume_serial",
+  "wave_budget": 4,
+  "slots": 2,
+  "slots_reason": "nproc=16, load1=13.72 -> max(1,min(6,16-ceil(13.72)))=2",
+  "path": "serial",
+  "path_reason": "Resumed block DF-BUNKER-126 (named as open block by prior tick audit event bunker-foreman-2026-11-29-21-04-23) has exactly ONE ready pending row (no depends_on). Wave path requires >=2 mutually independent ready rows; serial with one worker, second slot unused.",
+  "rows": [
+    {
+      "id": "DF-BUNKER-126",
+      "title": "bunker status Residue census blind to AppArmor-profile class",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-DF-BUNKER-126",
+      "branch": "wt/DF-BUNKER-126",
+      "base": "origin/main",
+      "base_sha": "082fb6dd",
+      "brief": "/tmp/brief-DF-BUNKER-126",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "premise_verified": true,
+      "premise_notes": "formatResidue internal/cli/status.go:589-619 prints only users/homes/keys/linger/registered; OrphanProfiles 0 hits in Go+proto (docs only). Proto ResidueInventory field 8 free. Reaper counts managed profiles independently (internal/cli/reap.go:148-232, rule home.<user>.bin.rootlesskit, would-remove = user gone)."
+    }
+  ]
+}
