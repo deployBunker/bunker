@@ -1547,3 +1547,29 @@ or use `awk`. And a local-file verb only tells you about the host it runs on;
 copying the HEAD binary to the host and running it as root is the only way to
 see the truth the daemon sees.
 
+**§34 — Why `bunker env` behaves the way it does.** Two design facts explain
+everything a user trips over on this surface. First, the persistent env is not
+a daemon feature: the `env` verbs are ordinary `ExecAgent` calls that shell out
+to grep/sed/printf against `/run/bunker/<id>/env` (internal/cli/env.go:26-29,
+52-56, 282-312), and nothing durable — registry, agent record, proto — ever
+holds a copy. That is why the surface is fast (no round trip beyond one exec,
+0.3–0.9 s) and why it is exactly as durable as tmpfs: a `restart`/`stop`/
+`start` keeps it, a host reboot empties it, and the CLI's own help oversells
+it ("until the agent itself is destroyed"). The honest framing until
+DF-BUNKER-131 is picked: env is session-scoped persistence with a long
+session. Second, the missing-store experience is inherited from the exec
+plumbing: `env get` maps every nonzero awk exit to "empty output, rc 0"
+(env.go:381-384, a deliberate pipe-friendliness trade for the `KEY|use` shape),
+but awk distinguishes "key not found" (exit 1) from "file cannot be opened"
+(exit 2), and the CLI collapses both — a missing store shows up as a raw awk
+diagnostic plus success, while `env list` shows a bare `exit code 1`
+(env.go:387-391). The deliberate part is only the absent-*key* case; the
+absent-*file* case is DF-BUNKER-132.
+
+**What this fire measured, in one line each.** The env file is readable only
+through its own 0700 directory, so cross-agent secrets stay isolated (arm2).
+Deleting the store file is the exact post-reboot state and drops every var
+silently (arm4). The positive control (set → exec / --script / sync run /
+restart persistence) passes end to end in ~12 s (arm1, arm3 re-run at tip
+1d742f0c after the sibling landed c8fe7a0d mid-fire).
+

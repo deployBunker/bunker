@@ -1,0 +1,110 @@
+=== 01-spawn rc=0 wall=10.51s
+--- stdout:
+Creating agent...
+  spawn budget: 19m00s on the daemon, 21m00s client deadline (server.spawn_request_timeout)
+  still creating agent... 2s (daemon stage: rootless-install)
+  created in 10s
+Agent created: df31env-1810
+
+══════════ Connection Bundle ══════════
+
+  Docker SSH:   DOCKER_HOST=ssh://bunker-df31env-1810@<host>?path=/run/bunker/df31env-1810/docker.sock
+  SSH Key:      (saved to ~/.bunker/keys/)
+                ~/.config/bunker/keys/df31env-1810
+  Port Range:   30000-30049
+  Expires:      2026-11-30T18:28:58-05:00
+  API Key:      <REDACTED-agent-api-key>
+  SSHFS Mount:  sshfs -o IdentityFile=~/.config/bunker/keys/df31env-1810 -o idmap=user -o allow_other bunker-df31env-1810@<host>:/home/<agent-home> /mnt/bunker/df31env-1810
+  Docker Tunnel: ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o IdentitiesOnly=yes -i ~/.config/bunker/keys/df31env-1810 -L 2376:/run/bunker/df31env-1810/docker.sock bunker-df31env-1810@<host> -N
+
+═ Use `bunker exec` to run commands in this agent ═
+--- stderr:
+
+=== 02-env-set rc=0 wall=0.49s
+--- stdout:
+--- stderr:
+
+=== 03-env-get rc=0 wall=0.56s
+--- stdout:
+postgres://db.local/app
+--- stderr:
+
+=== 04-env-list rc=0 wall=0.52s
+--- stdout:
+DATABASE_URL=postgres://db.local/app
+--- stderr:
+
+=== 05-exec-printenv rc=0 wall=0.50s
+--- stdout:
+postgres://db.local/app
+--- stderr:
+
+=== 06-exec-list-script rc=0 wall=0.68s
+--- stdout:
+1
+--- stderr:
+
+=== 07-exec-script rc=0 wall=0.65s
+--- stdout:
+script sees DATABASE_URL=postgres://db.local/app
+--- stderr:
+
+=== 08-run-sync-printenv rc=0 wall=0.54s
+--- stdout:
+postgres://db.local/app
+--- stderr:
+
+=== 09-restart rc=0 wall=1.48s
+--- stdout:
+Agent df31env-1810 restarted.
+Expires at: 2026-12-01T00:09:04-05:00
+--- stderr:
+
+=== 10-exec-after-restart rc=0 wall=0.79s
+--- stdout:
+postgres://db.local/app
+--- stderr:
+
+=== 11-info rc=0 wall=0.91s
+--- stdout:
+
+══════════ Agent: df31env-1810 ══════════
+
+  Status:           running (docker degraded)
+  Created At:       2026-11-30T18:08:58-05:00
+  Expires At:       2026-12-01T00:09:04-05:00
+  Port Range:       30000-30049
+  Docker Tunnel:    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o IdentitiesOnly=yes -i ~/.config/bunker/keys/df31env-1810 -L 2376:/run/bunker/df31env-1810/docker.sock bunker-df31env-1810@<host> -N
+  SSHFS Mount:      sshfs -o IdentityFile=~/.config/bunker/keys/df31env-1810 -o idmap=user -o allow_other bunker-df31env-1810@<host>:/home/<agent-home> /mnt/bunker/df31env-1810
+  Limits:
+    CPU Quota:      4.0 cores
+    Memory Limit:   8.0 GB
+    Max Containers: 32
+  Safety Preset:    open
+  Safety Knobs:
+    CPUQuota:       400%
+    MemoryMax:      8589934592
+    TasksMax:       4096
+    LimitNOFILE:    65536:65536
+  Network Isolation: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+  Egress Policy:    open — no egress enforcement: unrestricted outbound network access
+  Spawn Tools:      0 of 2 delivered-set registry tools in the spawn image — a plain spawn builds no image, so rg and gopls are absent and toolsd is never delivered (add them with 'bunker agent-tools df31env-1810 --install')
+  Live Tools:       unknown (no completed in-agent command -v census; run 'bunker agent-tools <id>')
+
+--- stderr:
+bunker: reading server "bunker-drs-01"
+
+=== 12-destroy rc=0 wall=12.59s
+--- stdout:
+Destroying agent df31env-1810 (home 248.0 MB; archiving before delete, deadline 12m0s)…
+Agent df31env-1810 destroyed.
+Removed local SSH key ~/.config/bunker/keys/df31env-1810
+--- stderr:
+
+=== 13-list-after rc=0 wall=0.39s
+--- stdout:
+No agents found.
+--- stderr:
+bunker: reading server "bunker-drs-01"
+
+ARM COMPLETE

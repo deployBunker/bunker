@@ -1,0 +1,112 @@
+=== 01-spawn-a rc=0 wall=12.47s
+--- stdout:
+Creating agent...
+  spawn budget: 19m00s on the daemon, 21m00s client deadline (server.spawn_request_timeout)
+  still creating agent... 2s (daemon stage: rootless-install)
+  created in 12s
+Agent created: df31env-a-1830
+
+══════════ Connection Bundle ══════════
+
+  Docker SSH:   DOCKER_HOST=ssh://bunker-df31env-a-1830@<host>?path=/run/bunker/df31env-a-1830/docker.sock
+  SSH Key:      (saved to ~/.bunker/keys/)
+                ~/.config/bunker/keys/df31env-a-1830
+  Port Range:   30000-30049
+  Expires:      2026-11-30T18:26:42-05:00
+  API Key:      <REDACTED-agent-api-key>
+  SSHFS Mount:  sshfs -o IdentityFile=~/.config/bunker/keys/df31env-a-1830 -o idmap=user -o allow_other bunker-df31env-a-1830@<host>:/home/<agent-home> /mnt/bunker/df31env-a-1830
+  Docker Tunnel: ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o IdentitiesOnly=yes -i ~/.config/bunker/keys/df31env-a-1830 -L 2376:/run/bunker/df31env-a-1830/docker.sock bunker-df31env-a-1830@<host> -N
+
+═ Use `bunker exec` to run commands in this agent ═
+--- stderr:
+
+=== 02-spawn-b rc=0 wall=10.99s
+--- stdout:
+Creating agent...
+  spawn budget: 19m00s on the daemon, 21m00s client deadline (server.spawn_request_timeout)
+  still creating agent... 2s (daemon stage: rootless-install)
+  created in 11s
+Agent created: df31env-b-1830
+
+══════════ Connection Bundle ══════════
+
+  Docker SSH:   DOCKER_HOST=ssh://bunker-df31env-b-1830@<host>?path=/run/bunker/df31env-b-1830/docker.sock
+  SSH Key:      (saved to ~/.bunker/keys/)
+                ~/.config/bunker/keys/df31env-b-1830
+  Port Range:   30050-30099
+  Expires:      2026-11-30T18:26:54-05:00
+  API Key:      <REDACTED-agent-api-key>
+  SSHFS Mount:  sshfs -o IdentityFile=~/.config/bunker/keys/df31env-b-1830 -o idmap=user -o allow_other bunker-df31env-b-1830@<host>:/home/<agent-home> /mnt/bunker/df31env-b-1830
+  Docker Tunnel: ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o IdentitiesOnly=yes -i ~/.config/bunker/keys/df31env-b-1830 -L 2376:/run/bunker/df31env-b-1830/docker.sock bunker-df31env-b-1830@<host> -N
+
+═ Use `bunker exec` to run commands in this agent ═
+--- stderr:
+
+=== 03-set-secret-in-b rc=0 wall=0.36s
+--- stdout:
+--- stderr:
+
+=== 04-a-stat-run-bunker rc=1 wall=0.48s
+--- stdout:
+711 root:root /run/bunker
+700 bunker-df31env-b-1830:root /run/bunker/df31env-b-1830
+--- stderr:
+stat: cannot statx '/run/bunker/df31env-b-1830/env': Permission denied
+
+=== 05-a-ls-run-bunker rc=2 wall=0.43s
+--- stdout:
+--- stderr:
+ls: cannot open directory '/run/bunker': Permission denied
+
+=== 06-a-read-b-env rc=1 wall=0.41s
+--- stdout:
+--- stderr:
+cat: /run/bunker/df31env-b-1830/env: Permission denied
+
+=== 07-a-read-b-env-exitcode rc=0 wall=0.44s
+--- stdout:
+readable_rc=1
+--- stderr:
+
+=== 08-run-fs-type rc=0 wall=0.44s
+--- stdout:
+tmpfs
+tmpfs          tmpfs   3271920   748   3271172   1% /run
+--- stderr:
+
+=== 09-stop-b rc=0 wall=1.41s
+--- stdout:
+Agent df31env-b-1830 stopped.
+--- stderr:
+
+=== 10-start-b rc=0 wall=0.38s
+--- stdout:
+Agent df31env-b-1830 started.
+--- stderr:
+
+=== 11-b-env-after-stopstart rc=0 wall=0.48s
+--- stdout:
+postgres://user:<REDACTED-scratch-secret>@db.local/app
+--- stderr:
+
+=== 12-destroy-b rc=0 wall=12.51s
+--- stdout:
+Destroying agent df31env-b-1830 (home 248.0 MB; archiving before delete, deadline 12m0s)…
+Agent df31env-b-1830 destroyed.
+Removed local SSH key ~/.config/bunker/keys/df31env-b-1830
+--- stderr:
+
+=== 13-destroy-a rc=0 wall=12.01s
+--- stdout:
+Destroying agent df31env-a-1830 (home 248.0 MB; archiving before delete, deadline 12m0s)…
+Agent df31env-a-1830 destroyed.
+Removed local SSH key ~/.config/bunker/keys/df31env-a-1830
+--- stderr:
+
+=== 14-list-after rc=0 wall=0.28s
+--- stdout:
+No agents found.
+--- stderr:
+bunker: reading server "bunker-drs-01"
+
+ARM2 COMPLETE

@@ -556,3 +556,29 @@ specific, predictable way, and there is a wrong way to read all three.
   first; `jq` is absent on the bunker hosts (parse on the controller or use
   `awk`); all of these are host-local, so copy the HEAD binary to the host and
   run it there as root.
+## `bunker env` — persistent agent environment (verified live 2026-11-30 on bunker-drs-01 v0.4.0, CLI 3876678 + tip 1d742f0c; diagnostics.md §34, evidence .coding-hermes/evidence/bunker-dogfood-2026-11-30-22-01-19-dup2/)
+
+`bunker env set <id> KEY=VALUE` writes `/run/bunker/<id>/env` on the agent host;
+every `bunker exec`, `bunker exec --script`, sync `run` and detached `run
+--detach` sources that file before your command. It is the right tool for
+giving a long-lived agent a database URL or a service token — and it has two
+boundaries to know before you rely on it:
+
+- **The store is the host's tmpfs.** The variable survives `restart`, `stop`
+  + `start` and `heartbeat`, all verified live — but it does NOT survive a
+  host reboot: `/run` is tmpfs, the registry has no env field, and the CLI
+  help's "until the agent itself is destroyed" is not what ships (measured:
+  deleting that file leaves the agent running with the variable gone; arm4).
+  Until DF-BUNKER-131 lands, re-`env set` after any host reboot, or keep the
+  value in script in the agent home instead.
+- **Read the exit code, not the empty string.** `env get` deliberately exits 0
+  when the key is absent (pipe-friendliness), and when the whole file is
+  missing it prints a raw `awk: cannot open …` to stderr and still exits 0
+  (DF-BUNKER-132). In a script, check the *output*, or use
+  `bunker exec <id> -- printenv KEY` and inspect `$?` yourself.
+
+Recipes that worked first try: `bunker env set df31 ABC=x --server srv`, then
+`bunker exec df31 --server srv -- printenv ABC`; cross-agent isolation holds
+(the env file of agent B is unreadable by agent A: `0700` directories), so a
+secret set for one agent is safe from the others.
+
