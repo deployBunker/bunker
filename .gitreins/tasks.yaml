@@ -6254,3 +6254,19 @@ tasks:
     go build ./... and go vet ./... exit 0
   status: in_progress
   created_at: '2026-12-01T07:17:52.603541+00:00'
+- id: SURF-016
+  title: 'docs/integration.md: sized-to-repo remote tick budget + continuation handoff'
+  criteria:
+  - grep -ci 'do not start over' docs/integration.md prints >=1 and grep -ci 'budget'
+    docs/integration.md prints >=1 (both 0 today); go test ./... exits 0
+  status: in_progress
+  created_at: '2026-12-01T13:34:57.938136+00:00'
+- id: README-008
+  title: 'README: after-v0.2.0 command block lists only the six HEAD-only commands'
+  criteria:
+  - 'marker ''Commands released after v0.2.0'' exists exactly once; the 14 mislisted
+    commands absent from the after-release block (awk/grep count 0); six HEAD-only
+    commands present (count >=6); anchor: git ls-tree v0.2.0 internal/cli shows >=8
+    of the moved commands; make docs-check green'
+  status: in_progress
+  created_at: '2026-12-01T13:35:08.453005+00:00'

@@ -1,0 +1,82 @@
+{
+  "tick": "bunker-foreman-2026-12-01-13-11-57",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "created_at": "2026-12-01T08:35:00-05:00",
+  "mode": "wave",
+  "slots": 6,
+  "slot_reason": "slots = max(1, min(6, nproc=16 - ceil(loadavg=8.23)=9)) = 7 -> capped 6; WAVE_BUDGET=12 not binding; wave_size=3 = independent ready rows with disjoint file seams (see seam_analysis)",
+  "block": {
+    "block_drive_id": "SURF-021",
+    "label": "SURF block (RESUME from tick bunker-foreman-2026-12-01-09-46-03, which drove SURF-014 to close at run a78546d6)",
+    "resume_reason": "last tick's wave manifest names the SURF block; it still has ready rows (SURF-020, SURF-016, SURF-015, SURF-010, SURF-002)"
+  },
+  "rows": [
+    {
+      "id": "SURF-020",
+      "title": "persistent project dev box: no persist/no-expiry marking exists (SURF-010 AC3 residual)",
+      "status_at_dispatch": "in_progress",
+      "worktree": "/home/kara/worktrees/bunker-SURF-020",
+      "branch": "wt/SURF-020",
+      "base": "origin/main",
+      "base_sha": "189605d9",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-13-11-57/brief-SURF-020.txt",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "seam": "internal/agent lifecycle (ttl.go, manager_spawn.go, SpawnAgentRequest), spawn/list CLI surface, docs/renewal.md",
+      "gitreins_task": "SURF-020 (pre-existing, created 2026-12-01T07:17:52Z, status in_progress)",
+      "dispatch": "pending"
+    },
+    {
+      "id": "SURF-016",
+      "title": "a 50-min tick budget cannot finish a large real repo remotely - size the budget to build latency, continue rather than restart",
+      "status_at_dispatch": "pending",
+      "worktree": "/home/kara/worktrees/bunker-SURF-016",
+      "branch": "wt/SURF-016",
+      "base": "origin/main",
+      "base_sha": "189605d9",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-13-11-57/brief-SURF-016.txt",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "seam": "docs/integration.md only",
+      "gitreins_task": "SURF-016 (created + started this tick)",
+      "dispatch": "pending"
+    },
+    {
+      "id": "README-008",
+      "title": "README after-v0.2.0 command block mislists 14 commands the release binary already carries",
+      "status_at_dispatch": "pending",
+      "worktree": "/home/kara/worktrees/bunker-README-008",
+      "branch": "wt/README-008",
+      "base": "origin/main",
+      "base_sha": "189605d9",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-13-11-57/brief-README-008.txt",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "seam": "README.md only (cross-block FILL per foreman doctrine clause 17: block's dispatchable independent rows = 2 < slots)",
+      "gitreins_task": "README-008 (created + started this tick)",
+      "dispatch": "pending"
+    }
+  ],
+  "seam_analysis": {
+    "SURF-020 x SURF-016": "disjoint (internal/agent+CLI+docs/renewal.md vs docs/integration.md)",
+    "README-008 vs others": "disjoint (README.md only)",
+    "held_same_seam": "SURF-015 shares docs/integration.md AND spawn --help with SURF-016+SURF-020 -> refill only after both merge; README-007/DOC-36/DOC-37/DOC-41 all share README.md with README-008 -> sequential refill"
+  },
+  "held_rows": {
+    "SURF-002": "code landed f3ba0361; only the live bunker-mvp e2e battery remains, previously deferred by COS ruling -> live-window/owner, not a worker row",
+    "SURF-010": "implementation reviewed PASS; residual split into SURF-020 -> verification-only closeout attempted in the board track",
+    "SURF-015": "seam conflict with SURF-016 (docs/integration.md) and SURF-020 (spawn --help) -> refill candidate after both merge",
+    "INT-CI-087": "upstream self-match fix landed (gitreins d8b50155); remaining AC = 3 funded re-judges -> foreman-direct verification",
+    "INT-CI-093": "named defect disproven live on deployed build; remaining AC = one quiet-window task complete -> foreman-direct verification",
+    "INT-CI-100": "root-suite red needs runner-log stage attribution + owner/ops decision on foreign uid 61011",
+    "PERF-006": "HOST GATE: dedi-2 tailnet-online required",
+    "INFRA-ACCESS-001": "live-host ssh path measurement -> ops/foreman-direct",
+    "QA-BUNKER-094": "QA harness defect -> bunker-qa lane",
+    "QA-BUNKER-095": "QA harness defect (harness itself) -> bunker-qa lane",
+    "GAP-065": "acceptance = live E2E on bunker-mvp with docker",
+    "GAP-066": "acceptance = live E2E on bunker-mvp with docker"
+  },
+  "canonical_clean_at_dispatch": "HEAD==origin/main==189605d9, 0/0; porcelain clean after .git/ORIG_HEAD=33f848b7 proven stale (FF merge wt/SURF-014 06:35, 3 later commits, no live writer) and removed",
+  "plan_review": "COS ruling spawn: /home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-13-11-57/plan-review-out.txt (result recorded in tick report)"
+}
