@@ -1,0 +1,16 @@
+tick=bunker-dogfood-2026-12-01-03-03-09
+project_name=bunker-dogfood
+status=running
+outcome=
+spawned_at=2026-11-30T22:03:09-05:00
+completed_at=
+commits=0
+files_changed=0
+tokens_in=0
+tokens_out=0
+cost_usd=0.0
+nudge_count=0
+worker_count=0
+observed_at=2026-12-01T04:39:36Z
+age_seconds=5787
+age_hours=1.61

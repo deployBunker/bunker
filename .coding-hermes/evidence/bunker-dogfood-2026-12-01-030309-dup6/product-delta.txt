@@ -1,0 +1,11 @@
+install_battery_product_head=be640713b57615dc1c5557d07d1d574952d42df8
+command=git diff --name-only be640713b576..HEAD -- cmd internal proto go.mod go.sum e2e
+result=EMPTY (0 paths)
+non_product_delta_since_battery:
+.gitreins/tasks.yaml
+Makefile
+docs/dogfood/2026-12-01-operator-rbac.md
+docs/dogfood/diagnostics.md
+pyproject.toml
+skills/bunker-usage/SKILL.md
+conclusion=no product source changed since the battery tree; install coverage remains valid

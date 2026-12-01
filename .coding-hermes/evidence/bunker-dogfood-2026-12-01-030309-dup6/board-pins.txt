@@ -1,0 +1,12 @@
+tasks_rows=1024
+duplicate_task_ids=[]
+status_counts=complete:777 pending:215 done:25 blocked:3 closed:1 completed:1 in_progress:1 review:1
+events_rows=1962
+legacy_duplicate_event_id_1211=2
+legacy_null_event_ids=37
+boardctl_validate=RESULT: OK (1006 warning(s))
+DF-BUNKER-136=pending worktree=null branch=null priority=P2 acceptance_chars=739 events=task_created
+DF-BUNKER-137=pending worktree=null branch=null priority=P3 acceptance_chars=582 events=task_created,audit
+DF-BUNKER-138=pending worktree=null branch=null priority=P3 acceptance_chars=530 events=task_created,audit
+row_status_changed_this_fire=false
+row_filed_this_fire=false

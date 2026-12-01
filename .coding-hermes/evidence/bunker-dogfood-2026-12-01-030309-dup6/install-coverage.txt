@@ -1,0 +1,13 @@
+evidence_dir=/home/kara/.hermes/qa/evidence/bunker/qa-20261130T235022Z
+manifest_rows=28
+evidence_sha256=a9913be9e1d2b9ede4c13096eb168ef8287fafb47386588b08063db09b6f31e6
+target_binding=OK head=be640713b57615dc1c5557d07d1d574952d42df8 repo=bunker identity_source=origin-remote remote=git@github.com:deployBunker/bunker.git
+fresh_install=OK
+upgrade=OK previous release v0.2.0 (tree via git archive) -> HEAD reinstall clean
+collect=OK agent=0fcbbbbb (dedi-2)
+teardown_check_1=bunker list --server dedi-2 --status all -> rc=0 "No agents found."
+teardown_check_2=bunker info 0fcbbbbb --server dedi-2 -> rc=1 not_found
+host_status=bunker status --server dedi-2 -> ONLINE v0.2.1 Agents 0/50 /tmp HOST-SHARED Net mode shared
+qa_host_status=bunker-qa.sh status -> server bunker-mvp bunkerd=active docker=yes act=no uidmap=yes
+launch_this_fire=none
+classification=covered by prior battery; not relaunched; not a silent pass

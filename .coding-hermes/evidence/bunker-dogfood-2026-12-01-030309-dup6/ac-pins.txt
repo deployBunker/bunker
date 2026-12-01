@@ -1,0 +1,8 @@
+rbac_lifecycle_set=internal/auth/rbac.go:56
+rbac_admin_set=internal/auth/rbac.go:76
+rbac_fallback_denial=internal/auth/rbac.go:97
+getspawnprogress_in_rbac=absent (git grep rc=1)
+status_dial_timeout=internal/cli/status.go:156 5s
+list_dial_timeout=internal/cli/list.go:31 3s
+readme_operator_rbac=README.md:492
+drift=none

@@ -1,0 +1,7 @@
+measured_user_operation=none this fire
+perf_row_minted=false
+carried_numbers:
+spawn=9-12.7s owned_by=PERF-022
+exec_info_metrics_heartbeat=sub-second
+status_dial_bound=5s
+note=records-only receipt; no new timing evidence
