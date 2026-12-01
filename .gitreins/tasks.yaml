@@ -6231,8 +6231,9 @@ tasks:
     path routes via bunker cp when flag set while small-file mount path unchanged;
     unit tests prove the routing decision; docs section documents the fallback; go
     build ./... and go vet ./... exit 0
-  status: in_progress
+  status: complete
   created_at: '2026-12-01T07:17:48.328404+00:00'
+  completed_at: '2026-12-01T12:44:35.673067+00:00'
 - id: SURF-019
   title: SPIKE persistent agent container recommendation
   criteria:
