@@ -1,0 +1,101 @@
+# delivery-7 census 2026-12-01T04:49:06Z
+
+## parity
+0	0
+0b3d102e665d83eef85b171fad18abe8aa6a7979 2026-11-30 23:44:07 -0500 dogfood: bunker records-only delivery 6 of tick bunker-dogfood-2026-12-01-03-03-09 — provenance receipt, no fresh arm
+?? .coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup7/
+
+## product-source delta be640713..HEAD (cmd internal proto go.mod go.sum e2e)
+0
+
+## full delta be640713..HEAD (non .coding-hermes)
+.gitreins/tasks.yaml
+Makefile
+docs/dogfood/2026-12-01-operator-rbac.md
+docs/dogfood/diagnostics.md
+pyproject.toml
+skills/bunker-usage/SKILL.md
+
+## board counts at HEAD blob
+tasks.jsonl rows: 1024
+events.jsonl rows: 1962
+
+## tasks: rows / distinct ids / duplicate ids (from HEAD blob)
+1024
+1024
+
+## status tally (tasks, HEAD blob)
+[
+  {
+    "status": "blocked",
+    "n": 3
+  },
+  {
+    "status": "closed",
+    "n": 1
+  },
+  {
+    "status": "complete",
+    "n": 777
+  },
+  {
+    "status": "completed",
+    "n": 1
+  },
+  {
+    "status": "done",
+    "n": 25
+  },
+  {
+    "status": "in_progress",
+    "n": 1
+  },
+  {
+    "status": "pending",
+    "n": 215
+  },
+  {
+    "status": "review",
+    "n": 1
+  }
+]
+
+## events: rows + duplicate numeric/null id classes
+1962
+37
+1211
+
+## dogfood rows from this tick
+{"id":"DF-BUNKER-136","status":"pending","priority":"P2","worktree":null,"branch":null,"ac_len":739,"files":null}
+{"id":"DF-BUNKER-137","status":"pending","priority":"P3","worktree":null,"branch":null,"ac_len":582,"files":null}
+{"id":"DF-BUNKER-138","status":"pending","priority":"P3","worktree":null,"branch":null,"ac_len":530,"files":null}
+
+## events referencing those rows
+DF-BUNKER-136:       1 task_created 
+DF-BUNKER-137:       1 audit       1 task_created 
+DF-BUNKER-138:       1 audit       1 task_created 
+
+## evidence dirs committed for this tick
+     32 bunker-dogfood-2026-12-01-030309
+     21 bunker-dogfood-2026-12-01-030309-dup2
+     18 bunker-dogfood-2026-12-01-030309-dup4
+     10 bunker-dogfood-2026-12-01-030309-dup5
+      9 bunker-dogfood-2026-12-01-030309-dup6
+
+## record artifacts present at HEAD
+docs/dogfood/2026-12-01-operator-rbac.md: present
+docs/dogfood/diagnostics.md: present
+skills/bunker-usage/SKILL.md: present
+.coding-hermes/dogfood-log.md: present
+
+## AC pins
+50:// agentLifecycleProcedures is the set of Bunkerd procedures an
+56:var agentLifecycleProcedures = map[string]bool{
+72:// adminOnlyProcedures names the surfaces an operator-role caller is told
+76:var adminOnlyProcedures = map[string]bool{
+91:	if agentLifecycleProcedures[procedure] {
+97:	return "procedure is outside the operator role's allowed surface"
+GetSpawnProgress in rbac.go: 0
+156:const statusDialTimeout = 5 * time.Second
+31:	listDialTimeout = 3 * time.Second
+492:#### Operators and RBAC (GAP-130)
