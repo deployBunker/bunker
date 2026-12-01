@@ -1,0 +1,5 @@
+Pre-flight drift report for df-d3-renew (searching for /home/bunker-df-d3-renew):
+  2 stale-path hit(s) referencing /home/bunker-df-d3-renew across 4 scanned file(s):
+    .config/systemd/user/docker.service:7: Environment=PATH=/home/bunker-df-d3-renew/bin:/sbin:/usr/sbin:/home/bunker-df-d3-renew/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games
+    .config/systemd/user/docker.service:8: ExecStart=/home/bunker-df-d3-renew/bin/dockerd-rootless.sh
+Destroying agent df-d3-renew...

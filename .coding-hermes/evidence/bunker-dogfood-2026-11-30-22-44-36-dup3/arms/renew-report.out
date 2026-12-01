@@ -1,0 +1,7 @@
+Pre-flight drift report for df-d3-renew (searching for /home/bunker-df-d3-renew):
+  2 stale-path hit(s) referencing /home/bunker-df-d3-renew across 4 scanned file(s):
+    .config/systemd/user/docker.service:7: Environment=PATH=/home/bunker-df-d3-renew/bin:/sbin:/usr/sbin:/home/bunker-df-d3-renew/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games
+    .config/systemd/user/docker.service:8: ExecStart=/home/bunker-df-d3-renew/bin/dockerd-rootless.sh
+--no-destroy (report-only): the drift pre-flight above is the whole renewal — nothing was destroyed, nothing was re-spawned and no agent config was changed on bunker-drs-01.
+  agent df-d3-renew is left RUNNING. To complete the renewal when the drift above is resolved, re-run without --no-destroy: bunker renew --agent-id df-d3-renew --ttl 1d --preset open --server bunker-drs-01
+  archive: docs/renewal.md step 0 (tar the agent home BEFORE a renewal) is the only copy that survives a failed re-spawn — restore it into /home/bunker-df-d3-renew after the recovery spawn

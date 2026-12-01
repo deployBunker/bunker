@@ -1,0 +1,3 @@
+Destroying agent df-d3-renew (home 248.0 MB; archiving before delete, deadline 12m0s)…
+Agent df-d3-renew destroyed.
+Removed local SSH key /home/kara/.config/bunker/keys/df-d3-renew
