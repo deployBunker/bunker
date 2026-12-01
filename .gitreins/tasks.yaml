@@ -6271,3 +6271,28 @@ tasks:
     of the moved commands; make docs-check green'
   status: in_progress
   created_at: '2026-12-01T13:35:08.453005+00:00'
+- id: SURF-015
+  title: 'seed freshness: control-side fetch before bundling + recorded base sha'
+  criteria:
+  - 'Acceptance (row SURF-015): (1) seed step runs a deliberate fetch/prune on the
+    control side before bundling and validates seed source; (2) docs/integration.md
+    contains both ''seed'' and ''control checkout'' documentation that the agent tree
+    mirrors the control checkout; (3) bunker spawn --help output states the bundle
+    recorded base sha (grep -ci ''base sha'' >= 1); (4) local-only commits are not
+    propagated into the agent seed; (5) go build ./..., go vet ./..., go test ./...
+    exit 0 in the worktree.'
+  status: in_progress
+  created_at: '2026-12-01T18:54:50.907257+00:00'
+- id: PERF-026
+  title: 'deploy transfer: tar pipe over ssh instead of per-file scp (14s -> ~1.3s
+    target)'
+  criteria:
+  - 'Acceptance (row PERF-026): (1) internal/cli/deploy.go transfer path uses a tar
+    pipe over the same SSH link instead of recursive per-file scp (deploy.go scp spawn
+    / countLocalSourceFiles hot path); (2) the recursive partial-tree report is preserved
+    (unchanged/redeploy reporting still lists files); (3) a regression benchmark pins
+    the transfer path; (4) go build ./..., go vet ./..., go test ./... exit 0 in the
+    worktree; (5) the live <=3s wall arm on agent df30deploy-170800 at bunker-drs-01
+    is explicitly residual/named, not claimed by this task.'
+  status: in_progress
+  created_at: '2026-12-01T18:54:54.686161+00:00'

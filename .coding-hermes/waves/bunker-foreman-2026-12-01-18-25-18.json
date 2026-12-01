@@ -1,0 +1,69 @@
+{
+  "tick": "bunker-foreman-2026-12-01-18-25-18",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "created_at": "2026-12-01T13:56:48-05:00",
+  "mode": "wave (3 workers, one worktree each, serial merge behind gates)",
+  "slots": 5,
+  "slot_reason": "slots = max(1, min(6, nproc=16 - ceil(loadavg=10.05)=11)) = 5; WAVE_BUDGET=12 not binding; wave floor met (>=2 mutually independent ready rows -> WAVE PATH mandatory)",
+  "wave_size": 3,
+  "wave_size_reason": "SURF block yields exactly 1 dispatchable row (SURF-015); slot 2 = README-008 (named next action of the previous tick, staged worktree); slot 3 = PERF-026 fill per foreman clause 17 (independent seam). Slots 4-5 left open with row-level reasons in held_rows, per clause 19.",
+  "block": {
+    "block_drive_id": "SURF-022",
+    "resume_reason": "RESUME FIRST: last tick bunker-foreman-2026-12-01-17-00-55 audit names the SURF block (SURF-021 closed -> SURF-022 filed) and its next actions (README-008 rework when worker dispatch recovers; SURF-022 live probe); block still has ready rows"
+  },
+  "rows": [
+    {
+      "id": "SURF-015",
+      "status_at_manifest": "pending -> in_progress at dispatch",
+      "worktree": "/home/kara/worktrees/bunker-SURF-015",
+      "branch": "wt/SURF-015",
+      "base": "origin/main @ f59e7c52",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-01-18-25-18/brief-SURF-015.txt",
+      "seam": ["docs/integration.md", "internal/cli/spawn.go (spawn --help)", "seed/bundle code path"],
+      "gitreins": "SURF-015 created+started this tick",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode"
+    },
+    {
+      "id": "README-008",
+      "status_at_manifest": "in_progress (rework/re-probe; staged worktree inherited from wave bunker-foreman-2026-12-01-13-11-57, ff to f59e7c52 this tick)",
+      "worktree": "/home/kara/worktrees/bunker-README-008",
+      "branch": "wt/README-008",
+      "base": "origin/main @ f59e7c52 (ff from 189605d9)",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-01-18-25-18/brief-README-008.txt",
+      "seam": ["README.md (exclusive)"],
+      "gitreins": "README-008 in_progress (created 2026-12-01T13:35Z by tick 13-11-57)",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode"
+    },
+    {
+      "id": "PERF-026",
+      "status_at_manifest": "pending -> in_progress at dispatch",
+      "worktree": "/home/kara/worktrees/bunker-PERF-026",
+      "branch": "wt/PERF-026",
+      "base": "origin/main @ f59e7c52",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-01-18-25-18/brief-PERF-026.txt",
+      "seam": ["internal/cli/deploy.go (transfer path + benchmark)"],
+      "gitreins": "PERF-026 created+started this tick",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode"
+    }
+  ],
+  "seam_analysis": {
+    "independent": true,
+    "note": "No depends_on edges between the three rows; seams are disjoint (docs+spawn help vs README.md vs deploy.go). README.md seam is exclusive — no other README/DOC row dispatched alongside README-008."
+  },
+  "held_rows": {
+    "SURF-002": "repo-side landed f3ba0361; live battery deferred per COS ruling (foreman_note: must not be marked complete) — not dispatchable",
+    "SURF-010": "in_progress, verification-only",
+    "SURF-020": "in_progress, product landed f1965f7a; live arm carried by SURF-022",
+    "SURF-022": "live-host gated: needs a deployed daemon containing f1965f7a + 6h wall between spawn and check — cannot complete inside one tick",
+    "INT-CI-100": "held: foreman_note carries an owner/ops decision arm (foreign process uid 61011) and the acceptance needs a red-proof cycle against queued self-hosted CI runs (~45-65 min batteries) that exceeds this tick's wall; filed next by the INT-CI lane",
+    "PERF-006 / INFRA-ACCESS-001": "deferred (live-host)",
+    "QA-BUNKER-094/095": "bunker-qa lane ownership",
+    "GAP-065/GAP-066": "live E2E required"
+  },
+  "plan_review": "plan-unreviewed: COS ruling spawn (hermes -z --skills coding-hermes-cos,coding-hermes-writing) failed twice with 'Error: Gateway connection failed; no local fallback' at ~13:49 and ~13:51 -05; plan executed as drafted per Step 0.5 fallback",
+  "ownership": "root gate gate_violations=0; porcelain clean (0 paths) at selection; bare marker .git/ORIG_HEAD=4d2e532 (mtime 12:53, no operation dir) recorded as clause-8 path-scoped residue, not a barrier; census 0 live exact-cwd writers"
+}
