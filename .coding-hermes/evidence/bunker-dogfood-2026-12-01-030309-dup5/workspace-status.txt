@@ -1,3 +1,4 @@
+Status at fire start (before the sibling commit f1e2ccef):
 ## main...origin/main
  M .coding-hermes/board/events.jsonl
  M .coding-hermes/board/tasks.jsonl
@@ -7,3 +8,7 @@
 Ownership: concurrent bunker foreman edits plus its untracked wave manifest.
 This dogfood fire wrote no board row, no `.gitreins` file and no wave file;
 all four paths above were left byte-untouched.
+
+After that foreman committed f1e2ccef at 23:26:32 EST, those paths were clean.
+This fire's final tree held only `.coding-hermes/dogfood-log.md` and this
+evidence directory, committed as ffb61de7.
