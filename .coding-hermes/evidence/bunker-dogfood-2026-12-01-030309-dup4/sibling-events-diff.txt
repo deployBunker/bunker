@@ -1,0 +1,6 @@
+diff --git a/.coding-hermes/board/events.jsonl b/.coding-hermes/board/events.jsonl
+index 93204e7f..5d2ebeed 100644
+--- a/.coding-hermes/board/events.jsonl
++++ b/.coding-hermes/board/events.jsonl
+@@ -1959,0 +1960 @@
++{"id": 1795277313244535934, "timestamp": "2026-12-01 04:08:29.646953", "event_type": "task_completed", "task_id": "SURF-021", "actor": "foreman", "detail": "{\"status\":\"complete\"}", "evidence": null, "evidence_sha256": null, "tick_number": null}

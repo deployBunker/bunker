@@ -1,0 +1,6 @@
+ M .coding-hermes/board/events.jsonl
+ M .coding-hermes/board/tasks.jsonl
+ M .coding-hermes/dogfood-log.md
+ M .gitreins/tasks.yaml
+?? .coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup4/
+?? .coding-hermes/waves/bunker-foreman-2026-12-01-03-03-08.json

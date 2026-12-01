@@ -1,0 +1,102 @@
+== dispatch census ==
+  inbound:
+    unique timestamps = 0
+  turn_context:
+    2026-11-30 22:03:21,067  files=['agent.log']
+    2026-11-30 22:30:38,405  files=['agent.log']
+    2026-11-30 22:50:20,441  files=['agent.log']
+    2026-11-30 22:58:51,261  files=['agent.log']
+    unique timestamps = 4
+  delivery count (larger family; mirrored families do not sum) = 4
+== board files ==
+  tasks.jsonl: rows=1024 unparsed=0 bytes=3553967 mtime=22:20:04
+  events.jsonl: rows=1959 unparsed=0 bytes=2387439 mtime=22:47:27
+  duplicate task ids: NONE
+  duplicate event ids (2; pre-existing benign legacy is expected): ['1211', 'None']
+== pending census == rows=216
+== evidence ==
+  FLEET-INFRA-1-2026-10-28-01-19-46.json: files=0
+  FLEET-INFRA-1-2026-10-28-04-55-38.json: files=0
+  INFRA-BACKUP-002: files=20
+  INFRA-BACKUP-003: files=31
+  INT-CI-084-2026-10-26-23-35-50.json: files=0
+  INT-CI-084-2026-10-26.json: files=0
+  INT-HOST-008-2026-10-25-18-44-28.txt: files=0
+  INT-HOST-008-2026-10-25-19-32-28.json: files=0
+  INT-HOST-008-2026-10-25-19-32-28.txt: files=0
+  INT-HOST-008-2026-10-25-19-53-01.txt: files=0
+  INT-HOST-008-2026-10-25-20-07-51.txt: files=0
+  INT-HOST-008-2026-10-25-20-42-55.txt: files=0
+  INT-HOST-008-2026-10-25-21-40-48.txt: files=0
+  INT-HOST-008-2026-10-25-21-57-46.txt: files=0
+  INT-HOST-008-2026-10-25-22-16-03.detail.json: files=0
+  INT-HOST-008-2026-10-25-22-16-03.txt: files=0
+  INT-HOST-008-2026-10-26-13-16-25.txt: files=0
+  INT-HOST-008-2026-10-26-14-01-24.json: files=0
+  INT-HOST-008-2026-10-26-14-01-24.txt: files=0
+  INT-HOST-008-2026-10-26-14-41-58.json: files=0
+  INT-HOST-008-2026-10-26-15-21-15.json: files=0
+  INT-HOST-008-2026-10-27-02-53-58.json: files=0
+  INT-HOST-008-2026-10-27-03-17-14.json: files=0
+  INT-HOST-008-2026-10-27-03-53-19.json: files=0
+  INT-HOST-008-2026-10-27-04-46-20-tick.json: files=0
+  INT-HOST-008-2026-10-27-04-46-20.json: files=0
+  INT-HOST-008-2026-10-27-05-19-23.json: files=0
+  INT-HOST-008-2026-10-27-05-39-32.json: files=0
+  INT-HOST-008-2026-10-27-06-14-08.json: files=0
+  INT-HOST-008-2026-10-27-07-26-28.json: files=0
+  INT-HOST-008-2026-10-27-09-52-08.json: files=0
+  INT-HOST-008-2026-10-27-11-40-52.json: files=0
+  INT-HOST-008-2026-10-27-12-09-01.json: files=0
+  INT-HOST-008-2026-10-27-12-34-41.json: files=0
+  INT-HOST-008-2026-10-27-13-04-32.json: files=0
+  INT-HOST-008-2026-10-27-13-27-10.json: files=0
+  INT-HOST-008-2026-10-27-13-36-01.json: files=0
+  INT-HOST-008-2026-10-27-13-59-29.json: files=0
+  INT-HOST-008-2026-10-27-14-18-00.json: files=0
+  INT-HOST-008-2026-10-27-14-43-18.json: files=0
+  INT-HOST-008-2026-10-27-21-07-49-probe.txt: files=0
+  INT-HOST-008-2026-10-27-21-07-49.json: files=0
+  INT-HOST-008-2026-10-27-21-44-08.json: files=0
+  INT-HOST-008-2026-10-27-22-00-48.json: files=0
+  INT-HOST-008-2026-10-27-22-18-32.txt: files=0
+  INT-HOST-008-2026-10-27-22-34-20-event.json: files=0
+  INT-HOST-008-2026-10-27-22-34-20.json: files=0
+  INT-HOST-008-2026-10-27-22-53-00.txt: files=0
+  INT-HOST-008-2026-10-27-23-21-27.json: files=0
+  PERF-024: files=17
+  QA-BUNKER-10-live-battery.md: files=0
+  README-013: files=1
+  README-024: files=3
+  bunker-dogfood-2026-11-15-15-54-49: files=58
+  bunker-dogfood-2026-11-24-20-42-53: files=13
+  bunker-dogfood-2026-11-30-22-01-19-dup2: files=10
+  bunker-dogfood-2026-11-30-22-01-19-dup3: files=4
+  bunker-dogfood-2026-11-30-22-01-19-dup4: files=4
+  bunker-dogfood-2026-11-30-22-44-36-dup2: files=27
+  bunker-dogfood-2026-11-30-22-44-36-dup3: files=19
+  bunker-dogfood-2026-11-30-22-44-36-dup4: files=55
+  bunker-dogfood-2026-12-01-030309: files=32
+  bunker-dogfood-2026-12-01-030309-dup2: files=21
+  bunker-dogfood-2026-12-01-030309-dup4: files=1
+  bunker-ops-OPS-010-20261128-2356.md: files=0
+  bunker-readme-20261129-1001-recovery.txt: files=0
+  bunker-readme-20261129-1001.txt: files=0
+  df-bunker-77-live: files=16
+  dogfood-2026-11-30-2244: files=11
+  gap079-live: files=27
+  gap112-live: files=1
+  qa-20261121T103810Z: files=25
+  qa-20261121T232050Z: files=32
+  qa-20261123T003600Z: files=30
+  qa-20261123T010848Z: files=32
+  security-panel-2026-09-20: files=8
+  tick468-gap071-battery.log: files=0
+  tick468-gap071-live-lifecycle.log: files=0
+  tick470-gap078live-ci-evidence.log: files=0
+  tick470-gap078live-deploy-probe.log: files=0
+  committed evidence entries: 79
+== residue scan ==
+  /proc cmdline ~ 'bunker' (self excluded): [(734420, '/bin/bash -lic set +m; for __hermes_p in /home/kara/.hermes/hermes-agent/.hermes/bin /home/kara/.hermes/installs/b0e47ae'), (1016411, '/usr/bin/bash -c _HERMES_RUNTIME_PASSTHROUGH_API_SERVER_KEY_PRESENT=${API_SERVER_KEY+x}\n_HERMES_RUNTIME_PASSTHROUGH_API_'), (1081176, 'bunker heartbeat 2cdce4d0 --server cube-las-00 '), (1629077, '/opt/bunker/bunkerd --config /etc/bunkerd/config.yaml ')]
+  ss listeners: 85 (compare against the prior record's census)
+== loadavg: 54.21 61.87 58.48 33/3621 1081344 ==

@@ -1,0 +1,9 @@
+HEAD:README.md:492:#### Operators and RBAC (GAP-130)
+HEAD:README.md:503:bunker operator create kelly --role operator
+HEAD:README.md:509:bunker operator create agent-77 --role agent:self --ttl-seconds 2592000
+HEAD:README.md:1403:                   only; GAP-130): operator create (role admin | operator |
+HEAD:README.md:1405:                   operator list, operator delete. See "Operators and RBAC
+HEAD:internal/auth/rbac.go:72:// adminOnlyProcedures names the surfaces an operator-role caller is told
+HEAD:internal/auth/rbac.go:76:var adminOnlyProcedures = map[string]bool{
+HEAD:internal/auth/rbac.go:94:	if adminOnlyProcedures[procedure] {
+HEAD:internal/auth/rbac.go:97:	return "procedure is outside the operator role's allowed surface"
