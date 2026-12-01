@@ -1,0 +1,27 @@
+{
+  "tick_id": "bunker-foreman-2026-12-01-03-03-08",
+  "block": "SURF-019/SURF-021 (resumed from tick bunker-foreman-2026-11-30-02-46-26; siblings closed SURF-003/SURF-010 since)",
+  "mode": "serial_fallback",
+  "mode_reason": "slots = max(1, min(6, nproc(16) - ceil(loadavg~35.06))) = 1; box loaded (fleet judge storm) -> serial path, wave of 1. SURF-002 residual is an owner-deferred live-host battery (COS ruling) - foreman-tracked, not a worker row.",
+  "wave_budget": 12,
+  "slots": 1,
+  "workers": [
+    {
+      "row": "SURF-021",
+      "title": "SURF-021 shim test not reproducible with ambient python3: no dep pin exists (SURF-003 judge leg 1)",
+      "worktree": "/home/kara/worktrees/bunker-SURF-021",
+      "branch": "wt/SURF-021",
+      "base_sha": "40c7eaa7",
+      "brief": "/tmp/bunker-surf-021-brief.txt",
+      "worker_model": "glm-5.3-flash",
+      "worker_provider": "zai-glm",
+      "dispatch_cmd": "hermes chat --query-file /tmp/bunker-surf-021-brief.txt -m glm-5.3-flash --provider zai-glm -s coding-hermes-worker --ignore-rules -Q",
+      "gitreins_task": "SURF-021"
+    }
+  ],
+  "rows_not_in_wave": [
+    {"row": "SURF-002", "reason": "live-host battery VERIFY-PASS residual, deferred per COS ruling; foreman-direct, no worker"},
+    {"row": "SURF-019", "reason": "P1 decision-input SPIKE for Bane; owner ruling gates implementation"},
+    {"row": "SURF-013/014/015/016/020", "reason": "queued behind SURF-021 (P1) for the single slot; remaining rows next ticks"}
+  ]
+}
