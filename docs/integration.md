@@ -738,6 +738,28 @@ spawn ──▶ exec/run ──▶ cp/deploy ──▶ mount/tunnel ──▶ me
    error. Cleans user + dockerd + run dirs. Always destroy scratch agents
    when done — the demo server is shared.
 
+### Seeding an agent from the local checkout (freshness and provenance)
+
+Measured 2026-09-23: seeding an agent straight from a working tree carried
+local-only commits into the agent, because the seed was a raw snapshot of the
+CONTROL checkout with no freshness step. Two rules make seeding reproducible:
+
+- **The agent's tree mirrors the CONTROL checkout, not origin.** Whatever the
+  machine running the bunker CLI has checked out — including unpushed work — is
+  what the agent receives; the agent itself has no git credentials and cannot
+  fetch.
+- **The seed step runs a deliberate `git fetch` with prune on the control side
+  BEFORE bundling**, then validates the seed source against `origin/main`, so
+  the bundle is cut from a tree that matches the remote. Local-only commits that
+  are intentionally being carried must be pushed first; anything still local
+  after the fetch is reported, never silently propagated.
+
+Record the bundle's **base sha** (`git rev-parse HEAD` of the control checkout
+at bundle time) beside the bundle and quote it when reporting the seed, so a
+later "the agent's tree is stale" question has an exact answer. The stale-seed
+check is that recorded base sha compared against `origin/main` before seeding:
+if they differ, re-fetch and re-bundle.
+
 ## 7. Resource limits & networking knobs (per spawn)
 
 | Knob | Default | Notes |

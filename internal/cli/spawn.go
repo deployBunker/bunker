@@ -81,6 +81,16 @@ computed in UTC — a correct 6h TTL shows as a local-time timestamp
 exactly 6h ahead of the daemon host's current local time, not a UTC
 clock reading.
 
+Seeding a project into the agent follows the same provenance rules: the seed
+bundles from the CONTROL checkout (the machine running this CLI), never from a
+stale remote mirror. The seed step runs a deliberate git fetch with prune on
+the control side BEFORE bundling, validates the seed source against origin/main,
+reports local-only commits instead of propagating them silently, and prints the
+bundle's recorded base sha (git rev-parse HEAD at bundle time) — quote that
+base sha to prove which tree the agent received. The agent's tree mirrors the
+CONTROL checkout, not origin; see docs/integration.md, "Seeding an agent from
+the local checkout".
+
 --ttl is validated locally, before the RPC: an invalid value (e.g. 6x)
 fails fast with the accepted format and no "Creating agent..." progress
 line. Accepted format is <digits><unit>, unit h, m, or d: 6h, 90m, 7d.
@@ -368,8 +378,8 @@ Examples:
 				Ttl:     ttl,
 				// SURF-020: the persist marking — the daemon skips this
 				// agent in the TTL reaper and reports it on `bunker list`.
-				Persist:   persist,
-				ImageSpec: imageSpecPB,
+				Persist:      persist,
+				ImageSpec:    imageSpecPB,
 				SafetyPreset: preset,
 				// NET-BUNKER-010: the requested network-isolation mode.
 				// Empty = the daemon's resolution chain (flag env > config >
