@@ -679,6 +679,15 @@ before the flag existed.`,
 			if ok, err := WriteMountMarker(mountPoint); !ok {
 				fmt.Fprintf(os.Stderr, "bunker: WARNING: could not write the do-not-build marker at %s (%v) — a local build inside this mount will NOT be refused\n", mountPoint, err)
 			}
+			// SURF-014: the mount is an EDIT channel — after a successful
+			// mount, surface where bulk belongs. The mount cannot observe
+			// individual file sizes, so this prints the threshold-anchored
+			// form of the routing decision, on stderr only: exit codes and
+			// machine-parsed stdout are untouched, and nothing prints when
+			// bulk_transfer_uses_bunker_cp is off.
+			if w := LargeFileMountWarning(BulkTransferThresholdBytes, bulkTransferUsesBunkerCP()); w != "" {
+				fmt.Fprintln(os.Stderr, w)
+			}
 			fmt.Printf("Unmount with: bunker umount %s\n", agentID)
 			return nil
 		},

@@ -92,3 +92,27 @@ dynamically shrinking tool list. The invariant is pinned by
 `tools/test_bunker_shim_instances.py`: a 1-server and a 20-server config must
 register an identical tool set.
 
+## Bulk transfer vs the mount (SURF-014)
+
+The mount is an EDIT channel. **bulk transfer** — whole repos, build outputs,
+anything at or above the 8 MiB threshold — goes through `bunker cp` (scp), not
+the mount. Measured 2026-09-23: a 637M clone write-through the mount reached
+202M in ~10 minutes and wedged in uninterruptible D state; `bunker cp` moved
+the same payload into the workspace in 28s (7.3 MB/s — roughly 150x). Raw disk
+is not the limit (dd measured 890 MB/s to the workspace).
+
+- **Small files (below the threshold):** the mount is unchanged — that is what
+  it is for (editors, patch, git read paths).
+- **Large files:** `bunker cp <agent-id>:/path <local>` for a single file;
+  `bunker deploy` (recursive scp of a tree) or `bunker pull` for trees.
+  Never clone or write hundreds of MB through the mount.
+- **The routing switch** is `bulk_transfer_uses_bunker_cp` in the daemon
+  config (`config.yaml`, **default ON**; env override
+  `BUNKERD_BULK_TRANSFER_USES_BUNKER_CP`). OFF restores the historical
+  everything-through-the-mount behaviour byte for byte. When ON, a successful
+  `bunker mount` prints a large-file advisory on **stderr** (exit codes and
+  stdout parsing untouched; silent entirely when the flag is off).
+- The decision seam is `cli.UseBulkTransfer(size, flag)` /
+  `cli.LargeFileMountWarning(size, flag)` in `internal/cli/transfer.go`,
+  table-proven by `internal/cli/transfer_test.go`.
+

@@ -219,6 +219,45 @@ func TestContainmentSandboxEnvKeyMatchesValue(t *testing.T) {
 	}
 }
 
+func TestLoad_BulkTransferUsesBunkerCPDefaultsOn(t *testing.T) {
+	// SURF-014: the flag defaults ON with an empty config file, and the
+	// exported default carries the same value.
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfgPath, []byte(""), 0644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !cfg.BulkTransferUsesBunkerCP {
+		t.Error("bulk_transfer_uses_bunker_cp must default ON (SURF-014)")
+	}
+	if !DefaultConfig().BulkTransferUsesBunkerCP {
+		t.Error("DefaultConfig must carry bulk_transfer_uses_bunker_cp=true")
+	}
+}
+
+func TestLoad_BulkTransferUsesBunkerCPEnvOverrideBeatsFile(t *testing.T) {
+	// A config file with bulk_transfer_uses_bunker_cp: true must lose to the
+	// env var, mirroring the containment.disclosure precedence (SURF-014).
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	content := "bulk_transfer_uses_bunker_cp: true\n"
+	if err := os.WriteFile(cfgPath, []byte(content), 0644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	t.Setenv("BUNKERD_BULK_TRANSFER_USES_BUNKER_CP", "false")
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.BulkTransferUsesBunkerCP {
+		t.Error("BUNKERD_BULK_TRANSFER_USES_BUNKER_CP=false should override config-file true")
+	}
+}
+
 func TestLoad_ContainmentDisclosureDefaultsFalse(t *testing.T) {
 	cfg, err := Load("/nonexistent/path/config.yaml")
 	if err != nil {

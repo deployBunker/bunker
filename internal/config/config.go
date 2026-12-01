@@ -32,6 +32,15 @@ type Config struct {
 	Tailscale   TailscaleConfig   `mapstructure:"tailscale"`
 	Audit       AuditConfig       `mapstructure:"audit"`
 	Containment ContainmentConfig `mapstructure:"containment"`
+	// BulkTransferUsesBunkerCP (SURF-014) is the routing switch for how bulk
+	// payloads reach an agent: when ON (the default), bulk transfers take
+	// `bunker cp`/scp and the sshfs mount stays an EDIT channel — measured
+	// 2026-09-23, a 637M write-through the mount wedged at 202M in ~10
+	// minutes (D state) while `bunker cp` moved the same payload in 28s
+	// (7.3 MB/s, ~150x). OFF restores the historical everything-through-the-
+	// mount behaviour byte for byte. Env override:
+	// BUNKERD_BULK_TRANSFER_USES_BUNKER_CP.
+	BulkTransferUsesBunkerCP bool `mapstructure:"bulk_transfer_uses_bunker_cp"`
 	// Safety holds the GAP-116 safety-preset policy: the daemon-wide default
 	// preset every spawn resolves against when neither the per-spawn flag nor
 	// the environment names one. Empty (the zero value) is the built-in
@@ -1486,6 +1495,8 @@ const DefaultServerRequestTimeout = 300 * time.Second
 // DefaultConfig returns a Config with sensible defaults.
 func DefaultConfig() *Config {
 	return &Config{
+		// SURF-014: bulk transfer routes via `bunker cp` by default.
+		BulkTransferUsesBunkerCP: true,
 		Server: ServerConfig{
 			GRPCAddr:       ":9090",
 			RESTAddr:       ":8080",
@@ -1627,6 +1638,7 @@ func Load(path string) (*Config, error) {
 	v.AutomaticEnv()
 
 	// Bind specific env vars to config keys
+	_ = v.BindEnv("bulk_transfer_uses_bunker_cp") // same explicit-bind list as the keys below
 	v.BindEnv("server.grpc_addr")
 	v.BindEnv("server.rest_addr")
 	v.BindEnv("server.request_timeout")

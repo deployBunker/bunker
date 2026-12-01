@@ -380,6 +380,15 @@ audit:
 containment:
   disclosure: false
 
+# Bulk transfer routing (SURF-014): when ON (the default), bulk payloads
+# (>= 8 MiB) route through `bunker cp`/scp and the sshfs mount stays an
+# EDIT channel — measured 637M write-through the mount wedged at 202M in
+# ~10 min (D state) while `bunker cp` moved it in 28s (7.3 MB/s, ~150x).
+# false restores the historical everything-through-the-mount behaviour.
+# Env override: BUNKERD_BULK_TRANSFER_USES_BUNKER_CP=false (overrides the
+# config file). See docs/both-ways.md.
+bulk_transfer_uses_bunker_cp: true
+
 # Safety preset (GAP-116 plumbing; GAP-117 naming): the daemon-wide default
 # safety profile every agent spawn resolves against. Precedence: per-spawn
 # `bunker spawn --preset` flag > BUNKERD_SAFETY_PRESET env > this config
