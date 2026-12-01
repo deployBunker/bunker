@@ -230,3 +230,15 @@ guard:
 .PHONY: hooks
 hooks:
 	bash scripts/install-git-hooks.sh $(HOOK_ARGS)
+
+# ── Python shim tooling (SURF-021) ───────────────────────────────────────────
+# tools/bunker-shim.py imports the mcp 1.x API; the pin lives in pyproject.toml
+# (mcp>=1.4,<2). The acceptance interpreter is the SYSTEM python — the hermes
+# agent venvs carry mcp 2.x, where FastMCP was renamed and the shim cannot
+# import. GitHub Actions CI runs the Go suites only; the shim acceptance runs
+# where you invoke it, so SHIM_PY names the interpreter that satisfies the pin.
+SHIM_PY ?= /usr/bin/python3
+
+.PHONY: shim-test
+shim-test:
+	$(SHIM_PY) tools/test_bunker_shim.py

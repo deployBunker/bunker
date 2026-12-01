@@ -1,0 +1,19 @@
+# SURF-021 — dependency pin for the repo's Python shim tools.
+#
+# tools/bunker-shim.py imports the mcp 1.x API (`from mcp.server.fastmcp import
+# FastMCP`). In mcp 2.x that symbol was renamed (FastMCP -> MCPServer), so any
+# interpreter carrying mcp 2.x — including the hermes agent venvs — fails with
+# ModuleNotFoundError before a single test runs. Pinning mcp<2 here makes the
+# shim acceptance reproducible on a clean checkout.
+#
+# Accepted interpreter: `make shim-test` (SHIM_PY, default /usr/bin/python3)
+# is the acceptance path; GitHub Actions CI runs the Go suites only, so the
+# pin's consumer is the local/acceptance interpreter, not CI.
+[project]
+name = "bunker-shim-tools"
+version = "0.1.0"
+description = "Dependency pin for the Bunker shim Python tools (mcp 1.x API)"
+requires-python = ">=3.9"
+dependencies = [
+    "mcp>=1.4,<2",
+]
