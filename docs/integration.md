@@ -783,3 +783,55 @@ on the repo, or email them — and a human issues the token, so expect latency
 between your request and the reply. The only token you can issue yourself is
 `auth.token` in a daemon **you** run: the README quick start ("Run it locally")
 needs no token from anyone and no access to the demo host.
+
+## 10. Automating this repo from a scheduled tick (budget + continuation)
+
+Some integrations drive the bunker codebase from an unattended scheduler that grants each
+run a wall-clock tick. Two measured lessons from the remote rounds of 2026-09-23 (three real
+repos of 3738 / 1489 / 106 tracked files, on a box whose cold build of the largest repo takes
+173 s and whose full suite takes minutes):
+
+### Size the tick budget to the repo, not to the clock
+
+- A 3000 s budget finished 1 of 3 runs: one repo verified green end to end but was cut off
+  during its own RED proof with **nothing committed**, which looks exactly like a stalled lane.
+- A 5400 s budget plus a continuation prompt finished 2 of 2: both committed on a branch,
+  pushed, and closed their board row. Only the budget and the prompt changed.
+
+Budget rule — measure first, then budget the phases on top of the measurement:
+
+```
+cold_build_s = time of one cold `go build ./...` on the target repo (measured before editing)
+suite_s      = time of one cold `go test ./...` on the target repo (measured before editing)
+
+budget_s = max(3000, 600            # discovery + edit
+                 + 2 * cold_build_s   # gate after the edit, gate again after the RED proof
+                 + 3 * suite_s        # baseline, post-edit, post-proof
+                 + 600)               # proof, push, board close-out
+```
+
+Do not run a large repo on the floor budget (3000 s): on a box with a multi-minute suite the
+floor leaves no room for discovery + change + RED proof + push + board, and the overrun is
+silent — the work simply sits uncommitted in the tree.
+
+**Graceful timeout behavior.** The working tree is the checkpoint: an edit that did not finish
+is preserved exactly where it was left. When the budget runs out the tick must declare
+`work in progress, uncommitted` explicitly in its report, together with the HEAD sha, the
+branch, and the file list with diffstat, so the next tick is not blind. A timeout is a handoff
+point, never a discard point.
+
+### Continue a stalled tick — the handoff prompt
+
+The pattern that worked in round 2 was a continuation prompt that stated, verbatim:
+
+- the HEAD sha and branch to resume on,
+- the file list with diffstat of what is already in the tree,
+- what the previous tick already verified (the exact commands and their results),
+- what remains to be done,
+- and the explicit instruction **do not start over** — improve and finish what you inherited
+  rather than restarting from a clean slate.
+
+Both foremen given that handoff improved the work they inherited instead of rubber-stamping
+it: one found that the row carried a second sub-finding and extended the fix into the spec, the
+other verified the fix against the real store instead of the test stub. Treat this handoff as
+the standard resume procedure for any stalled remote tick.
