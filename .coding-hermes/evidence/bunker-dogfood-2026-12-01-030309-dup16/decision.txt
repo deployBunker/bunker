@@ -1,0 +1,15 @@
+Delivery 16 decision record
+
+Question: is a fresh product arm warranted on this fire?
+
+Answer: no.
+- HEAD == origin/main; product allowlist diff 53399d7a..HEAD over cmd internal proto go.mod
+  go.sum e2e is empty.
+- Since the graded tree only board/records commits and one investigation doc landed.
+- The same tick has already produced two product arms (delivery 11 install battery at
+  53399d7a; delivery 15 live read-only census/list probe at 78bb5cc7 -> DF-BUNKER-139).
+- The tick's carried finding DF-BUNKER-139 is still pending; no new evidence contradicts it
+  and no fix or product delta exists to judge.
+
+Therefore: provenance receipt only. No walk, no re-time, no new row, no id used.
+No second copy of the same finding was filed; the board already has the row.

@@ -1,0 +1,19 @@
+Tree receipt for delivery 16
+
+Target: /home/kara/deployBunker/bunker
+HEAD: 9efab288b3adbf53b8315133c127cb9ec0abce31
+origin/main: 9efab288b3adbf53b8315133c127cb9ec0abce31
+parity: 0 ahead / 0 behind
+HEAD subject: dogfood: delivery 15 — census/list divergence on bunker-las-03, row DF-BUNKER-139
+HEAD time: 2026-12-01 03:20:43 -0500
+
+Working tree:
+  M .gitreins/tasks.yaml — foreign edit, SURF-019 status in_progress -> complete,
+  completed_at 2026-12-01T08:16:53.074487+00:00. Not authored by this lane; left untouched.
+
+Product delta since graded tree 53399d7a:
+  cmd/internal/proto/go.mod/go.sum/e2e allowlist: EMPTY
+  whole-tree non-records delta: docs/investigation/surf-019-persistent-container-spike.md only
+  commits since 53399d7a: board/records commits plus that investigation doc; no product code.
+
+Classification: no new product arm; records-only provenance receipt.

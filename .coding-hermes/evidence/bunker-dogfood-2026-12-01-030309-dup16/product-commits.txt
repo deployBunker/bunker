@@ -1,0 +1,8 @@
+9efab288 dogfood: delivery 15 — census/list divergence on bunker-las-03, row DF-BUNKER-139
+78bb5cc7 merge: SURF-019 spike — persistent agent container recommendation (foreman-direct, dead dispatch disclosed)
+a026712e board: wave manifest + row updates + audits for tick bunker-foreman-2026-12-01-06-54-43
+5121cb4e docs: SURF-019 spike — persistent agent container recommendation: finish container-mode
+89e5554c dogfood: delivery 12 records-only receipt on an already-failed tick
+abaf1bb0 dogfood: delivery 11 install battery on SURF-013 product delta
+c870d773 board: foreman tick event bunker-foreman-2026-12-01-05-13-20 (block SURF-019/SURF-021, wave manifest, SURF-013 landed)
+00fc9c4d chore(board): close SURF-013, record wave manifest (tick bunker-foreman-2026-12-01-05-13-20)

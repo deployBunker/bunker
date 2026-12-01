@@ -1,0 +1,22 @@
+Board census at receipt time (2026-12-01T08:35:34Z), from /home/kara/deployBunker/bunker/.coding-hermes/board
+
+tasks.jsonl: 1025 row lines
+distinct task ids: 1025
+duplicate task ids: 0
+status counts:
+  3 blocked
+  1 closed
+  779 complete
+  1 completed
+  25 done
+  3 in_progress
+  212 pending
+  1 review
+  total 1025
+
+events.jsonl: 1973 row lines
+id-less event rows: 37
+duplicate event id output: 1211 (legacy numeric id appears twice), plus the null bucket from id-less rows
+
+boardctl validate --fail-on dangling-dep: see board-validate-tail.txt.
+No board write was made by this delivery. DF-BUNKER-139 remains pending.

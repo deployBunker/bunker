@@ -1,0 +1,18 @@
+Acceptance-criteria pins re-derived at HEAD 9efab288 (records-only commit; product code identical to 53399d7a).
+
+internal/auth/rbac.go
+  50  // agentLifecycleProcedures is the set...
+  56  var agentLifecycleProcedures = map[string]bool{
+  72  // adminOnlyProcedures names the surfaces...
+  76  var adminOnlyProcedures = map[string]bool{
+  90  func operatorDeniedReason(procedure string) string {
+  97  return "procedure is outside the operator role's allowed surface"
+ 125  return false, "agent:self credentials may only operate on their own agent"
+
+GetSpawnProgress under internal/auth: zero hits.
+
+internal/cli/status.go:156  const statusDialTimeout = 5 * time.Second
+internal/cli/list.go:31      listDialTimeout = 3 * time.Second
+README.md:492                #### Operators and RBAC (GAP-130)
+
+No drift since delivery 15's pins at 78bb5cc7.

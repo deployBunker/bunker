@@ -1,0 +1,8 @@
+      3 blocked
+      1 closed
+    779 complete
+      1 completed
+     25 done
+      3 in_progress
+    212 pending
+      1 review

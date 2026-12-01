@@ -1,0 +1,15 @@
+Performance: no new measurement, no profile, no PERF row.
+
+Reason: this fire found no product delta and ran no user arm. A provenance receipt has no
+headline operation to time, and re-timing an unchanged tree would add no evidence. The last
+measured product-arm numbers (delivery 15, same product code) stand:
+
+  list --server bunker-las-03                 0.63 s / 17,136 KB
+  status --server bunker-las-03               0.48 s / 16,628 KB
+  status                                      0.51 s / 16,824 KB
+  status --all (7 servers, 3 unreachable)     5.01 s / 20,852 KB rc=2
+  registry list (local file, non-root)        0.00 s rc=1
+
+The 5.01 s aggregate is three unreachable hosts' connect timeouts, not product compute.
+Nothing there is slow enough that a user would change behavior, so no profile was warranted
+and no PERF row was filed. The pending DF-BUNKER-139 correctness row is unaffected.

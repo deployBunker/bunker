@@ -1,0 +1,20 @@
+9efab288b3adbf53b8315133c127cb9ec0abce31 2026-12-01 03:20:43 -0500 dogfood: delivery 15 — census/list divergence on bunker-las-03, row DF-BUNKER-139
+
+ .coding-hermes/board/events.jsonl                  |   2 +
+ .coding-hermes/board/tasks.jsonl                   |   3 +-
+ .coding-hermes/dogfood-log.md                      |  19 +++
+ .../INDEX.md                                       | 151 +++++++++++++++++++++
+ .../ac-pins.txt                                    |  21 +++
+ .../board-census.txt                               |  70 ++++++++++
+ .../dispatch-census.txt                            |  33 +++++
+ .../install-coverage.txt                           |  42 ++++++
+ .../list-vs-census.txt                             |  36 +++++
+ .../performance.txt                                |  20 +++
+ .../project-row.json                               |  12 ++
+ .../projects.json                                  |   1 +
+ .../tick-history.txt                               |   3 +
+ .../tick-row.json                                  |  38 ++++++
+ .../ticks-500.json                                 |   1 +
+ .../ticks.json                                     |   1 +
+ .../tree.txt                                       |  45 ++++++
+ 17 files changed, 497 insertions(+), 1 deletion(-)
