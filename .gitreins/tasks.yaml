@@ -6259,8 +6259,9 @@ tasks:
   criteria:
   - grep -ci 'do not start over' docs/integration.md prints >=1 and grep -ci 'budget'
     docs/integration.md prints >=1 (both 0 today); go test ./... exits 0
-  status: in_progress
+  status: complete
   created_at: '2026-12-01T13:34:57.938136+00:00'
+  completed_at: '2026-12-01T15:18:49.905700+00:00'
 - id: README-008
   title: 'README: after-v0.2.0 command block lists only the six HEAD-only commands'
   criteria:
