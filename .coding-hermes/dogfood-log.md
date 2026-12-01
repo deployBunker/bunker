@@ -1110,3 +1110,92 @@ ch:trace tick=bunker-dogfood-2026-12-01-03-03-09 report=docs/dogfood/2026-12-01-
 - Left behind: this entry, the evidence directory, and no product, board, visibility, permission, or credential change. No agent spawned or destroyed.
 
 ch:trace tick=bunker-dogfood-2026-12-01-03-03-09 report=docs/dogfood/2026-12-01-operator-rbac.md evidence=.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup17/ rows=DF-BUNKER-139 verdict=RECORDS-ONLY-DUPLICATE-FIRE
+## 2026-12-01 delivery 18 (records-only provenance receipt) — the failed tick re-drives itself; product surface unchanged
+
+- Tick provenance. This delivery was 2026-12-01 04:12:02 EST, `agent.log` `agent.turn_context`
+  `history=0` line, session `6dd66221-854d-4108-837b-d1d29e7995f8`. Census this fire: **eighteen**
+  unique `agent.turn_context` deliveries of the `bunker-dogfood-2026-12-01-03-03-09` label,
+  timestamps 2026-11-30 22:03:21 through 2026-12-01 04:12:02, one per ~15-30 min
+  (`dispatch-census.txt`). Each fire is a same session id turn seeded with the same tick label
+  (`history=0`), and the scheduler has minted **no new tick rows** for the lane since
+  `03-03-09` (the three bunker-dogfood tick rows `22-01-19` / `22-44-36` / `03-03-09` are all
+  `failed` with the identical error text).
+- **Carried clause answered.** Delivery 17's open question — whether the failed tick keeps
+  re-driving — is now answered from the scheduler API it was parked on: yes. The tick row
+  `bunker-dogfood-2026-12-01-03-03-09` is terminal `failed` with `dispatch_outcome=no`,
+  `dispatch_reason=unavailable`, error `gateway HTTP 502 and exec fallback disabled: gateway
+  POST: HTTP 502: timed out`, `completed_at` set at 01:03:28 EST, telemetry all zero — and the
+  label re-delivered 4 more times after that row was written (deliveries 17 → 18 span 03:52 to
+  04:12). Every delivery lands in ONE session id while the row it names is terminal. Stated as
+  inference (the retry/close path is not observable from inside the lane): the scheduler's
+  re-drive keeps serving the same tick id without updating its dispatch state. This is
+  scheduler-owner evidence, appended to row `OPS-002` (gateway 502 storm) as an audit event,
+  not minted as a product row.
+- Fresh census for the owner row. In the `/api/v1/ticks?limit=500` window
+  (`2026-11-30 02:53` onward): **failed/timeout ticks named `bunker-*`: 18**
+  (`bunker-failed-ticks.tsv`), across `bunker-pm`, `bunker-sync`, `bunker-qa`, `bunker-ops`,
+  `bunker-perf` and this lane — this lane contributes 3 of them. Row `OPS-002` carried 7;
+  the storm is continuing, not closing.
+- Tree at capture: `4bd88d92ac93cac2ddfe9648ea3cdff158d3aa9f` == `origin/main`
+  (`rev-list --left-right --count` = `0 0`). A sibling landed **two board-only commits
+  mid-fire** before my closeout: `467067e6 ... SURF-019 rework v2 closed — verdict PASS, graded
+  tip 85440ec1` and `4bd88d92 board: bunker-foreman tick 2026-12-01-06-54-43 close-out` —
+  `tasks.jsonl` ONE row touched (`SURF-019`, status stays `complete`) + two `events.jsonl`
+  audit/tick rows, i.e. the prior fire's HEAD sentence was already stale by the time this
+  fire started. Product allowlist delta re-derived at the NEW tip:
+  `git diff --name-only 53399d7a0fc011174caf82d612453a602edfcbc0..4bd88d92 -- cmd internal
+  proto go.mod go.sum e2e` → **empty** (`product-delta.txt`, 0 bytes). No fresh product arm is
+  justified by the duplicate-fire doctrine.
+- Working tree carried NO modification at this fire's read: `git status --porcelain` empty.
+  The ` M .gitreins/tasks.yaml` the last three entries disclosed was index stat dirt only —
+  `git diff` was empty and the entry vanished on refresh; the sibling commit `4bd88d92`
+  itself updates `.gitreins/tasks.yaml` content, so the file is now tracked-and-clean at the
+  tip. The carried "ownership of the untracked .gitreins/tasks.yaml edit" clause is closed as
+  a non-issue at this tip.
+- Board, from the committed blob at the tip. `tasks.jsonl` 1025 rows / 1025 distinct ids /
+  zero duplicate task ids; same status spread as deliveries 16-17 (779 complete, 212 pending,
+  25 done, 3 blocked, 3 in_progress, 1 each closed/completed/review)
+  (`board-census.json`). `events.jsonl` grew by 2 sibling rows (census: the two id-less
+  legacy classes are unchanged, none introduced here). `boardctl validate -C
+  .coding-hermes/board --fail-on dangling-dep` → `RESULT: OK (1005 warning(s))`, rc=0, **0
+  `[error]` lines**. `DF-BUNKER-136/137/138/139` each occur once, all `pending`,
+  `worktree=null`, `branch=null` at `4bd88d92`.
+- AC pins re-grepped at `4bd88d92`, no drift (`ac-pins.txt`): `README.md:492` `#### Operators
+  and RBAC (GAP-130)`; `operatorDeniedReason` at `internal/auth/rbac.go:90` (applied at
+  `:119`); **zero** `GetSpawnProgress` hits under `internal/auth/` (`DF-BUNKER-137` premise
+  still live); `internal/cli/status.go:156` `statusDialTimeout = 5 * time.Second`;
+  `internal/cli/list.go:31` `listDialTimeout = 3 * time.Second`; `DF-BUNKER-139`'s
+  red-proof commit `78bb5cc7` is reachable and is the SURF-019 spike merge;
+  `internal/agent/inventory.go:452` `countRegistered` and the tracker-backed `ListAgents`
+  anchor unchanged.
+- Install leg: covered, not relaunched, not a silent pass. Re-derived this fire:
+  `~/.hermes/qa/evidence/bunker/qa-20261201T063127Z/` (`bunker-qa.sh`, evidence sha256
+  `f0fb8000f666a326a192f032999c19bb53e68753099a49adab634a2f80f1e7ea`), `fresh-install` = OK
+  and `target-binding` = OK at graded tree `53399d7a`; product delta since that tree is
+  empty, so no battery is due (`install-coverage.txt`). Every FAIL class in that ledger
+  still has a pending owner row (`QA-BUNKER-096/102/126/127` lint, `DF-BUNKER-129`/`-R2`
+  clean-machine tests, `QA-BUNKER-121` chaos-corruption); no battery cell was re-filed.
+- Performance, honestly empty. The read verbs were timed by delivery 17 on a
+  byte-identical product tree (`status --server bunker-las-03` 1.13 s; `list --server
+  bunker-las-03 --status all` 0.38 s; `list --status all` 0.42 s, all rc=0, ~16.6 GB maxrss
+  none) — nothing a user would feel, so no profile is warranted and **no PERF row was
+  filed**. `PERF-022` spawn numbers (9-12.7 s) stand and were not re-timed this fire.
+- Carried items, unchanged, not re-filed: `DF-BUNKER-137`'s `reasoning` still cites the absent
+  `audit-operator-window.txt` (real artefacts under
+  `.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309/arms/`); the root-only state of
+  the 4 registry-only records behind `DF-BUNKER-139` is still unproven from the controller
+  (owned probes on that row); deliveries 13 (02:17:08) and 14 (02:28:43) still left no log
+  entry, evidence dir or commit — with this fire the log has 18 of 18 deliveries accounted.
+- Records this fire: evidence `.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup18/`
+  (`INDEX.md`, `dispatch-census.txt`, `tick-row.json`, `project-row.json`, `head.txt`,
+  `remote-main.txt`, `parity.txt`, `tree-state.txt`, `product-delta.txt` (0 bytes),
+  `board-census.json`, `board-validate-tail.txt` + `board-validate-full.txt`,
+  `board-validate-errors.txt`, `bunker-failed-ticks.tsv`, `install-coverage.txt`,
+  `install-verify.txt`, `ac-pins.txt`). DuckBrain key
+  `/dogfood/2026-12-01/tick-03-03-09-delivery18` in namespace `bunker` (record id
+  `cb033ed0-5585-470a-9f91-8bc2bd25ae16`), written BEFORE this entry and verified on disk in
+  `event/2026-12/current.jsonl` (key fragment ×1, id ×1). One `boardctl event --type audit`
+  audit row appended to owner row `OPS-002` with the fresh census facts; no row status
+  touched, no row filed, no id minted.
+
+ch:trace tick=bunker-dogfood-2026-12-01-03-03-09 report=docs/dogfood/2026-12-01-operator-rbac.md evidence=.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup18/ rows=OPS-002 verdict=RECORDS-ONLY-DUPLICATE-FIRE

@@ -1,0 +1,17 @@
+{
+  "id": "bunker-dogfood-2026-12-01-03-03-09",
+  "status": "failed",
+  "project_name": "bunker-dogfood",
+  "spawned_at": "2026-11-30T22:03:09-05:00",
+  "completed_at": "2026-12-01T01:03:28-05:00",
+  "dispatch_outcome": "no",
+  "dispatch_reason": "unavailable",
+  "error": "gateway HTTP 502 and exec fallback disabled: gateway POST: HTTP 502: timed out",
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "cost_usd": 0,
+  "nudge_count": 0,
+  "worker_count": 0,
+  "commits": 19,
+  "files_changed": 120
+}

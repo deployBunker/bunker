@@ -1,0 +1,40 @@
+{
+  "rows": 1025,
+  "distinct": 1025,
+  "noid": 0,
+  "dup": 0,
+  "statuses": [
+    {
+      "s": "blocked",
+      "n": 3
+    },
+    {
+      "s": "closed",
+      "n": 1
+    },
+    {
+      "s": "complete",
+      "n": 779
+    },
+    {
+      "s": "completed",
+      "n": 1
+    },
+    {
+      "s": "done",
+      "n": 25
+    },
+    {
+      "s": "in_progress",
+      "n": 3
+    },
+    {
+      "s": "pending",
+      "n": 212
+    },
+    {
+      "s": "review",
+      "n": 1
+    }
+  ]
+}

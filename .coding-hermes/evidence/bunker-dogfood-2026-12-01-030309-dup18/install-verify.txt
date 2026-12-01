@@ -1,0 +1,3 @@
+target=<unset> runner=<unset> repo=bunker identity_source=origin-remote remote=git@github.com:deployBunker/bunker.git head=53399d7a0fc011174caf82d612453a602edfcbc0 evidence_project=bunker
+go: downloading github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822; no artifact expected for [go build ./...] — a compile/dependency-install leg ships code, not binaries (set QA_EXPECTED_ARTIFACT=<name> to assert one)
+OK

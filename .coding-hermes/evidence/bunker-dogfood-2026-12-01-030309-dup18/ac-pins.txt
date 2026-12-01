@@ -1,0 +1,8 @@
+AC pin re-derivation at 4bd88d92ac93cac2ddfe9648ea3cdff158d3aa9f (this fire):
+DF-BUNKER-136 pin: README.md:492 = '#### Operators and RBAC (GAP-130)'
+DF-BUNKER-136 anchor: operatorDeniedReason at rbac.go:90/:119
+DF-BUNKER-137 pin: GetSpawnProgress hits in internal/auth = 0 (unchanged, outside operator allowlist)
+DF-BUNKER-138 pin: statusDialTimeout at internal/cli/status.go:156
+DF-BUNKER-138 pin: listDialTimeout at internal/cli/list.go:31
+DF-BUNKER-139 pin: red-proof commit 78bb5cc7 exists:yes (merge: SURF-019 spike — persistent agent container recommendation (foreman-direct, dead dispatch disclosed))
+DF-BUNKER-139 anchors:  ListAgents; 452 countRegistered
