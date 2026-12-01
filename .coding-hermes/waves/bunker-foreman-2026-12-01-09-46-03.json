@@ -1,0 +1,40 @@
+{
+  "tick": "bunker-foreman-2026-12-01-09-46-03",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "created_at": "2026-12-01T05:12:00-05:00",
+  "mode": "serial",
+  "slots": 1,
+  "slot_reason": "slots = max(1, min(6, nproc=16 - ceil(loadavg=16.21))) = 1 -> SERIAL PATH (box loaded); WAVE_BUDGET=12 not consumed",
+  "block": {
+    "block_drive_id": "SURF-021",
+    "label": "SURF block (resumed from tick bunker-foreman-2026-12-01-06-54-43 whose dispatch died on gateway 402 wallet-empty)",
+    "resume_reason": "last tick event names the SURF block and it still has ready rows (SURF-014, SURF-020); SURF-019 landed at 84805e5a"
+  },
+  "rows": [
+    {
+      "id": "SURF-014",
+      "title": "[P2] bulk transfer must not go through the sshfs mount - ~0.05 MB/s vs ~7.3 MB/s via `bunker cp`",
+      "status_at_dispatch": "in_progress",
+      "worktree": "/home/kara/worktrees/bunker-SURF-014",
+      "branch": "wt/SURF-014",
+      "base": "origin/main",
+      "base_sha": "33f848b7",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-09-46-03/brief-SURF-014.txt",
+      "worker_model": "glm-5.3-flash",
+      "worker_provider": "zai-glm",
+      "gitreins_task": "SURF-014 (pre-existing, created by prior tick 2026-12-01T07:17:48Z; started/read-back this tick: 'Started: SURF-014 -> in_progress')",
+      "dispatch": "pending"
+    }
+  ],
+  "held_rows": {
+    "SURF-002": "owner-gated live battery window (prior tick classification)",
+    "SURF-015": "premise (seeding local-only commits) unlocatable in repo (prior tick)",
+    "SURF-016": "shares internal/config/config.go seam with SURF-014 -> dispatch only after SURF-014 merges",
+    "SURF-010": "in_progress, own lifecycle exists; residual tracked as SURF-020",
+    "SURF-020": "in_progress, ready, NOT dispatched this tick (serial slots=1; first in prior wave plan order was SURF-014) -> first refill candidate after SURF-014 merges"
+  },
+  "canonical_clean_at_dispatch": true,
+  "parity_at_dispatch": "HEAD==origin/main==33f848b7, 0/0",
+  "marker_note": ".git/ORIG_HEAD=fc12c5dd proven stale (written by completed merge 84805e5a at 03:57:14, no op-dirs, 8 later commits pushed, no live writer) - left untouched per self-heal rule"
+}
