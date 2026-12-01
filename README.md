@@ -895,9 +895,9 @@ bunker spawn --server bunker-host --image-spec spec.json --ttl 6h
 #
 # A spec is a package-ADD, never an image replacement: the built image keeps
 # the stock agent userland (git, the docker client, python3, make, jq,
-# ca-certificates, and the Go toolchain since DF-BUNKER-52) — installed from
-# the same apt archive as the base — and adds the spec's packages on top
-# (DF-BUNKER-80).
+# ca-certificates, the Go toolchain since DF-BUNKER-52, and the C compiler via
+# build-essential since SURF-013) — installed from the same apt archive as the
+# base — and adds the spec's packages on top (DF-BUNKER-80).
 #
 # Delivered tool set for the remote-editing verbs (TOOLS-B2): a fresh stock
 # agent has git and jq but NOT rg or a language server (GAP-092 measurement),
@@ -928,8 +928,9 @@ bunker spawn --server bunker-host --image-spec spec.json --ttl 6h
 #   - package-add (this spec):    rg (ripgrep), gopls (Go language server)
 #                                 inside a built image. The IMAGE's stock apt
 #                                 layer is git, docker.io, python3, make, jq,
-#                                 ca-certificates and golang-go (DF-BUNKER-52/
-#                                 80) — it is not what a plain spawn has.
+#                                 ca-certificates, golang-go (DF-BUNKER-52/80)
+#                                 and build-essential for CGO builds
+#                                 (SURF-013) — it is not what a plain spawn has.
 #   - build toolchains (SURF-009): OPT-IN per spawn — `bunker spawn --toolchains[=CLASS]`
 #                                 (minimal | go | full) or `bunker toolchain-check
 #                                 <agent> --deliver --class <class>`. Classes require

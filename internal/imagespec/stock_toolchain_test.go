@@ -82,6 +82,14 @@ func TestDockerfile_StockToolchainSetIsTheStockUserland(t *testing.T) {
 	if !set["golang-go"] {
 		t.Error("stock toolchain lost golang-go (DF-BUNKER-52: the Go toolchain is part of the promised userland)")
 	}
+	// The C COMPILER (SURF-013): real Go projects with CGO cannot build in
+	// an image without one — the measured failure inside an agent was
+	// go-duckdb's `undefined: Conn`. python3+make make the stock layer a
+	// scripting baseline; build-essential is what makes it a BUILD baseline.
+	// This assertion is what fails if the compiler is silently trimmed.
+	if !set["build-essential"] {
+		t.Error("stock toolchain lost build-essential (SURF-013: CGO builds need gcc/g++)")
+	}
 	// The row's remaining named items plus the GAP-092-measured stock jq.
 	for _, pkg := range []string{"python3", "make", "jq", "ca-certificates"} {
 		if !set[pkg] {
@@ -128,7 +136,9 @@ func TestDockerfile_StockToolchainLineIsExact(t *testing.T) {
 // the byte expectation has one source. DF-BUNKER-52 added 'golang-go' to the
 // set on purpose — the stock userland now ships the Go toolchain — so this
 // line and every row that embeds it changed deliberately, never silently.
-const stockToolchainGoldenLine = "RUN apt-get update && apt-get install -y --no-install-recommends 'ca-certificates' 'golang-go' 'git' 'python3' 'make' 'jq' 'docker.io' && rm -rf /var/lib/apt/lists/*\n"
+// SURF-013 added 'build-essential' on purpose for the same reason: CGO
+// builds need a C compiler, and every golden row moves with this one line.
+const stockToolchainGoldenLine = "RUN apt-get update && apt-get install -y --no-install-recommends 'ca-certificates' 'build-essential' 'golang-go' 'git' 'python3' 'make' 'jq' 'docker.io' && rm -rf /var/lib/apt/lists/*\n"
 
 // TestDockerfile_StockToolchainSurvivesNoPackageSpec pins the boundary case:
 // even a spec with NO package directives (base only) flips exec into

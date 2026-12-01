@@ -30,6 +30,13 @@ const DefaultBaseImage = "docker.io/library/ubuntu:24.04"
 //	                  DOCKER_HOST at the agent's own rootless socket, so a
 //	                  client-less image makes rootless docker unreachable
 //	python3, make   — the stock build/scripting baseline
+//	build-essential — the C/C++ compiler (gcc/g++, libc headers). After
+//	                  `go build` a remote developer's next act is often a
+//	                  CGO build: go-duckdb and friends need a working gcc,
+//	                  and the measured failure inside an agent was
+//	                  `go-duckdb@v1.8.5/transaction.go:6:5: undefined: Conn`
+//	                  (SURF-013). python3+make alone are a scripting
+//	                  baseline, not a build one.
 //	jq              — present on a measured fresh stock spawn (GAP-092)
 //	ca-certificates — TLS trust for anything the toolchain fetches
 //	golang-go       — the Go TOOLCHAIN (DF-BUNKER-52). A remote developer's
@@ -58,6 +65,7 @@ const DefaultBaseImage = "docker.io/library/ubuntu:24.04"
 // packages as present without an image.
 var StockToolchainPackages = []string{
 	"ca-certificates",
+	"build-essential",
 	"golang-go",
 	"git",
 	"python3",
@@ -434,7 +442,8 @@ func Hash(data []byte) (string, error) {
 // The FIRST layer after FROM is always the stock-toolchain layer
 // (DF-BUNKER-80): a spec is a package-ADD, not an image replacement, so the
 // customized image must retain the stock agent userland (git, the docker
-// client, python3, make, jq, golang-go — see StockToolchainPackages) before any
+// client, python3, make, build-essential, jq, golang-go — see
+// StockToolchainPackages) before any
 // of the spec's own package lines. Any spec at all flips exec into container
 // mode (GAP-069), so the layer is unconditional — a base-only spec needs it
 // too.
