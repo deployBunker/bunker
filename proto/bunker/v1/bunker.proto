@@ -282,6 +282,12 @@ message AgentSummary {
   optional bool tools_ready = 21;
   string tools_observed_at = 22;
   string tools_observation_source = 23;
+  // SURF-020: true when the agent was spawned with the persist marking —
+  // a persistent box the TTL reaper never destroys, regardless of the
+  // expires_at value above. ADDITIVE: older clients ignore it; false means
+  // "no persist marking on record" (a pre-field record is simply not
+  // persistent — the marking did not exist before this field).
+  bool persistent = 24;
 }
 
 // One resolved systemd property of an agent's effective knob set (GAP-116):
@@ -355,6 +361,14 @@ message SpawnAgentRequest {
   // assume ed25519). Lets an operator deploy a key from a SECOND family so a
   // single clobber event cannot lock out every lane at once.
   KeyFamily key_family = 13;
+  // SURF-020 (SURF-010 AC3): persist marks the agent as a PERSISTENT
+  // project dev box — the TTL reaper skips it, so it never expires at the
+  // default (or any) TTL while the mark holds. Combining persist WITH an
+  // explicit ttl is a REFUSED conflict (CodeInvalidArgument): a persistent
+  // agent never expires, so a TTL would be silently meaningless. The mark
+  // is durable (registry spawn event) and is reported on every
+  // AgentSummary (persistent = 24). ADDITIVE: older clients ignore it.
+  bool persist = 14;
 }
 
 // ── Image specification (GAP-064) ─────────────────────────────

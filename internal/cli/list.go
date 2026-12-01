@@ -318,8 +318,8 @@ Examples:
 			fmt.Println()
 			fmt.Println("══════════ Agents ══════════")
 			fmt.Println()
-			fmt.Printf("  %-14s %-10s %-14s %-14s %-25s %s\n", "Agent ID", "Status", diskUsedHeader, perFileCapHeader, "Created", "Public URL")
-			fmt.Printf("  %-14s %-10s %-14s %-14s %-25s %s\n", "────────", "──────", "─────────", "─────────────", "───────", "──────────")
+			fmt.Printf("  %-14s %-10s %-10s %-14s %-14s %-25s %s\n", "Agent ID", "Status", "Persistent", diskUsedHeader, perFileCapHeader, "Created", "Public URL")
+			fmt.Printf("  %-14s %-10s %-10s %-14s %-14s %-25s %s\n", "────────", "──────", "──────────", "─────────", "─────────────", "───────", "──────────")
 			for _, a := range agents {
 				publicURL := a.PublicUrl
 				if publicURL == "" {
@@ -329,8 +329,12 @@ Examples:
 				if a.GetLimits() != nil {
 					diskCap = a.GetLimits().GetDiskMaxBytes()
 				}
-				fmt.Printf("  %-14s %-10s %-14s %-14s %-25s %s\n",
-					a.AgentId, a.Status, humanBytes(a.DiskUsedBytes), formatPerFileCap(diskCap), a.CreatedAt, publicURL)
+				persistStr := "-" // SURF-020: "-" = no persist marking (never fabricated)
+				if a.GetPersistent() {
+					persistStr = "yes"
+				}
+				fmt.Printf("  %-14s %-10s %-10s %-14s %-14s %-25s %s\n",
+					a.AgentId, a.Status, persistStr, humanBytes(a.DiskUsedBytes), formatPerFileCap(diskCap), a.CreatedAt, publicURL)
 				// NET-BUNKER-010 §5.2: the mode + boundary per agent, directly
 				// under its row — `bunker list` shows the boundary each agent
 				// actually has (three-state vocabulary: empty = not reported).

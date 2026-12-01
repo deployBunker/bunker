@@ -426,6 +426,15 @@ func (m *AgentManager) tickMaintenance() {
 func (m *AgentManager) reapExpiredAgents() {
 	now := time.Now()
 	for _, rec := range m.tracker.List() {
+		if rec.Persistent {
+			// SURF-020 (SURF-010 AC3): persist-marked agents are persistent
+			// project dev boxes — the sweep NEVER destroys them, regardless
+			// of a stale expires_at on the record. Logged each tick the skip
+			// fires so an operator can see the marking working.
+			m.logger.Info("ttl expired but agent is persist-marked (no-expiry marking); skipping destroy",
+				"agent_id", rec.AgentID, "expires_at", rec.ExpiresAt)
+			continue
+		}
 		if rec.ExpiresAt.IsZero() || rec.ExpiresAt.After(now) {
 			continue
 		}

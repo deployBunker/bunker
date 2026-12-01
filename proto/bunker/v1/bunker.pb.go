@@ -920,8 +920,14 @@ type AgentSummary struct {
 	ToolsReady             *bool   `protobuf:"varint,21,opt,name=tools_ready,json=toolsReady,proto3,oneof" json:"tools_ready,omitempty"`
 	ToolsObservedAt        string  `protobuf:"bytes,22,opt,name=tools_observed_at,json=toolsObservedAt,proto3" json:"tools_observed_at,omitempty"`
 	ToolsObservationSource string  `protobuf:"bytes,23,opt,name=tools_observation_source,json=toolsObservationSource,proto3" json:"tools_observation_source,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// SURF-020: true when the agent was spawned with the persist marking —
+	// a persistent box the TTL reaper never destroys, regardless of the
+	// expires_at value above. ADDITIVE: older clients ignore it; false means
+	// "no persist marking on record" (a pre-field record is simply not
+	// persistent — the marking did not exist before this field).
+	Persistent    bool `protobuf:"varint,24,opt,name=persistent,proto3" json:"persistent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentSummary) Reset() {
@@ -1115,6 +1121,13 @@ func (x *AgentSummary) GetToolsObservationSource() string {
 	return ""
 }
 
+func (x *AgentSummary) GetPersistent() bool {
+	if x != nil {
+		return x.Persistent
+	}
+	return false
+}
+
 // One resolved systemd property of an agent's effective knob set (GAP-116):
 // a NAME=VALUE pair as written into the spawn unit / slice drop-in, so
 // `bunker info` reports exactly what systemd enforces.
@@ -1212,7 +1225,15 @@ type SpawnAgentRequest struct {
 	// the legacy default (family unknown — infer from the key material, never
 	// assume ed25519). Lets an operator deploy a key from a SECOND family so a
 	// single clobber event cannot lock out every lane at once.
-	KeyFamily     KeyFamily `protobuf:"varint,13,opt,name=key_family,json=keyFamily,proto3,enum=bunker.v1.KeyFamily" json:"key_family,omitempty"`
+	KeyFamily KeyFamily `protobuf:"varint,13,opt,name=key_family,json=keyFamily,proto3,enum=bunker.v1.KeyFamily" json:"key_family,omitempty"`
+	// SURF-020 (SURF-010 AC3): persist marks the agent as a PERSISTENT
+	// project dev box — the TTL reaper skips it, so it never expires at the
+	// default (or any) TTL while the mark holds. Combining persist WITH an
+	// explicit ttl is a REFUSED conflict (CodeInvalidArgument): a persistent
+	// agent never expires, so a TTL would be silently meaningless. The mark
+	// is durable (registry spawn event) and is reported on every
+	// AgentSummary (persistent = 24). ADDITIVE: older clients ignore it.
+	Persist       bool `protobuf:"varint,14,opt,name=persist,proto3" json:"persist,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1336,6 +1357,13 @@ func (x *SpawnAgentRequest) GetKeyFamily() KeyFamily {
 		return x.KeyFamily
 	}
 	return KeyFamily_KEY_FAMILY_UNSPECIFIED
+}
+
+func (x *SpawnAgentRequest) GetPersist() bool {
+	if x != nil {
+		return x.Persist
+	}
+	return false
 }
 
 // ── Image specification (GAP-064) ─────────────────────────────
@@ -5132,7 +5160,7 @@ const file_proto_bunker_v1_bunker_proto_rawDesc = "" +
 	"\x0fdisk_used_bytes\x18\x04 \x01(\x04R\rdiskUsedBytes\x12(\n" +
 	"\x10disk_total_bytes\x18\x05 \x01(\x04R\x0ediskTotalBytes\x126\n" +
 	"\x17docker_containers_total\x18\x06 \x01(\rR\x15dockerContainersTotal\x12/\n" +
-	"\x06agents\x18\a \x03(\v2\x17.bunker.v1.AgentSummaryR\x06agents\"\xb1\b\n" +
+	"\x06agents\x18\a \x03(\v2\x17.bunker.v1.AgentSummaryR\x06agents\"\xd1\b\n" +
 	"\fAgentSummary\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x121\n" +
@@ -5165,13 +5193,16 @@ const file_proto_bunker_v1_bunker_proto_rawDesc = "" +
 	"\vtools_ready\x18\x15 \x01(\bH\x02R\n" +
 	"toolsReady\x88\x01\x01\x12*\n" +
 	"\x11tools_observed_at\x18\x16 \x01(\tR\x0ftoolsObservedAt\x128\n" +
-	"\x18tools_observation_source\x18\x17 \x01(\tR\x16toolsObservationSourceB\x19\n" +
+	"\x18tools_observation_source\x18\x17 \x01(\tR\x16toolsObservationSource\x12\x1e\n" +
+	"\n" +
+	"persistent\x18\x18 \x01(\bR\n" +
+	"persistentB\x19\n" +
 	"\x17_spawn_image_tool_countB\x16\n" +
 	"\x14_observed_tool_countB\x0e\n" +
 	"\f_tools_ready\";\n" +
 	"\x0fSystemdProperty\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"\xf5\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\x8f\x05\n" +
 	"\x11SpawnAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x121\n" +
 	"\x06limits\x18\x02 \x01(\v2\x19.bunker.v1.ResourceLimitsR\x06limits\x122\n" +
@@ -5189,7 +5220,8 @@ const file_proto_bunker_v1_bunker_proto_rawDesc = "" +
 	"\vegress_mode\x18\f \x01(\tR\n" +
 	"egressMode\x123\n" +
 	"\n" +
-	"key_family\x18\r \x01(\x0e2\x14.bunker.v1.KeyFamilyR\tkeyFamily\x1a9\n" +
+	"key_family\x18\r \x01(\x0e2\x14.bunker.v1.KeyFamilyR\tkeyFamily\x12\x18\n" +
+	"\apersist\x18\x0e \x01(\bR\apersist\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"R\n" +

@@ -203,6 +203,18 @@ to, not recreated.
   internal/agent/manager_spawn.go:1030) and shown in the spawn bundle's
   "Expires:" line and by `bunker info <id>` ("Expires At:").
 
+- **Or spawn it PERSISTENT — no expiry at all:**
+
+  ```bash
+  bunker spawn <project>-dev --persist --server <alias>
+  ```
+
+  `--persist` marks the box never-expiring (SURF-020, "Persistent dev
+  boxes" below): no TTL, no heartbeat cadence, no renewal — the reaper
+  never destroys it, and `bunker destroy <agent-id>` is the only way it
+  goes away. `--persist` and `--ttl` are mutually exclusive and the
+  combination is REFUSED (CLI and daemon), never silently collapsed.
+
 - **Renew before the expiry lapses — heartbeat cadence:**
 
   ```bash
@@ -267,24 +279,40 @@ kept: the key path is deterministic and `bunker info` re-derives the
 rest. What a client restart never does: extend the TTL — only heartbeat
 or renew does that, so the cadence above stays the operator's job.
 
-### Honest boundary: there is no true "never expires" mode (gap)
+### Persistent dev boxes: the `--persist` marking (SURF-020)
 
-The CLI and daemon today have NO persistent / no-expiry flag:
+`bunker spawn <project>-dev --persist` marks the box PERSISTENT: it never
+expires and the TTL reaper never destroys it — no heartbeat, no renewal
+cadence, no long-TTL arithmetic. The marking is the answer to SURF-010's
+AC3 ("boxes do not expire at 6h when marked persistent").
 
-- a TTL must be positive — `--ttl 0` is rejected
-  (internal/agent/ttl.go:49-51);
-- every spawn stamps a finite expiry
-  (internal/agent/manager_spawn.go:1030);
-- the spawn wire contract carries no persist field
-  (proto/bunker/v1 SpawnAgentRequest).
+- **Mutually exclusive with `--ttl`.** A persist-marked box never expires,
+  so a supplied TTL would be silently meaningless: the CLI refuses the
+  combination before any RPC (`--persist and --ttl conflict ...`) and the
+  daemon re-refuses it at the spawn validate stage, so a raw RPC cannot
+  sneak the pair through either.
+- **The reaper skips it, always.** The expiry sweep logs
+  "ttl expired but agent is persist-marked (no-expiry marking); skipping
+  destroy" each tick it would otherwise have reaped the box
+  (internal/agent/manager.go, reapExpiredAgents). The record still carries
+  an `expires_at` (the daemon default TTL is stamped at spawn), but for a
+  persist-marked box that timestamp is informational only — nothing acts
+  on it.
+- **It survives daemon restarts.** The marking rides the durable registry
+  record: it is written on the spawn event, preserved by compaction, and
+  restored on replay, so a restarted daemon replays the box as persistent
+  instead of reaping it.
+- **See it:** `bunker list` renders a `Persistent` column (`yes` for a
+  persist-marked box, `-` otherwise — never a fabricated mark), and the
+  field is `persistent` on the `AgentSummary` wire type.
+- **Remove the box explicitly.** The only way a persist-marked box goes
+  away is `bunker destroy <agent-id>` (the same destroy gate and archive
+  behavior as any other box).
 
-A kept box is therefore ALWAYS a long explicit `--ttl` (the format
-accepts any `\d+[hmd]`, e.g. `--ttl 30d`) plus the heartbeat/renew
-cadence above — pick the TTL generously and renew before it lapses.
-The only zero-expiry records in the daemon are ADOPTED agents: the
-reconcile orphan-recovery path pins ExpiresAt to zero and the TTL
-reaper skips those records (internal/agent/reconcile.go:841-845,
-internal/agent/manager.go:429). That is a daemon-side recovery path,
-not an operator-facing persistent switch. A real "marked persistent and
-never reaped" mode is a code change to the spawn/agent lifecycle and
-needs the live E2E battery — it is the named SURF-010 residual.
+`--ttl 0` remains rejected (internal/agent/ttl.go): a persist-marked box
+is the supported no-expiry path, and a zero TTL string is still a format
+error. The only other zero-expiry records in the daemon are ADOPTED
+agents: the reconcile orphan-recovery path pins ExpiresAt to zero and the
+TTL reaper skips those records (internal/agent/reconcile.go,
+internal/agent/manager.go). That is a daemon-side recovery path, not an
+operator-facing switch.

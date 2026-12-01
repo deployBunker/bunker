@@ -150,6 +150,11 @@ type Event struct {
 	// defaulted.
 	EgressMode string `json:"egress_mode,omitempty"`
 
+	// SURF-020: the persist marking (no-expiry box). omitempty keeps the
+	// pre-field vocabulary: absence on a replayed event simply means the
+	// agent is not persistent — never a fabricated mark.
+	Persistent bool `json:"persistent,omitempty"`
+
 	// KnownIDs is set only on KindKnown index records.
 	KnownIDs []string `json:"known_ids,omitempty"`
 }
@@ -221,6 +226,10 @@ type Record struct {
 	// the egress sweep keeps tracking) its policy. Empty mode = pre-GAP-134
 	// record — absence is never rendered as a claim.
 	EgressMode string
+
+	// SURF-020: the persist marking rides the record so a replayed or
+	// adopted agent keeps its no-expiry marking across daemon restarts.
+	Persistent bool
 
 	// Refusal is the folded destroy-refusal state (DF-BUNKER-63); nil when
 	// the agent has no refusal on record.
@@ -629,7 +638,10 @@ func (s *Store) AppendSpawn(rec *Record) error {
 		NetworkBoundary: rec.NetworkBoundary,
 		// GAP-134: the egress policy rides the spawn event so a replayed
 		// agent keeps reporting (and the sweep keeps tracking) it.
-		EgressMode:             rec.EgressMode,
+		EgressMode: rec.EgressMode,
+		// SURF-020: the persist marking rides the spawn event so a
+		// replayed agent keeps its no-expiry marking across restarts.
+		Persistent:             rec.Persistent,
 		ObservedToolCount:      rec.ObservedToolCount,
 		ToolsReady:             rec.ToolsReady,
 		ToolsObservedAt:        rec.ToolsObservedAt,
@@ -1050,6 +1062,9 @@ func eventToRecord(ev *Event) *Record {
 		// record (empty mode) stays empty — absence is preserved, never
 		// upgraded to an "open" claim.
 		EgressMode: ev.EgressMode,
+		// SURF-020: restore the persist marking. A pre-field event leaves
+		// it false — the marking simply did not exist then.
+		Persistent: ev.Persistent,
 		// DF-BUNKER-63: a refusal rides the record when the event carries
 		// one (a KindRefusal fold, or a compacted spawn event preserving
 		// the live record's refusal). A plain spawn event has none and

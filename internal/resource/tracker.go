@@ -75,6 +75,11 @@ type AgentRecord struct {
 	// three-state law). The honest boundary string for a non-empty mode is
 	// egress.BoundaryFor(mode).
 	EgressMode string
+	// SURF-020 (SURF-010 AC3): true when the agent was spawned with the
+	// persist marking — a persistent project dev box the TTL reaper skips
+	// instead of destroying at expiry. False on every record spawned before
+	// the marking existed: absence means "not persistent", never fabricated.
+	Persistent bool
 }
 
 // Tracker manages agent state, capacity, and resource allocation.
@@ -206,5 +211,8 @@ func (r *AgentRecord) ToAgentSummary() *v1.AgentSummary {
 		// (pre-GAP-134 record) stays empty — absence is never upgraded to
 		// an "open" claim.
 		EgressMode: r.EgressMode,
+		// SURF-020: the persist marking, reported so `bunker list` can
+		// show which boxes never expire.
+		Persistent: r.Persistent,
 	}
 }

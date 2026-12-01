@@ -167,6 +167,9 @@ func registryToRecord(rec *registry.Record) *resource.AgentRecord {
 		// mode) stays empty — absence is preserved, never upgraded to an
 		// "open" claim.
 		EgressMode: rec.EgressMode,
+		// SURF-020: restore the persist marking from the durable record so
+		// a replayed or adopted agent stays out of the TTL reaper.
+		Persistent: rec.Persistent,
 	}
 }
 

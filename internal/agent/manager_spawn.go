@@ -75,6 +75,15 @@ func (m *AgentManager) Spawn(ctx context.Context, req *v1.SpawnAgentRequest) (re
 	m.enterSpawnStage(agentID, StageValidate)
 
 	// ── Step 1a: Validate TTL ─────────────────────────────────────
+	// SURF-020 (SURF-010 AC3): the persist marking and an explicit TTL are
+	// mutually exclusive. A persist-marked agent NEVER expires, so any
+	// supplied TTL would be silently meaningless — refuse the conflict at
+	// the validate stage, before any side effect.
+	persist := req.GetPersist()
+	if persist && req.GetTtl() != "" {
+		return nil, spawnStageErr(ctx, agentID, StageValidate,
+			fmt.Errorf("persist and ttl conflict: a persist-marked agent never expires, so an explicit ttl %q would be silently ignored — drop one", req.GetTtl()))
+	}
 	// Effective TTL: request > server default. Invalid TTLs are rejected
 	// here, before any side effects (user creation, dockerd start), per
 	// specs/api.md: TTL format \d+[hmd] (e.g. "6h", "24h", "7d").
@@ -1028,8 +1037,11 @@ func (m *AgentManager) Spawn(ctx context.Context, req *v1.SpawnAgentRequest) (re
 		Limits:            effectiveLimits,
 		CreatedAt:         time.Now(),
 		ExpiresAt:         time.Now().Add(ttl),
-		PortRangeStart:    portStart,
-		PortRangeEnd:      portEnd,
+		// SURF-020: stamp the persist marking onto the live record — the
+		// reaper reads this, and the registry persists it across restarts.
+		Persistent:     persist,
+		PortRangeStart: portStart,
+		PortRangeEnd:   portEnd,
 		SshPrivateKeyPath: sshKeyPath,
 		SshfsMount:        sshfsMount,
 		DockerHostTunnel:  dockerHostTunnel,

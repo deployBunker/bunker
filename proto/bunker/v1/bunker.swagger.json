@@ -1069,6 +1069,10 @@
         },
         "toolsObservationSource": {
           "type": "string"
+        },
+        "persistent": {
+          "type": "boolean",
+          "description": "SURF-020: true when the agent was spawned with the persist marking —\na persistent box the TTL reaper never destroys, regardless of the\nexpires_at value above. ADDITIVE: older clients ignore it; false means\n\"no persist marking on record\" (a pre-field record is simply not\npersistent — the marking did not exist before this field)."
         }
       }
     },
@@ -2230,6 +2234,10 @@
         "keyFamily": {
           "$ref": "#/definitions/v1KeyFamily",
           "description": "QA-BUNKER-46: the algorithm family of ssh_public_key, or of the key the\ndaemon generates when none is pushed. ADDITIVE: KEY_FAMILY_UNSPECIFIED is\nthe legacy default (family unknown — infer from the key material, never\nassume ed25519). Lets an operator deploy a key from a SECOND family so a\nsingle clobber event cannot lock out every lane at once."
+        },
+        "persist": {
+          "type": "boolean",
+          "description": "SURF-020 (SURF-010 AC3): persist marks the agent as a PERSISTENT\nproject dev box — the TTL reaper skips it, so it never expires at the\ndefault (or any) TTL while the mark holds. Combining persist WITH an\nexplicit ttl is a REFUSED conflict (CodeInvalidArgument): a persistent\nagent never expires, so a TTL would be silently meaningless. The mark\nis durable (registry spawn event) and is reported on every\nAgentSummary (persistent = 24). ADDITIVE: older clients ignore it."
         }
       }
     },

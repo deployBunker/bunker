@@ -35,6 +35,7 @@ func NewSpawnCommand() *cobra.Command {
 		memoryMax     uint64
 		diskMax       uint64
 		ttl           string
+		persist       bool
 		networkMode   string // cloudflare, tailscale, direct
 		trycloudflare bool
 		domain        string
@@ -198,6 +199,16 @@ Examples:
 				}
 			}
 
+			// 0.65 SURF-020 (SURF-010 AC3): --persist and --ttl are mutually
+			// exclusive — a persist-marked agent never expires, so a supplied
+			// TTL would be silently ignored. Fail fast locally, before the
+			// progress line and the RPC (same law as the local --ttl
+			// validation above); the daemon re-refuses the combination
+			// server-side regardless.
+			if persist && ttl != "" {
+				return fmt.Errorf("--persist and --ttl conflict: a persist-marked agent never expires, so ttl %q would be silently ignored — drop one of the two", ttl)
+			}
+
 			// 0.7 Validate --preset LOCALLY, before the progress line and
 			// the RPC (GAP-116): an unknown preset name fails fast with the
 			// accepted vocabulary, exactly like --ttl fails fast with the
@@ -353,9 +364,12 @@ Examples:
 			}
 
 			req := connect.NewRequest(&v1.SpawnAgentRequest{
-				AgentId:      agentID,
-				Ttl:          ttl,
-				ImageSpec:    imageSpecPB,
+				AgentId: agentID,
+				Ttl:     ttl,
+				// SURF-020: the persist marking — the daemon skips this
+				// agent in the TTL reaper and reports it on `bunker list`.
+				Persist:   persist,
+				ImageSpec: imageSpecPB,
 				SafetyPreset: preset,
 				// NET-BUNKER-010: the requested network-isolation mode.
 				// Empty = the daemon's resolution chain (flag env > config >
@@ -627,6 +641,7 @@ Examples:
 	cmd.Flags().Uint64Var(&memoryMax, "memory", 0, "Memory limit in bytes")
 	cmd.Flags().Uint64Var(&diskMax, "disk", 0, "Per-file size cap in bytes (LimitFSIZE/RLIMIT_FSIZE — not a total-disk quota; 0 = no cap)")
 	cmd.Flags().StringVar(&ttl, "ttl", "", "Time-to-live (6h, 24h, 7d)")
+	cmd.Flags().BoolVar(&persist, "persist", false, "Spawn a PERSISTENT dev box (SURF-010 AC3): the TTL reaper never expires or destroys this agent — it survives daemon restarts and runs until you destroy it explicitly. Mutually exclusive with --ttl (refused)")
 	cmd.Flags().StringVar(&networkMode, "network", "", "Network mode: cloudflare, tailscale, direct")
 	cmd.Flags().BoolVar(&trycloudflare, "trycloudflare", false, "Use anonymous TryCloudflare tunnel")
 	cmd.Flags().StringVar(&domain, "domain", "", "Custom domain for Cloudflare tunnel")

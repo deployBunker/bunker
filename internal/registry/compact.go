@@ -128,6 +128,9 @@ func (s *Store) Compact() (CompactStats, error) {
 			// or a compacted agent silently reverts to "unknown".
 			SpawnImageToolCount: rec.SpawnImageToolCount,
 			MountDriver:         rec.MountDriver,
+			// SURF-020: compaction must preserve the persist marking or a
+			// compacted persistent agent silently becomes reap-eligible.
+			Persistent: rec.Persistent,
 			// DF-BUNKER-63: the compacted spawn event preserves the live
 			// record's refusal state so compaction cannot wipe the reaper's
 			// backoff state. A record without a refusal writes nothing (the
