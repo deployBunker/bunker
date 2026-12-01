@@ -1,0 +1,55 @@
+# RBAC classification evidence (read-only grep of the committed tree 77d4a49c)
+# default-DENY design comment + both allowlist tables + fallback reason string
+// agentLifecycleProcedures is the set of Bunkerd procedures an
+// operator-role caller may invoke: the agent-lifecycle surface plus
+// read-only observability of agents. Everything NOT in this set is denied
+// for role-carrying non-admin claims: the default is DENY, so a future
+// privileged RPC can never silently open up to the operator role — it is
+// admin-only until a test pins it into this set.
+var agentLifecycleProcedures = map[string]bool{
+	"/bunker.v1.Bunkerd/SpawnAgent":         true,
+	"/bunker.v1.Bunkerd/DestroyAgent":       true,
+	"/bunker.v1.Bunkerd/StopAgent":          true,
+	"/bunker.v1.Bunkerd/StartAgent":         true,
+	"/bunker.v1.Bunkerd/RestartAgent":       true,
+	"/bunker.v1.Bunkerd/ListAgents":         true,
+	"/bunker.v1.Bunkerd/GetAgent":           true,
+	"/bunker.v1.Bunkerd/AgentMetrics":       true,
+	"/bunker.v1.Bunkerd/ExecAgent":          true,
+	"/bunker.v1.Bunkerd/RunAgent":           true,
+	"/bunker.v1.Bunkerd/HeartbeatAgent":     true,
+	"/bunker.v1.Bunkerd/RenewalDriftReport": true,
+	"/bunker.v1.Bunkerd/GetAgentKey":        true,
+}
+
+// adminOnlyProcedures names the surfaces an operator-role caller is told
+// are admin-only in the denial itself (operator management + system
+// configuration + host-level observability). Membership is documentation
+// for the denial class; the enforcement default is already deny.
+var adminOnlyProcedures = map[string]bool{
+	"/bunker.v1.Bunkerd/OperatorCreate":  true,
+	"/bunker.v1.Bunkerd/OperatorList":    true,
+	"/bunker.v1.Bunkerd/OperatorDelete":  true,
+	"/bunker.v1.Bunkerd/RotateJWTSecret": true,
+	"/bunker.v1.Bunkerd/RevokeKey":       true,
+	"/bunker.v1.Bunkerd/KeyList":         true,
+	"/bunker.v1.Bunkerd/QueryAudit":      true,
+	"/bunker.v1.Bunkerd/ServerInfo":      true,
+	"/bunker.v1.Bunkerd/ServerMetrics":   true,
+}
+
+// operatorDeniedReason classifies a procedure for an operator-role caller:
+// "" = allowed, otherwise the denial reason.
+func operatorDeniedReason(procedure string) string {
+	if agentLifecycleProcedures[procedure] {
+		return ""
+	}
+	if adminOnlyProcedures[procedure] {
+		return "operator management or system configuration requires the admin role"
+	}
+	return "procedure is outside the operator role's allowed surface"
+}
+
+# proof GetSpawnProgress appears in neither table:
+0
+no occurrence in internal/auth

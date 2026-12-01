@@ -1,0 +1,4 @@
+── timeout-box ──
+  URL:      https://10.255.255.1:10001
+  Status:   OFFLINE
+  Error:    server info: deadline_exceeded: Post "https://10.255.255.1:10001/bunker.v1.Bunkerd/ServerInfo": dial tcp 10.255.255.1:10001: i/o timeout

@@ -1,0 +1,4 @@
+── dead-box ──
+  URL:      https://127.0.0.1:9
+  Status:   OFFLINE
+  Error:    server info: unavailable: dial tcp 127.0.0.1:9: connect: connection refused

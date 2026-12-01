@@ -1,0 +1,28 @@
+# status.go dial-bound attribution (read-only grep of the committed tree 77d4a49c)
+24:// convention as statusDialer and the other injected dependencies in this
+140:// statusDialTimeout bounds the TCP CONNECT phase on the status path only.
+156:const statusDialTimeout = 5 * time.Second
+160:// whose DialContext bounds the TCP connect phase at statusDialTimeout, so a
+174:	dialer := statusDialer
+183:// statusDialer is the dialer newStatusBunkerdClient builds its transport from,
+186:var statusDialer = &net.Dialer{Timeout: statusDialTimeout}
+
+# list.go connect-bound attribution (read-only grep)
+23:	// listDialTimeout bounds the TCP CONNECT phase on the list path only.
+31:	listDialTimeout = 3 * time.Second
+45:// and thereby prove the connect bound is wired, not just declared.
+46:var listDialFunc = (&net.Dialer{Timeout: listDialTimeout}).DialContext
+51:// transport whose DialContext bounds the TCP connect phase at listDialTimeout,
+103:		return fmt.Errorf("server %q is offline: cannot reach %s within the %s connect bound%s: %v (a reachable server still gets the full %s request deadline)",
+104:			serverName, entry.URL, listDialTimeout, tailnetNote(entry.URL), err, listRPCDeadline)
+274:			// INT-HOST-012: the connect phase is bounded (listDialTimeout)
+
+# measured WALL/MAXRSS (arms/*.time)
+Command exited with non-zero status 1
+WALL=0.01 MAXRSS_KB=19792
+Command exited with non-zero status 1
+WALL=3.06 MAXRSS_KB=20196
+WALL=0.04 MAXRSS_KB=19280
+WALL=0.03 MAXRSS_KB=19280
+WALL=5.04 MAXRSS_KB=19408
+WALL=5.01 MAXRSS_KB=19028

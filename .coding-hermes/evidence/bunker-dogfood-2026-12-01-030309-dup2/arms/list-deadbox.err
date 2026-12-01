@@ -1,0 +1,2 @@
+bunker: reading server "dead-box"
+bunker: server "dead-box" is offline: cannot reach https://127.0.0.1:9 within the 3s connect bound: unavailable: dial tcp 127.0.0.1:9: connect: connection refused (a reachable server still gets the full 30s request deadline)
