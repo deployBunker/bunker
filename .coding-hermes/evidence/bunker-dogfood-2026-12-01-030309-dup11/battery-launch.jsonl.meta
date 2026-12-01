@@ -1,0 +1,11 @@
+agent=98c6b1f4
+server=bunker-mvp
+evidence=/home/kara/deployBunker/bunker/.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/battery-launch.jsonl
+launched=2026-12-01T06:09:43Z
+keep=1
+project=bunker
+phase=launched
+target=
+runner=
+identity_source=origin-remote
+repo=/home/kara/deployBunker/bunker

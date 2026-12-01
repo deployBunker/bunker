@@ -1,0 +1,3 @@
+internal/imagespec/parse.go
+internal/imagespec/spec.go
+internal/imagespec/stock_toolchain_test.go

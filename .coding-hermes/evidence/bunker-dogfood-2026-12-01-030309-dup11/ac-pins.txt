@@ -1,0 +1,15 @@
+internal/auth/rbac.go:50 // agentLifecycleProcedures is the set of Bunkerd procedures an
+internal/auth/rbac.go:56 var agentLifecycleProcedures = map[string]bool{
+internal/auth/rbac.go:72 // adminOnlyProcedures names the surfaces an operator-role caller is told
+internal/auth/rbac.go:76 var adminOnlyProcedures = map[string]bool{
+internal/auth/rbac.go:97 return "procedure is outside the operator role's allowed surface"
+internal/auth GetSpawnProgress matches: 0
+internal/cli/status.go:140 // statusDialTimeout bounds the TCP CONNECT phase on the status path only.
+internal/cli/status.go:156 const statusDialTimeout = 5 * time.Second
+internal/cli/list.go:31 listDialTimeout = 3 * time.Second
+README.md:492 #### Operators and RBAC (GAP-130)
+
+committed evidence files:
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309/arms/17-master-audit-operator-window.out
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309/arms/22-audit-operator-window-extract.txt
+DF-BUNKER-137 row text mentions 'audit-operator-window.txt': true (filename absent from evidence tree)

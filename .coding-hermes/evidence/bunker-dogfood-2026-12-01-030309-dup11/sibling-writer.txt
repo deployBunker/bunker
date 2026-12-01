@@ -1,0 +1,17 @@
+Observed during the fire; NOT this lane's work and left byte-untouched.
+
+at 2026-12-01 00:51:52 EST the working board differed from HEAD by:
+- SURF-013: status pending -> in_progress
+  worktree=/home/kara/worktrees/bunker-SURF-013
+  branch=wt/SURF-013
+  sessions=["e9bd2462-d2d9-448e-a0fd-bdf17f60b7cf"]
+- events.jsonl append id=1795277313244535937 task_updated SURF-013 actor=foreman
+  timestamp 2026-12-01 05:51:52.142553
+
+git status --porcelain:
+ M .coding-hermes/board/events.jsonl
+ M .coding-hermes/board/tasks.jsonl
+ M .gitreins/tasks.yaml
+?? .coding-hermes/waves/bunker-foreman-2026-12-01-05-13-20.json
+
+Task/event census in this receipt uses `git show HEAD:` blobs, not this dirty copy.
