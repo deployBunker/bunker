@@ -1,0 +1,9 @@
+bunker-mvp agent census at 2026-12-01T07:0xZ:
+96af9a35  running  created 2026-12-01T04:21:37Z
+cf-node    running  created 2026-11-08T01:41:31Z
+b9d9dc9b   running  created 2026-12-01T06:36:15Z  expires 2026-12-01T10:36:15Z  2 CPU / 4 GiB
+ci-e2e-01  running  created 2026-11-07T20:45:08Z
+total=4
+foreign_id=b9d9dc9b
+log_hits_for_b9d9dc9b=0 in agent.log, agent.log.1, gateway.log, gateway.log.1
+disposition=foreign co-present agent; left running, not touched; not named by this tick's evidence

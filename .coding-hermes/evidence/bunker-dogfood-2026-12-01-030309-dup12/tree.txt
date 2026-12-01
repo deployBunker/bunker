@@ -1,0 +1,13 @@
+head=abaf1bb0bf69508097a698899b7ea45c9ae7aecd
+origin_main=abaf1bb0bf69508097a698899b7ea45c9ae7aecd
+rev_list_left_right=0	0
+worktree_clean=yes
+product_allowlist=cmd internal proto go.mod go.sum e2e
+graded_product_tip=53399d7a0fc011174caf82d612453a602edfcbc0
+product_delta_since_graded_tip=EMPTY
+wider_delta_excluding_records=EMPTY (.coding-hermes, .gitreins excluded)
+commits_after_graded_tip:
+00fc9c4d chore(board): close SURF-013, record wave manifest (tick bunker-foreman-2026-12-01-05-13-20)
+c870d773 board: foreman tick event bunker-foreman-2026-12-01-05-13-20 (block SURF-019/SURF-021, wave manifest, SURF-013 landed)
+abaf1bb0 dogfood: delivery 11 install battery on SURF-013 product delta
+operation_markers=none

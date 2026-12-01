@@ -1,0 +1,30 @@
+{
+  "head": "abaf1bb0bf69508097a698899b7ea45c9ae7aecd",
+  "task_rows": 1024,
+  "task_ids_distinct": 1024,
+  "duplicate_task_ids": [],
+  "statuses": {
+    "blocked": 3,
+    "closed": 1,
+    "complete": 778,
+    "completed": 1,
+    "done": 25,
+    "in_progress": 1,
+    "pending": 214,
+    "review": 1
+  },
+  "events_rows": 1965,
+  "events_legacy": {
+    "duplicate_numeric_id_1211": 2,
+    "idless_rows": 37
+  },
+  "boardctl_validate": {
+    "rc": 0,
+    "result": "RESULT: OK (1006 warning(s))"
+  },
+  "open_rows": {
+    "DF-BUNKER-136": {"status": "pending", "worktree": null, "branch": null, "criteria_chars": 739},
+    "DF-BUNKER-137": {"status": "pending", "worktree": null, "branch": null, "criteria_chars": 582},
+    "DF-BUNKER-138": {"status": "pending", "worktree": null, "branch": null, "criteria_chars": 530}
+  }
+}

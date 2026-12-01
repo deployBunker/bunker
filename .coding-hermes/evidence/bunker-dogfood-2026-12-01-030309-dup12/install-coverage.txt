@@ -1,0 +1,14 @@
+install_leg=covered by delivery 11; not rerun
+graded_head=53399d7a0fc011174caf82d612453a602edfcbc0
+target_binding=OK identity_source=origin-remote remote=git@github.com:deployBunker/bunker.git
+fresh_install=OK (clean bunker-mvp agent 98c6b1f4, Go 1.27.4, go build ./...)
+collect=OK (agent 98c6b1f4; agent destroyed and absent)
+ledger=~/.hermes/qa/evidence/bunker/qa-20261201T063127Z/evidence.jsonl
+ledger_copy=.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/battery-launch.jsonl
+ledger_sha256=f0fb8000f666a326a192f032999c19bb53e68753099a49adab634a2f80f1e7ea
+ledger_rows=29
+ledger_bytes=26911
+tally=14 OK / 7 FAIL / 2 INFO / 2 N/A / 2 SKIPPED / 1 UNVERIFIED / 1 WARN
+fresh_install_fail_classes_already_owned=QA-BUNKER-102 (lint), DF-BUNKER-129 (clean-machine tests), QA-BUNKER-094 (ci-act), QA-BUNKER-101 (upgrade), QA-BUNKER-095/115/121 (chaos)
+transport_at_2026-12-01T07:05:16Z: server bunker-mvp, bunkerd=active docker=yes act=no uidmap=yes
+resolve=BUNKER_QA_PROJECT_IDENTITY=git@github.com:deployBunker/bunker.git -> /home/kara/deployBunker/bunker (rc=0)

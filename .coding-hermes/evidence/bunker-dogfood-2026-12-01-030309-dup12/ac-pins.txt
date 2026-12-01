@@ -1,0 +1,8 @@
+AC-pin decay check at HEAD abaf1bb0:
+- internal/auth/rbac.go:50/56 agentLifecycleProcedures; 72/76 adminOnlyProcedures; operatorDeniedReason 90-98, default-deny return at 97; agent:self denial at 125.
+- GetSpawnProgress: ZERO hits under internal/auth.
+- internal/cli/status.go:156 statusDialTimeout = 5 * time.Second.
+- internal/cli/list.go:31 listDialTimeout = 3 * time.Second.
+- README.md:492 #### Operators and RBAC (GAP-130).
+- No drift.
+- DF-BUNKER-137 reasoning at committed board line 1023 still cites audit-operator-window.txt (absent from committed evidence tree); real artifacts are arms/17-master-audit-operator-window.out and arms/22-audit-operator-window-extract.txt in the delivery-1 evidence dir.

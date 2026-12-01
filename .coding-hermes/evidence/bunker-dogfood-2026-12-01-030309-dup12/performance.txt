@@ -1,0 +1,4 @@
+No fresh performance measurement this fire: records-only duplicate delivery, no product surface walked and no user-facing operation timed.
+Existing figures stand: PERF-022 spawn 9-12.7 s; exec/info/metrics/heartbeat sub-second; status dial bound 5 s (internal/cli/status.go:156), list dial bound 3 s (internal/cli/list.go:31).
+Delivery 11's clean install compile ~36 s on a 4-core agent is provisioning cost, not a request-path latency and not a PERF row.
+No PERF row minted.
