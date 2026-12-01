@@ -1,0 +1,36 @@
+=== as daemon sends it
+for t in toolsd rg go; do if command -v \"$t\" >/dev/null 2>&1; then printf \"%s\tpresent\n\" \"$t\"; else printf \"%s\tabsent\n\" \"$t\"; fi; done
+=== sh
+rc=0
+stdout:
+""toolsd"tabsentn"""rg"tabsentn"""go"tabsentn"stderr:
+=== bash
+rc=0
+stdout:
+""toolsd"tabsentn"""rg"tabsentn"""go"tabsentn"stderr:
+=== dash
+rc=0
+stdout:
+""toolsd"tabsentn"""rg"tabsentn"""go"tabsentn"stderr:
+=== well-quoted equivalent (no backslashes around quotes)
+=== sh plain
+rc=0
+stdout:
+toolsd^Ipresent$
+rg^Ipresent$
+go^Ipresent$
+stderr:
+=== bash plain
+rc=0
+stdout:
+toolsd^Ipresent$
+rg^Ipresent$
+go^Ipresent$
+stderr:
+=== dash plain
+rc=0
+stdout:
+toolsd^Ipresent$
+rg^Ipresent$
+go^Ipresent$
+stderr:

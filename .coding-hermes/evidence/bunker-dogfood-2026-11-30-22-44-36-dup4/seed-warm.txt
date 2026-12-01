@@ -1,0 +1,2 @@
+75328634b97d090af210bebf2d03a6e269c908f577622f04043d59a4eab88ec5  /home/bunker-df-d4-arc2/archive-proof/marker.txt
+888030e31c672b5081557c73792c72b83c33016967de73b6cf50782ebf7a9f60  /home/bunker-df-d4-arc2/archive-proof/payload.bin

@@ -1,0 +1,4 @@
+tar: ./archive-proof/marker.txt: Not found in archive
+tar: Exiting with failure status due to previous errors
+tar: archive-proof/marker.txt: Not found in archive
+tar: Exiting with failure status due to previous errors

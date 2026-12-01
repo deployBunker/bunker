@@ -1,0 +1,5 @@
+bunker 0.4.0
+  commit:     4c41480
+  built:      2026-12-01T00:12:24Z
+  go version: go1.26.11
+  platform:   linux/amd64

@@ -1,0 +1,2 @@
+bunker: reading server "bunker-drs-01"
+bunker: get agent: not_found: agent "df-d4-arc1" not found

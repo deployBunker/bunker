@@ -1,0 +1,18 @@
+Creating agent...
+  spawn budget: 19m00s on the daemon, 21m00s client deadline (server.spawn_request_timeout)
+  still creating agent... 2s (daemon stage: rootless-install)
+  created in 11s
+Agent created: df-d4-arc2
+
+══════════ Connection Bundle ══════════
+
+  Docker SSH:   DOCKER_HOST=ssh://bunker-df-d4-arc2@100.79.98.66?path=/run/bunker/df-d4-arc2/docker.sock
+  SSH Key:      (saved to ~/.bunker/keys/)
+                /home/kara/.config/bunker/keys/df-d4-arc2
+  Port Range:   30000-30049
+  Expires:      2026-11-30T19:28:05-05:00
+  API Key:      &lt;REDACTED-agent-api-key&gt;
+  SSHFS Mount:  sshfs -o IdentityFile=/home/kara/.config/bunker/keys/df-d4-arc2 -o idmap=user -o allow_other bunker-df-d4-arc2@100.79.98.66:/home/bunker-df-d4-arc2 /mnt/bunker/df-d4-arc2
+  Docker Tunnel: ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o IdentitiesOnly=yes -i /home/kara/.config/bunker/keys/df-d4-arc2 -L 2376:/run/bunker/df-d4-arc2/docker.sock bunker-df-d4-arc2@100.79.98.66 -N
+
+═ Use `bunker exec` to run commands in this agent ═

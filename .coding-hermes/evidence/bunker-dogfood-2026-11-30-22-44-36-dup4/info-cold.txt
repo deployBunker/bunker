@@ -1,0 +1,25 @@
+bunker: reading server "bunker-drs-01"
+
+══════════ Agent: df-d4-arc1 ══════════
+
+  Status:           running
+  Created At:       2026-11-30T19:24:39-05:00
+  Expires At:       2026-11-30T19:25:39-05:00
+  Port Range:       30000-30049
+  Docker Tunnel:    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o IdentitiesOnly=yes -i /home/kara/.config/bunker/keys/df-d4-arc1 -L 2376:/run/bunker/df-d4-arc1/docker.sock bunker-df-d4-arc1@100.79.98.66 -N
+  SSHFS Mount:      sshfs -o IdentityFile=/home/kara/.config/bunker/keys/df-d4-arc1 -o idmap=user -o allow_other bunker-df-d4-arc1@100.79.98.66:/home/bunker-df-d4-arc1 /mnt/bunker/df-d4-arc1
+  Limits:
+    CPU Quota:      4.0 cores
+    Memory Limit:   8.0 GB
+    Max Containers: 32
+  Safety Preset:    open
+  Safety Knobs:
+    CPUQuota:       400%
+    MemoryMax:      8589934592
+    TasksMax:       4096
+    LimitNOFILE:    65536:65536
+  Network Isolation: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+  Egress Policy:    open — no egress enforcement: unrestricted outbound network access
+  Spawn Tools:      0 of 2 delivered-set registry tools in the spawn image — a plain spawn builds no image, so rg and gopls are absent and toolsd is never delivered (add them with 'bunker agent-tools df-d4-arc1 --install')
+  Live Tools:       unknown (no completed in-agent command -v census; run 'bunker agent-tools <id>')
+

@@ -1,0 +1,15 @@
+bunker: reading server "bunker-drs-01"
+
+Agent tool dependencies (df-d4-census)
+
+  TOOL     STATUS   REQUIRED   VERSION / NEEDED BY
+  toolsd   absent   yes        needed by read, write, list, edit, patch, apply, lease, diff3, narrate
+  rg       absent   yes        needed by search (content, files-only, count)
+  git      present  yes        git version 2.47.3
+  jq       absent   no         needed by optional: scripted result handling
+  gopls    absent   no         needed by lsp check for Go (a language server; one per language)
+
+  MISSING on the agent: gopls, jq, rg, toolsd
+  Of those, REQUIRED (a verb is broken without them): rg, toolsd
+  Deliver them onto the agent's PATH (its own $HOME/bin is already on it),
+  or spawn with the image-spec package-add / host-provision extras path.

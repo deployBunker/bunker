@@ -1,0 +1,254 @@
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481473704-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"validate"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481540669-05:00","level":"INFO","msg":"resolved safety preset","agent_id":"df-d4-arc1","preset":"open"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481566834-05:00","level":"INFO","msg":"resolved mount driver","agent_id":"df-d4-arc1","driver":"sshfs"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481588012-05:00","level":"INFO","msg":"resolved network isolation mode","agent_id":"df-d4-arc1","mode":"shared"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481614745-05:00","level":"INFO","msg":"resolved egress policy","agent_id":"df-d4-arc1","mode":"open"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481639177-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"capacity"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481657875-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"port-alloc"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481695745-05:00","level":"INFO","msg":"allocated port range","agent_id":"df-d4-arc1","range":"30000-30049"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481725248-05:00","level":"INFO","msg":"spawning agent","agent_id":"df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481747108-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"user-create"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.481779586-05:00","level":"INFO","msg":"creating user","username":"bunker-df-d4-arc1","uid_candidate":0,"attempt":1}
+Nov 30 19:24:27 bunker-drs-01 useradd[1096074]: new group: name=bunker-df-d4-arc1, GID=1000
+Nov 30 19:24:27 bunker-drs-01 useradd[1096074]: new user: name=bunker-df-d4-arc1, UID=1000, GID=1000, home=/home/bunker-df-d4-arc1, shell=/bin/bash, from=none
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.494774777-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"uid-collision"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.497294958-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"isolation-provision"}
+Nov 30 19:24:27 bunker-drs-01 usermod[1096081]: add 'bunker-df-d4-arc1' to group 'bunker-agents'
+Nov 30 19:24:27 bunker-drs-01 usermod[1096081]: add 'bunker-df-d4-arc1' to shadow group 'bunker-agents'
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.503647268-05:00","level":"INFO","msg":"agent isolation group membership ensured","agent_id":"df-d4-arc1","group":"bunker-agents"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.510687757-05:00","level":"INFO","msg":"shared scratch ready","agent_id":"df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.512418789-05:00","level":"INFO","msg":"private /tmp instance ready","agent_id":"df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.512431209-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"keygen"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.512454556-05:00","level":"INFO","msg":"generating SSH keypair","keyfile":"/tmp/bunker-key-df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.516155496-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"authorized-keys"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.516168881-05:00","level":"INFO","msg":"setting up authorized_keys","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.518431995-05:00","level":"INFO","msg":"persisted SSH private key","path":"/etc/bunkerd/ssh/df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.518474321-05:00","level":"INFO","msg":"starting rootless dockerd","unit":"bunker-docker-df-d4-arc1","sock":"/run/bunker/df-d4-arc1/docker.sock"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.518481145-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"rootless-install"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.522278397-05:00","level":"INFO","msg":"installed rootlesskit apparmor profile","profile":"home.bunker-df-d4-arc1.bin.rootlesskit"}
+Nov 30 19:24:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:27.523010791-05:00","level":"INFO","msg":"installing rootless docker","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:27 bunker-drs-01 su[1096128]: (to bunker-df-d4-arc1) root on none
+Nov 30 19:24:27 bunker-drs-01 su[1096128]: pam_unix(su-l:session): session opened for user bunker-df-d4-arc1(uid=1000) by (uid=0)
+Nov 30 19:24:28 bunker-drs-01 su[1096128]: pam_unix(su-l:session): session closed for user bunker-df-d4-arc1
+Nov 30 19:24:28 bunker-drs-01 su[1096137]: (to bunker-df-d4-arc1) root on none
+Nov 30 19:24:28 bunker-drs-01 su[1096137]: pam_unix(su-l:session): session opened for user bunker-df-d4-arc1(uid=1000) by (uid=0)
+Nov 30 19:24:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:37.273297459-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"dockerd-start"}
+Nov 30 19:24:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:37.296202429-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1096236","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:37.296768761-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1096248","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:37.297385983-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1096275","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:37.298011359-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1096284","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:38 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:38.387526714-05:00","level":"INFO","msg":"dockerd exited after SIGTERM","user":"bunker-df-d4-arc1"}
+Nov 30 19:24:38 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:38.867222151-05:00","level":"INFO","msg":"dockerd ready","user":"bunker-df-d4-arc1","sock":"/run/bunker/df-d4-arc1/docker.sock","elapsed":446000000}
+Nov 30 19:24:38 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:38.867259686-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"container-cap"}
+Nov 30 19:24:39 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:39.601082678-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"session-probe"}
+Nov 30 19:24:39 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:39.783206612-05:00","level":"INFO","msg":"session probe succeeded","agent_id":"df-d4-arc1","stage":"session-probe","attempts":1,"attempt_latencies_ms":[182],"per_attempt_budget_ms":10000,"concurrent_probes":1}
+Nov 30 19:24:39 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:39.783313581-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc1","stage":"register"}
+Nov 30 19:24:39 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:39.783356419-05:00","level":"INFO","msg":"agent registered","agent_id":"df-d4-arc1","total":1}
+Nov 30 19:24:39 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:39.784147162-05:00","level":"INFO","msg":"agent spawned successfully","agent_id":"df-d4-arc1"}
+Nov 30 19:24:40 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:40.330724102-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:41 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:41.384390604-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:43 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:43.820166467-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:46 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:46.272461195-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:48 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:48.737030831-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:51 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:51.193743303-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:53 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:53.584984012-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:56 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:56.048496862-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:24:58 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:24:58.483814334-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:00 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:00.926562043-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:03.340204782-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:05.768596001-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:08 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:08.232294596-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:10 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:10.705488397-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:13 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:13.156592096-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:15 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:15.629612273-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:18 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:18.088368209-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:20 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:20.523676993-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:22 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:22.961013996-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:25 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:25.390520789-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:27.848553482-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:30 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:30.352993601-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:32 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:32.782708112-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:35 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:35.230017862-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:37.672463659-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:40 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:40.1335173-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:42 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:42.625681328-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:45 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:45.08049484-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:47 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:47.528967994-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:49 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:49.998169566-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:52 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:52.465020933-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:54.932777684-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:57 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:57.421492212-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:25:59 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:25:59.91266866-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:02 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:02.361479808-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:04 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:04.840616068-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:07 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:07.286828845-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:09 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:09.711610597-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:12 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:12.208252565-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:14 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:14.657070522-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:17 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:17.120581839-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:19 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:19.578840016-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:22 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:22.003432267-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:24 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:24.441588735-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.049873094-05:00","level":"INFO","msg":"TTL expired, destroying agent","agent_id":"df-d4-arc1","expires_at":"2026-11-30T19:25:39.783282555-05:00"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.050011152-05:00","level":"INFO","msg":"destroying agent","agent_id":"df-d4-arc1"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.308224938-05:00","level":"INFO","msg":"egress chain removed","agent_id":"df-d4-arc1"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.309447537-05:00","level":"INFO","msg":"agent cgroup subtree killed atomically (cgroup.kill)","agent_id":"df-d4-arc1","username":"bunker-df-d4-arc1","uid":1000,"slice":"/sys/fs/cgroup/user.slice/user-1000.slice"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.315707316-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1096649","user":"bunker-df-d4-arc1"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.32243776-05:00","level":"INFO","msg":"dockerd exited after SIGTERM","user":"bunker-df-d4-arc1"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.352223781-05:00","level":"INFO","msg":"archiving agent home before delete","agent_id":"df-d4-arc1","policy":"archive","home":"/home/bunker-df-d4-arc1","archive_dir":"/var/backups/bunker","home_bytes":261762969,"archive_budget":"10m0s","excluded":".local/share/docker"}
+Nov 30 19:26:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:26.944756984-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:29 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:29.346186243-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:31 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:31.738337851-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:34 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:34.126149409-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:36 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:36.518634321-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc1","error":"tools census: exit status 2"}
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.310202767-05:00","level":"INFO","msg":"agent home archived and verified","agent_id":"df-d4-arc1","policy":"archive","archive_path":"/var/backups/bunker/bunker-df-d4-arc1-20261201T002626Z.tar.gz"}
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.310342191-05:00","level":"INFO","msg":"archive prune: removing old archive beyond keep limit","dir":"/var/backups/bunker","file":"bunker-ae09bf71-20261129T095303Z.tar.gz","keep":20}
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.470969577-05:00","level":"INFO","msg":"archive prune removed old archives","archive_dir":"/var/backups/bunker","removed":1}
+Nov 30 19:26:37 bunker-drs-01 userdel[1097969]: delete user 'bunker-df-d4-arc1'
+Nov 30 19:26:37 bunker-drs-01 userdel[1097969]: delete 'bunker-df-d4-arc1' from group 'bunker-agents'
+Nov 30 19:26:37 bunker-drs-01 userdel[1097969]: removed group 'bunker-df-d4-arc1' owned by 'bunker-df-d4-arc1'
+Nov 30 19:26:37 bunker-drs-01 userdel[1097969]: removed shadow group 'bunker-df-d4-arc1' owned by 'bunker-df-d4-arc1'
+Nov 30 19:26:37 bunker-drs-01 userdel[1097969]: delete 'bunker-df-d4-arc1' from shadow group 'bunker-agents'
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.502593184-05:00","level":"INFO","msg":"apparmor profile removed","agent_id":"df-d4-arc1"}
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.502632026-05:00","level":"INFO","msg":"agent unregistered","agent_id":"df-d4-arc1","total":0}
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.50264022-05:00","level":"INFO","msg":"freed port range","agent_id":"df-d4-arc1"}
+Nov 30 19:26:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:37.503030837-05:00","level":"INFO","msg":"agent destroyed","agent_id":"df-d4-arc1"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881293593-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"validate"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881344511-05:00","level":"INFO","msg":"resolved safety preset","agent_id":"df-d4-arc2","preset":"open"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881364738-05:00","level":"INFO","msg":"resolved mount driver","agent_id":"df-d4-arc2","driver":"sshfs"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881414288-05:00","level":"INFO","msg":"resolved network isolation mode","agent_id":"df-d4-arc2","mode":"shared"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881431931-05:00","level":"INFO","msg":"resolved egress policy","agent_id":"df-d4-arc2","mode":"open"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881445025-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"capacity"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881460991-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"port-alloc"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.88148656-05:00","level":"INFO","msg":"allocated port range","agent_id":"df-d4-arc2","range":"30000-30049"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881504319-05:00","level":"INFO","msg":"spawning agent","agent_id":"df-d4-arc2"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881518573-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"user-create"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.881539484-05:00","level":"INFO","msg":"creating user","username":"bunker-df-d4-arc2","uid_candidate":0,"attempt":1}
+Nov 30 19:26:54 bunker-drs-01 useradd[1098069]: new group: name=bunker-df-d4-arc2, GID=1000
+Nov 30 19:26:54 bunker-drs-01 useradd[1098069]: new user: name=bunker-df-d4-arc2, UID=1000, GID=1000, home=/home/bunker-df-d4-arc2, shell=/bin/bash, from=none
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.895037937-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"uid-collision"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.898257948-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"isolation-provision"}
+Nov 30 19:26:54 bunker-drs-01 usermod[1098076]: add 'bunker-df-d4-arc2' to group 'bunker-agents'
+Nov 30 19:26:54 bunker-drs-01 usermod[1098076]: add 'bunker-df-d4-arc2' to shadow group 'bunker-agents'
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.904662638-05:00","level":"INFO","msg":"agent isolation group membership ensured","agent_id":"df-d4-arc2","group":"bunker-agents"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.911256089-05:00","level":"INFO","msg":"shared scratch ready","agent_id":"df-d4-arc2"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.91277429-05:00","level":"INFO","msg":"private /tmp instance ready","agent_id":"df-d4-arc2"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.912787461-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"keygen"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.912806122-05:00","level":"INFO","msg":"generating SSH keypair","keyfile":"/tmp/bunker-key-df-d4-arc2"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.916851407-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"authorized-keys"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.916863997-05:00","level":"INFO","msg":"setting up authorized_keys","user":"bunker-df-d4-arc2"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.919224369-05:00","level":"INFO","msg":"persisted SSH private key","path":"/etc/bunkerd/ssh/df-d4-arc2"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.919237673-05:00","level":"INFO","msg":"starting rootless dockerd","unit":"bunker-docker-df-d4-arc2","sock":"/run/bunker/df-d4-arc2/docker.sock"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.919242986-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"rootless-install"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.923478478-05:00","level":"INFO","msg":"installed rootlesskit apparmor profile","profile":"home.bunker-df-d4-arc2.bin.rootlesskit"}
+Nov 30 19:26:54 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:26:54.924309606-05:00","level":"INFO","msg":"installing rootless docker","user":"bunker-df-d4-arc2"}
+Nov 30 19:26:55 bunker-drs-01 su[1098123]: (to bunker-df-d4-arc2) root on none
+Nov 30 19:26:55 bunker-drs-01 su[1098123]: pam_unix(su-l:session): session opened for user bunker-df-d4-arc2(uid=1000) by (uid=0)
+Nov 30 19:26:55 bunker-drs-01 su[1098123]: pam_unix(su-l:session): session closed for user bunker-df-d4-arc2
+Nov 30 19:26:55 bunker-drs-01 su[1098132]: (to bunker-df-d4-arc2) root on none
+Nov 30 19:26:55 bunker-drs-01 su[1098132]: pam_unix(su-l:session): session opened for user bunker-df-d4-arc2(uid=1000) by (uid=0)
+Nov 30 19:27:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:03.074563422-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"dockerd-start"}
+Nov 30 19:27:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:03.102236187-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1098230","user":"bunker-df-d4-arc2"}
+Nov 30 19:27:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:03.102953831-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1098242","user":"bunker-df-d4-arc2"}
+Nov 30 19:27:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:03.103768283-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1098269","user":"bunker-df-d4-arc2"}
+Nov 30 19:27:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:03.104453539-05:00","level":"INFO","msg":"sending SIGTERM to dockerd","pid":"1098278","user":"bunker-df-d4-arc2"}
+Nov 30 19:27:04 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:04.181150233-05:00","level":"INFO","msg":"dockerd exited after SIGTERM","user":"bunker-df-d4-arc2"}
+Nov 30 19:27:04 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:04.409466552-05:00","level":"INFO","msg":"dockerd ready","user":"bunker-df-d4-arc2","sock":"/run/bunker/df-d4-arc2/docker.sock","elapsed":216000000}
+Nov 30 19:27:04 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:04.409493407-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"container-cap"}
+Nov 30 19:27:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:05.289229053-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"session-probe"}
+Nov 30 19:27:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:05.47582727-05:00","level":"INFO","msg":"session probe succeeded","agent_id":"df-d4-arc2","stage":"session-probe","attempts":1,"attempt_latencies_ms":[186],"per_attempt_budget_ms":10000,"concurrent_probes":1}
+Nov 30 19:27:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:05.475906787-05:00","level":"INFO","msg":"spawn entering stage","agent_id":"df-d4-arc2","stage":"register"}
+Nov 30 19:27:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:05.475933639-05:00","level":"INFO","msg":"agent registered","agent_id":"df-d4-arc2","total":1}
+Nov 30 19:27:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:05.476882497-05:00","level":"INFO","msg":"agent spawned successfully","agent_id":"df-d4-arc2"}
+Nov 30 19:27:06 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:06.028358005-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:07 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:07.08462267-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:09 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:09.536804143-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:11 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:11.990598001-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:14 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:14.420628249-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:16 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:16.872223518-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:19 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:19.324418205-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:21 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:21.764729241-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:24 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:24.209060701-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:26.672594905-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:29 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:29.13643013-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:31 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:31.589177039-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:34 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:34.053123415-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:36 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:36.532968958-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:38 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:38.948208584-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:41 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:41.394305394-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:43 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:43.848426438-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:46 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:46.30175948-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:48 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:48.764945385-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:51 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:51.23641229-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:53 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:53.721162528-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:56 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:56.164766245-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:27:58 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:27:58.611068735-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:01 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:01.064983062-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:03 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:03.580381774-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:06 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:06.088603359-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:08 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:08.51875936-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:11 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:11.002720575-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:13 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:13.437704863-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:15 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:15.893144388-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:18 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:18.35277049-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:20 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:20.821947618-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:23 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:23.286253222-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:25 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:25.745949227-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.04998394-05:00","level":"INFO","msg":"TTL expired, destroying agent","agent_id":"df-d4-arc2","expires_at":"2026-11-30T19:28:05.475888415-05:00"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.050114508-05:00","level":"INFO","msg":"destroying agent","agent_id":"df-d4-arc2"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.29329583-05:00","level":"INFO","msg":"egress chain removed","agent_id":"df-d4-arc2"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.294648005-05:00","level":"INFO","msg":"agent cgroup subtree killed atomically (cgroup.kill)","agent_id":"df-d4-arc2","username":"bunker-df-d4-arc2","uid":1000,"slice":"/sys/fs/cgroup/user.slice/user-1000.slice"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.300895104-05:00","level":"WARN","msg":"direct dockerd stop failed","unit":"bunker-docker-df-d4-arc2","error":"pgrep dockerd for user bunker-df-d4-arc2: exit status 1 (output: )"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.304321782-05:00","level":"WARN","msg":"systemctl stop failed (may not exist)","unit":"bunker-docker-df-d4-arc2","error":"exit status 1","output":"Failed to connect to user scope bus via local transport: $DBUS_SESSION_BUS_ADDRESS and $XDG_RUNTIME_DIR not defined (consider using --machine=<user>@.host --user to connect to bus of other user)\n"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.327415406-05:00","level":"ERROR","msg":"destroy refused: agent uid still owns live processes","username":"bunker-df-d4-arc2","uid":1000,"processes":1,"evidence":"1 live process(es) under uid 1000: pid 1098106: [systemd]"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.327803085-05:00","level":"WARN","msg":"destroy refused; recording refusal for reaper backoff","agent_id":"df-d4-arc2","status":"live_processes","attempts":1,"next_retry_in":"1m0s","error":"destroy refused: user bunker-df-d4-arc2 (uid 1000) still owns live processes that userdel -rf would orphan. 1 live process(es) under uid 1000: pid 1098106: [systemd]. These are operator processes bunker destroy does not kill (a previous destroy that orphaned them is exactly the failure this gate exists to prevent). The destroy path already stops the rootless-docker session's own services (dbus/pipewire and the systemd user manager) automatically — whatever remains was started by the agent's operator. Nothing was deleted; kill the processes and retry: bunker ssh bunker-df-d4-arc2 -- pkill -U 1000  (agent user bunker-df-d4-arc2 still exists, so this reaches the host) — or let the destroy kill them for you: bunker destroy <agent-id> --force (SIGTERM, then SIGKILL escalation; the home is still archived first)"}
+Nov 30 19:28:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:26.327818054-05:00","level":"ERROR","msg":"TTL reaper failed to destroy agent","agent_id":"df-d4-arc2","error":"destroy refused: user bunker-df-d4-arc2 (uid 1000) still owns live processes that userdel -rf would orphan. 1 live process(es) under uid 1000: pid 1098106: [systemd]. These are operator processes bunker destroy does not kill (a previous destroy that orphaned them is exactly the failure this gate exists to prevent). The destroy path already stops the rootless-docker session's own services (dbus/pipewire and the systemd user manager) automatically — whatever remains was started by the agent's operator. Nothing was deleted; kill the processes and retry: bunker ssh bunker-df-d4-arc2 -- pkill -U 1000  (agent user bunker-df-d4-arc2 still exists, so this reaches the host) — or let the destroy kill them for you: bunker destroy <agent-id> --force (SIGTERM, then SIGKILL escalation; the home is still archived first)"}
+Nov 30 19:28:28 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:28.299515124-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:30 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:30.723702213-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:33 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:33.166601843-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:35 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:35.628635313-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:38 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:38.034768432-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:40 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:40.517437225-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:42 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:42.984603108-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:45 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:45.474921862-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:47 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:47.940424831-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:50 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:50.392383667-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:52 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:52.861428993-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:55 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:55.373038489-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:28:57 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:28:57.856272858-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:00 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:00.34943019-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:02 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:02.896006875-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:05 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:05.337950792-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:07 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:07.844615319-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:10 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:10.333741476-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:12 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:12.816570629-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:15 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:15.284408107-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:17 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:17.768191005-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:20 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:20.236836702-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:22 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:22.688585441-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:25 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:25.122533454-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.049728664-05:00","level":"INFO","msg":"TTL expired, destroying agent","agent_id":"df-d4-arc2","expires_at":"2026-11-30T19:28:05.475888415-05:00"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.050147634-05:00","level":"INFO","msg":"destroying agent","agent_id":"df-d4-arc2"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.274171772-05:00","level":"INFO","msg":"egress chain removed","agent_id":"df-d4-arc2"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.274924305-05:00","level":"INFO","msg":"agent cgroup subtree killed atomically (cgroup.kill)","agent_id":"df-d4-arc2","username":"bunker-df-d4-arc2","uid":1000,"slice":"/sys/fs/cgroup/user.slice/user-1000.slice"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.281019665-05:00","level":"WARN","msg":"direct dockerd stop failed","unit":"bunker-docker-df-d4-arc2","error":"pgrep dockerd for user bunker-df-d4-arc2: exit status 1 (output: )"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.284210444-05:00","level":"WARN","msg":"systemctl stop failed (may not exist)","unit":"bunker-docker-df-d4-arc2","error":"exit status 1","output":"Failed to connect to user scope bus via local transport: $DBUS_SESSION_BUS_ADDRESS and $XDG_RUNTIME_DIR not defined (consider using --machine=<user>@.host --user to connect to bus of other user)\n"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.292981125-05:00","level":"INFO","msg":"killing lingering agent process","user":"bunker-df-d4-arc2","pid":"1099465"}
+Nov 30 19:29:26 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:26.582606795-05:00","level":"INFO","msg":"archiving agent home before delete","agent_id":"df-d4-arc2","policy":"archive","home":"/home/bunker-df-d4-arc2","archive_dir":"/var/backups/bunker","home_bytes":261762969,"archive_budget":"10m0s","excluded":".local/share/docker"}
+Nov 30 19:29:27 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:27.636553982-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:30 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:30.078449871-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:32 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:32.510062824-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:34 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:34.878683321-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.274670041-05:00","level":"WARN","msg":"live tools census failed","agent_id":"df-d4-arc2","error":"tools census: exit status 2"}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.656504296-05:00","level":"INFO","msg":"agent home archived and verified","agent_id":"df-d4-arc2","policy":"archive","archive_path":"/var/backups/bunker/bunker-df-d4-arc2-20261201T002926Z.tar.gz"}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.656618184-05:00","level":"INFO","msg":"archive prune: removing old archive beyond keep limit","dir":"/var/backups/bunker","file":"bunker-57f60e66-20261129T101957Z.tar.gz","keep":20}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.716596745-05:00","level":"INFO","msg":"archive prune removed old archives","archive_dir":"/var/backups/bunker","removed":1}
+Nov 30 19:29:37 bunker-drs-01 userdel[1100494]: delete user 'bunker-df-d4-arc2'
+Nov 30 19:29:37 bunker-drs-01 userdel[1100494]: delete 'bunker-df-d4-arc2' from group 'bunker-agents'
+Nov 30 19:29:37 bunker-drs-01 userdel[1100494]: removed group 'bunker-df-d4-arc2' owned by 'bunker-df-d4-arc2'
+Nov 30 19:29:37 bunker-drs-01 userdel[1100494]: removed shadow group 'bunker-df-d4-arc2' owned by 'bunker-df-d4-arc2'
+Nov 30 19:29:37 bunker-drs-01 userdel[1100494]: delete 'bunker-df-d4-arc2' from shadow group 'bunker-agents'
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.748762035-05:00","level":"INFO","msg":"apparmor profile removed","agent_id":"df-d4-arc2"}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.748829713-05:00","level":"INFO","msg":"agent unregistered","agent_id":"df-d4-arc2","total":0}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.748838738-05:00","level":"INFO","msg":"freed port range","agent_id":"df-d4-arc2"}
+Nov 30 19:29:37 bunker-drs-01 bunkerd[12670]: {"time":"2026-11-30T19:29:37.749160585-05:00","level":"INFO","msg":"agent destroyed","agent_id":"df-d4-arc2"}
