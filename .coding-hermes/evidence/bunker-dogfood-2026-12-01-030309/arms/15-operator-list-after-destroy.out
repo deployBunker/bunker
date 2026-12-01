@@ -1,0 +1,10 @@
+
+══════════ Agents ══════════
+
+  Agent ID       Status     Disk Used      Max File Size  Created                   Public URL
+  ────────       ──────     ─────────      ─────────────  ───────                   ──────────
+  100b5cf9       running    6.4 GB         —              2026-11-30T22:12:32-05:00 (no URL)
+    └ net: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+
+Total: 1 agents (server: drs-op)
+Disk Used is the agent's measured usage; Max File Size (per-file cap — not a total-disk quota)

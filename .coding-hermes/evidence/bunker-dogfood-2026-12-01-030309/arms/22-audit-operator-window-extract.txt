@@ -1,0 +1,21 @@
+  2026-12-01T03:16:00.295108407Z master                 OperatorCreate                                ok             operator df-op-1201 created role=operator agent_id= expires=2026-12-01T05:16:00Z (token shown once, only its sha256 stored)
+  2026-12-01T03:16:00.704287858Z op:df-op-1201          ServerInfo                                    permission_denied ServerInfo
+  2026-12-01T03:17:26.316918231Z op:df-op-1201          ListAgents                                    ok             ListAgents
+  2026-12-01T03:17:26.573362943Z op:df-op-1201          ServerInfo                                    permission_denied ServerInfo
+  2026-12-01T03:17:26.832837413Z op:df-op-1201          QueryAudit                                    permission_denied QueryAudit
+  2026-12-01T03:17:27.10098605Z  op:df-op-1201          OperatorCreate                                permission_denied OperatorCreate
+  2026-12-01T03:17:27.351068818Z op:df-op-1201          OperatorList                                  permission_denied OperatorList
+  2026-12-01T03:17:27.600892759Z op:df-op-1201          ServerInfo                                    permission_denied ServerInfo
+  2026-12-01T03:17:29.840690081Z op:df-op-1201          GetSpawnProgress                              permission_denied GetSpawnProgress
+  2026-12-01T03:17:36.875581946Z op:df-op-1201          SpawnAgent                                    ok             SpawnAgent
+  2026-12-01T03:17:36.955278324Z op:df-op-1201          GetAgentKey                                   ok             GetAgentKey
+  2026-12-01T03:17:37.31998685Z  op:df-op-1201          command                            df-op-1201a ok             uname -srm
+  2026-12-01T03:17:37.320172944Z op:df-op-1201          ExecAgent                          df-op-1201a ok             ExecAgent agent_id=df-op-1201a
+  2026-12-01T03:17:37.691122959Z op:df-op-1201          GetAgent                           df-op-1201a ok             GetAgent agent_id=df-op-1201a
+  2026-12-01T03:17:37.947485022Z op:df-op-1201          AgentMetrics                       df-op-1201a ok             AgentMetrics agent_id=df-op-1201a
+  2026-12-01T03:17:38.204991803Z op:df-op-1201          HeartbeatAgent                     df-op-1201a ok             HeartbeatAgent agent_id=df-op-1201a
+  2026-12-01T03:17:38.463038593Z op:df-op-1201          ListAgents                                    ok             ListAgents
+  2026-12-01T03:17:38.716067463Z op:df-op-1201          AgentMetrics                       df-op-1201a ok             AgentMetrics agent_id=df-op-1201a
+  2026-12-01T03:17:50.530562501Z op:df-op-1201          DestroyAgent                       df-op-1201a ok             DestroyAgent agent_id=df-op-1201a
+  2026-12-01T03:17:50.806553917Z op:df-op-1201          ListAgents                                    ok             ListAgents
+  2026-12-01T03:17:51.057669865Z op:df-op-1201          GetAgent                           df-op-1201a not_found      GetAgent agent_id=df-op-1201a

@@ -584,3 +584,27 @@ Recipes that worked first try: `bunker env set df31 ABC=x --server srv`, then
 (the env file of agent B is unreadable by agent A: `0700` directories), so a
 secret set for one agent is safe from the others.
 
+## Operator RBAC / scoped identities (verified live 2026-12-01 on bunker-drs-01 v0.4.0, CLI HEAD 40c7eaa; docs/dogfood/2026-12-01-operator-rbac.md, diagnostics §35)
+
+`bunker operator create <name> --role operator` makes a scoped credential that
+can drive agent lifecycle and nothing else. The RBAC split is honest — the run
+verified spawn/exec/info/metrics/heartbeat/destroy work under the operator
+token and `ServerInfo` / `QueryAudit` / `OperatorCreate` / `OperatorList` are
+refused with `permission_denied`, all hash-chained into the audit chain under
+`op:<name>`. Three first-mile realities to know before you promise any of it to
+a teammate:
+
+- The operator CANNOT register its own server alias with `bunker connect` until
+  DF-BUNKER-136 lands — the connect verb makes the denied `ServerInfo` call. The
+  workaround nobody should have to do by hand: clone the existing server block,
+  rename it, swap `token:` to the operator credential, keep `cert_pin`.
+- Every operator spawn carries one `GetSpawnProgress … permission_denied`
+  beside the success (DF-BUNKER-137) and shows generic progress lines without
+  the daemon's stage names. The spawn itself completes.
+- `bunker status --server <operator alias>` reports `OFFLINE` rc=0 on the
+  `ServerInfo` refusal (and after the identity is revoked) while `bunker list`
+  exits 1 — check `list` before believing an OFFLINE banner (DF-BUNKER-138).
+- Deleting the identity (`operator delete`) is immediate: the same alias used
+  seconds later fails with `unauthenticated: invalid token`.
+
+

@@ -1,0 +1,3 @@
+Destroying agent df-op-1201a (home 248.0 MB; archiving before delete, deadline 12m0s)…
+Agent df-op-1201a destroyed.
+Removed local SSH key /home/kara/.hermes/cache/scratch/[REDACTED]/home/keys/df-op-1201a

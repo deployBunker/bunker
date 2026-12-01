@@ -1,0 +1,1 @@
+bunker: query audit on drs-op: permission_denied: role "operator" is not permitted to call /bunker.v1.Bunkerd/QueryAudit: operator management or system configuration requires the admin role

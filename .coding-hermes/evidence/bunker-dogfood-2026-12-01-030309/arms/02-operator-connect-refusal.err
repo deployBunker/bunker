@@ -1,0 +1,1 @@
+bunker: connect to https://100.79.98.66:10001: permission_denied: role "operator" is not permitted to call /bunker.v1.Bunkerd/ServerInfo: operator management or system configuration requires the admin role

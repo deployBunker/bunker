@@ -1573,3 +1573,44 @@ silently (arm4). The positive control (set → exec / --script / sync run /
 restart persistence) passes end to end in ~12 s (arm1, arm3 re-run at tip
 1d742f0c after the sibling landed c8fe7a0d mid-fire).
 
+## 35. Dogfood run 2026-12-01 — the operator / RBAC surface (read this before provisioning an operator identity, before promising one “operator” role a teammate can register, or before trusting `bunker status` to tell a scoped identity from an outage)
+
+Two design facts explain everything a scoped identity hits on this walk. First,
+operator credentials ride the same validation path as every other credential
+(README:494) but the CLI's *connect* verb needs `ServerInfo`, and `ServerInfo`
+stays host-level admin-only — so the product that just created an operator
+credential is the product that refuses the only CLI verb able to turn that
+credential into a registered session. The token-create output says “put it in
+the operator's own env (BUNKER_TOKEN) or a server entry”; BUNKER_TOKEN does not
+help, because connect IS the call. This is why the only real path a teammate has
+on 0.4.0 is to hand-write a server block (clone the host entry, rename it, keep
+the `cert_pin`, swap in the operator token) — exactly what this run did, and
+what DF-BUNKER-136 asks the product to fix.
+
+Second, the spawn pipeline is one RPC and one *progress* RPC (`GetSpawnProgress`)
+that the operator role does not own. The RBAC denial is correct behavior on its
+own face — the allow-list is honest — but on every operator spawn the audit
+chain gets a `GetSpawnProgress … permission_denied` line sitting next to the
+success. The operator's progress readout loses the daemon's stage names while
+the audit trail records a confusing “denied” beside a spawn that worked
+(DF-BUNKER-137).
+
+What an operator with a scoped identity CAN do, verified live
+(`bunker-drs-01` v0.4.0, CLI HEAD `40c7eaa`): spawn, exec, info, metrics,
+heartbeat, destroy — and audit the rest from the master seat. The denial rows
+are hash-chained with the operator identity (`op:<name>`), which is what makes
+the RBAC story trustworthy even while the CLI's first mile is broken: read the
+denials via `audit list` from the master token, not by re-running the refused
+verb.
+
+Read `bunker status` with care on this surface: a permission-denied or
+already-revoked operator token renders as `Status: OFFLINE` with `rc=0`
+(DF-BUNKER-138). The same server answered `bunker list` with `rc=1` in the same
+minute. Until that lands, treat an OFFLINE reading under a scoped token as “
+the credential, not the host”: check `bunker list`, or read the master seat's
+audit.
+
+The one thing this walk leaves open by design is `bunker status`'s
+“unreachable host” arm — that shape belongs to GAP-037 / DF-BUNKER-43 /
+DF-BUNKER-64; no new row is minted for it here.
+

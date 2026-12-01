@@ -1,0 +1,6 @@
+operator df-op-1201 created (role=operator)
+[REDACTED]
+# expires_at: 2026-12-01T05:16:00Z (ttl_seconds: 7200)
+
+# The token above is shown EXACTLY ONCE — the daemon stores only its SHA-256 hash.
+# Put it in the operator's own env (BUNKER_TOKEN) or a server entry in ~/.bunker/config.yaml.

@@ -1,0 +1,11 @@
+# The two-arm config workaround the CLI leaves a real operator with.
+# In $BUNKER_HOME/config.yaml (XDG on this build), the operator alias has no
+# CLI path; this is the hand-edit the run performed:
+    drs-op:
+        name: drs-op
+        url: https://100.79.98.66:10001
+        token: <OPERATOR_TOKEN_FROM_operator_create>
+        tls_insecure: false
+        tls_mode: self-signed
+        cert_pin: <SAME_PIN_AS_THE_EXISTING_dr-01_ENTRY>
+        cert_pin_set_at: "<PIN_SET_AT>"

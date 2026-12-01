@@ -1,0 +1,1 @@
+bunker: create operator: permission_denied: role "operator" is not permitted to call /bunker.v1.Bunkerd/OperatorCreate: operator management or system configuration requires the admin role

@@ -1,0 +1,94 @@
+  TS                             Caller                 Method                             Agent      Outcome        Summary
+  ────────────────────────────── ────────────────────── ────────────────────────────────── ────────── ────────────── ───────
+  2026-12-01T00:28:23.302350465Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:25.754460548Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:28.302848151Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:30.737617859Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:33.169826496Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:35.644910931Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:38.041069544Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:40.524906065Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:42.999120641Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:45.47904734Z  master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:47.946967411Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:50.409810071Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:52.877751495Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:55.381798712Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:28:57.870457216Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:00.364287735Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:02.899731515Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:05.353022972Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:07.858723834Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:10.34130633Z  master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:12.832003808Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:15.30351315Z  master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:17.78259989Z  master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:20.255370804Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:22.70311186Z  master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:25.126445018Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:27.64134534Z  master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:30.083037397Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:32.514262492Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:34.883195542Z master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:37.2786791Z   master                 GetAgent                           df-d4-arc2 ok             GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:39.564441488Z master                 GetAgent                           df-d4-arc2 not_found      GetAgent agent_id=df-d4-arc2
+  2026-12-01T00:29:57.168090917Z master                 ListAgents                                    ok             ListAgents
+  2026-12-01T00:38:14.624454785Z master                 ServerInfo                                    ok             ServerInfo
+  2026-12-01T00:38:16.860324596Z master                 GetSpawnProgress                              ok             GetSpawnProgress
+  2026-12-01T00:38:25.087797451Z master                 SpawnAgent                                    ok             SpawnAgent
+  2026-12-01T00:38:25.167739669Z master                 GetAgentKey                                   ok             GetAgentKey
+  2026-12-01T00:44:09.628404799Z master                 GetAgent                           df-d4-census ok             GetAgent agent_id=df-d4-census
+  2026-12-01T00:44:11.859570545Z master                 command                            df-d4-census ok             sh -c for t in toolsd rg git jq gopls; do
+  if command -v "$t" >/dev/null 2>&1; then
+    v=""
+    for flag in --version version; do
+      v=$("$t" $flag 2>/dev/null | head -n 1)
+      if [ -n "$v" ]; then break; fi
+    done
+    printf '%s\tpresent\t%s\n' "$t" "$v"
+  else
+    printf '%s\tabsent\t\n' "$t"
+  fi
+done
+  2026-12-01T00:44:11.860159166Z master                 ExecAgent                          df-d4-census ok             ExecAgent agent_id=df-d4-census
+  2026-12-01T00:47:18.259789816Z master                 ListAgents                                    ok             ListAgents
+  2026-12-01T00:57:08.869707236Z master                 ServerInfo                                    ok             ServerInfo
+  2026-12-01T00:57:08.961195406Z master                 ServerMetrics                                 ok             ServerMetrics
+  2026-12-01T03:09:19.888399523Z master                 ListAgents                                    ok             ListAgents
+  2026-12-01T03:09:32.121887411Z master                 ServerMetrics                                 ok             ServerMetrics
+  2026-12-01T03:11:03.918358815Z master                 ListAgents                                    ok             ListAgents
+  2026-12-01T03:12:03.442539661Z master                 ServerInfo                                    ok             ServerInfo
+  2026-12-01T03:12:03.52266628Z  master                 ServerMetrics                                 ok             ServerMetrics
+  2026-12-01T03:12:03.909962596Z master                 ListAgents                                    ok             ListAgents
+  2026-12-01T03:12:16.521949081Z master                 SpawnAgent                                    internal       SpawnAgent
+  2026-12-01T03:12:32.131769913Z master                 SpawnAgent                                    ok             SpawnAgent
+  2026-12-01T03:12:32.211698536Z master                 GetAgentKey                                   ok             GetAgentKey
+  2026-12-01T03:13:28.488344041Z master                 command                            100b5cf9   ok             sh -c ps aux | grep -c qa-run; ls /root/qa-task-router 2>/dev/null | head -5
+  2026-12-01T03:13:28.488483418Z master                 ExecAgent                          100b5cf9   ok             ExecAgent agent_id=100b5cf9
+  2026-12-01T03:15:03.200406369Z master                 ServerInfo                                    ok             ServerInfo
+  2026-12-01T03:15:03.281141856Z master                 ServerMetrics                                 ok             ServerMetrics
+  2026-12-01T03:15:08.832365843Z master                 OperatorList                                  ok             OperatorList
+  2026-12-01T03:16:00.295108407Z master                 OperatorCreate                                ok             operator df-op-1201 created role=operator agent_id= expires=2026-12-01T05:16:00Z (token shown once, only its sha256 stored)
+  2026-12-01T03:16:00.295233107Z master                 OperatorCreate                                ok             OperatorCreate
+  2026-12-01T03:16:00.704287858Z op:df-op-1201          ServerInfo                                    permission_denied ServerInfo
+  2026-12-01T03:16:00.957212119Z master                 OperatorList                                  ok             OperatorList
+  2026-12-01T03:17:26.316918231Z op:df-op-1201          ListAgents                                    ok             ListAgents
+  2026-12-01T03:17:26.573362943Z op:df-op-1201          ServerInfo                                    permission_denied ServerInfo
+  2026-12-01T03:17:26.832837413Z op:df-op-1201          QueryAudit                                    permission_denied QueryAudit
+  2026-12-01T03:17:27.10098605Z  op:df-op-1201          OperatorCreate                                permission_denied OperatorCreate
+  2026-12-01T03:17:27.351068818Z op:df-op-1201          OperatorList                                  permission_denied OperatorList
+  2026-12-01T03:17:27.600892759Z op:df-op-1201          ServerInfo                                    permission_denied ServerInfo
+  2026-12-01T03:17:29.840690081Z op:df-op-1201          GetSpawnProgress                              permission_denied GetSpawnProgress
+  2026-12-01T03:17:36.875581946Z op:df-op-1201          SpawnAgent                                    ok             SpawnAgent
+  2026-12-01T03:17:36.955278324Z op:df-op-1201          GetAgentKey                                   ok             GetAgentKey
+  2026-12-01T03:17:37.31998685Z  op:df-op-1201          command                            df-op-1201a ok             uname -srm
+  2026-12-01T03:17:37.320172944Z op:df-op-1201          ExecAgent                          df-op-1201a ok             ExecAgent agent_id=df-op-1201a
+  2026-12-01T03:17:37.691122959Z op:df-op-1201          GetAgent                           df-op-1201a ok             GetAgent agent_id=df-op-1201a
+  2026-12-01T03:17:37.947485022Z op:df-op-1201          AgentMetrics                       df-op-1201a ok             AgentMetrics agent_id=df-op-1201a
+  2026-12-01T03:17:38.204991803Z op:df-op-1201          HeartbeatAgent                     df-op-1201a ok             HeartbeatAgent agent_id=df-op-1201a
+  2026-12-01T03:17:38.463038593Z op:df-op-1201          ListAgents                                    ok             ListAgents
+  2026-12-01T03:17:38.716067463Z op:df-op-1201          AgentMetrics                       df-op-1201a ok             AgentMetrics agent_id=df-op-1201a
+  2026-12-01T03:17:50.530562501Z op:df-op-1201          DestroyAgent                       df-op-1201a ok             DestroyAgent agent_id=df-op-1201a
+  2026-12-01T03:17:50.806553917Z op:df-op-1201          ListAgents                                    ok             ListAgents
+  2026-12-01T03:17:51.057669865Z op:df-op-1201          GetAgent                           df-op-1201a not_found      GetAgent agent_id=df-op-1201a
+Total: 80 records
