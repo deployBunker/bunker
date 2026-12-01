@@ -1,0 +1,51 @@
+{
+  "tick": "bunker-foreman-2026-12-01-16-11-29",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "created_at": "2026-12-01T11:40:00-05:00",
+  "mode": "serial-resume",
+  "resumes_wave": "bunker-foreman-2026-12-01-13-11-57",
+  "slots": 1,
+  "slot_reason": "slots = max(1, min(6, nproc=16 - ceil(loadavg=24.52)=25)) = 1 -> SERIAL PATH (box loaded); WAVE_BUDGET=12 not binding; wave floor = 1",
+  "block": {
+    "block_drive_id": "SURF-021",
+    "resume_reason": "last tick's audit event (tick bunker-foreman-2026-12-01-13-11-57) names block SURF-021 with ready rows; RESUME FIRST rule"
+  },
+  "rows": [
+    {
+      "id": "SURF-020",
+      "title": "persistent project dev box: no persist/no-expiry marking exists (SURF-010 AC3 residual)",
+      "status_at_dispatch": "in_progress",
+      "worktree": "/home/kara/worktrees/bunker-SURF-020",
+      "branch": "wt/SURF-020",
+      "base": "origin/main",
+      "base_sha": "189605d9",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-13-11-57/brief-SURF-020.txt",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "gitreins_task": "SURF-020 (pre-existing, in_progress)",
+      "dispatch": "planned-this-tick",
+      "prior_attempt": "tick 13-11-57 dispatch failed 4x with 'Gateway did not answer session.create' (OPS-011)"
+    },
+    {
+      "id": "SURF-016",
+      "status": "complete-last-tick",
+      "commit": "dc9afa57",
+      "judge": "37087cbf PASS (+ task-complete re-grade 76d8f8e4 PASS)"
+    },
+    {
+      "id": "README-008",
+      "status": "staged-parked",
+      "worktree": "/home/kara/worktrees/bunker-README-008",
+      "branch": "wt/README-008",
+      "base_sha": "189605d9",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-13-11-57/brief-README-008.txt",
+      "gitreins_task": "README-008 (in_progress)",
+      "dispatch": "deferred-to-next-tick (slots=1 serial; SURF-020 has priority)"
+    }
+  ],
+  "seam_analysis": {
+    "note": "SURF-020 (internal/agent+CLI+docs/renewal.md) and README-008 (README.md) disjoint; SURF-015 held (shares spawn --help/docs with SURF-020) until SURF-020 merges"
+  },
+  "canonical_clean_at_dispatch": "HEAD=21805d0b origin/main=21805d0b, porcelain clean, census 0 writers, ORIG_HEAD=189605d9 classified stale (ff merge 08:55:56, 3 later commits, no op-dir)"
+}

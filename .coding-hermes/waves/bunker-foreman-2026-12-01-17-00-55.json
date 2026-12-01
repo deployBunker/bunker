@@ -1,0 +1,34 @@
+{
+  "tick": "bunker-foreman-2026-12-01-17-00-55",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "created_at": "2026-12-01T12:35:00-05:00",
+  "finished_at": "2026-12-01T13:40:00-05:00",
+  "mode": "serial-resume (foreman-direct after dead dispatch)",
+  "resumes_wave": "bunker-foreman-2026-12-01-16-11-29",
+  "slots": 1,
+  "slot_reason": "slots = max(1, min(6, nproc=16 - ceil(loadavg=33.56)=34)) = 1 -> SERIAL PATH (box loaded); WAVE_BUDGET=12 not binding; wave floor = 1",
+  "block": {
+    "block_drive_id": "SURF-021",
+    "resume_reason": "last tick's wave manifest (bunker-foreman-2026-12-01-16-11-29) names block SURF-021 with SURF-020 in_progress; RESUME FIRST rule"
+  },
+  "rows": [
+    {
+      "id": "SURF-020",
+      "status": "in_progress (product landed; live-host arm open in SURF-022)",
+      "worktree": "/home/kara/worktrees/bunker-SURF-020",
+      "branch": "wt/SURF-020",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-foreman-2026-12-01-17-00-55/brief-SURF-020.txt",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "dispatch_attempts": 1,
+      "dispatch_outcome": "dead — gateway 'did not answer session.create' (0 api calls), OPS-011 state.db writer-mutex starvation; finished foreman-direct in the inherited worktree",
+      "product_commit": "f1965f7a067dcdc50160d40b826b3b164664e822",
+      "judge": "a3aefeda PASS (tier-1 PASSED, tier-2 PASS, pass_class=judged, graded tip f1965f7a)"
+    }
+  ],
+  "seam_analysis": {
+    "note": "single worker slot (slots=1). README-008 (README.md) and SURF-015 (spawn --help/docs seam) stay parked for the next tick."
+  },
+  "canonical_clean_at_dispatch": "HEAD=4d2e532f origin/main=4d2e532f (ff after TRIAGE-004), porcelain = one inherited wave manifest (prior tick's crash artifact, preserved as inherited), census: 6 user-systemd sleep 999999 orphans with cwd under */internal/tunnel (observation, not writers), ORIG_HEAD=189605d9 bare marker from the 08:55 ff-merge (stale, no operation dir)"
+}
