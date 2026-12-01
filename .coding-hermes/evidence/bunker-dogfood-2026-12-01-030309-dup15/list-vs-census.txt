@@ -1,0 +1,36 @@
+2026-12-01T03:16:32-05:00
+== status --server bunker-las-03 ==
+── bunker-las-03 ──
+  Hostname: bunker-las-03
+  URL:      https://100.69.3.13:10001
+  Version:  0.2.1
+  Status:   ONLINE
+  Uptime:   19d 10h 43m
+  Agents:   0/8
+  /tmp:     HOST-SHARED — agent sessions see the host /tmp
+
+  ╔══════════════════════════════════════════════════════════╗
+  ║  ⚠  WARNING: Private /tmp is NOT active on this host.           ║
+  ║  Agent exec sessions share the host /tmp; the README's        ║
+  ║  'Private /tmp per agent' promise does not hold here.         ║
+  ╚══════════════════════════════════════════════════════════╝
+  Reason:   the pam_namespace drop-in configuration is missing
+  Net mode: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+  Egress:   open, allowlist, none
+  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries (4 registered agents)
+  CPU:      5.1%
+  Memory:   2.4 GB / 31.1 GB
+  Disk:     ! 84% (185.8 GB/220.6 GB)
+  Docker:   4 containers
+== list --server bunker-las-03 --status all ==
+bunker: reading server "bunker-las-03"
+No agents found.
+rc=0
+== list --server bunker-las-03 ==
+bunker: reading server "bunker-las-03"
+No agents found.
+rc=0
+== list --server bunker-las-03 --status stopped ==
+bunker: reading server "bunker-las-03"
+No agents found.
+rc=0

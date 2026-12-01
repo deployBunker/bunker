@@ -1,0 +1,33 @@
+agent.log turn_context lines for tick label (authoritative dispatch census):
+stamp=2026-12-01 00:27:37 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=kimi-k3
+stamp=2026-12-01 00:45:08 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=~moonshotai/kimi-latest
+stamp=2026-12-01 01:51:03 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=cline-pass/kimi-k3
+stamp=2026-12-01 02:17:08 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=kimi-k3
+stamp=2026-12-01 02:28:43 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=~moonshotai/kimi-latest
+stamp=2026-12-01 02:54:15 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=cline-pass/kimi-k3
+stamp=2026-11-30 22:03:21 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=openai/gpt-5.6-terra
+stamp=2026-11-30 22:30:38 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=deepseek-flash
+stamp=2026-11-30 22:50:20 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=cline-pass/kimi-k3
+stamp=2026-11-30 22:58:51 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=kimi-k3
+stamp=2026-11-30 23:18:49 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=~moonshotai/kimi-latest
+stamp=2026-11-30 23:33:27 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=cline-pass/kimi-k3
+stamp=2026-11-30 23:45:41 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=kimi-k3
+stamp=2026-11-30 23:57:01 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=~moonshotai/kimi-latest
+stamp=2026-12-01 00:12:49 session=6dd66221-854d-4108-837b-d1d29e7995f8 model=cline-pass/kimi-k3
+
+count:
+15
+
+gateway.log matches:
+/home/kara/.hermes/logs/gateway.log:0
+/home/kara/.hermes/logs/gateway.log.1:0
+/home/kara/.hermes/logs/gateway.log.2:0
+/home/kara/.hermes/logs/gateway.log.2.gz:0
+/home/kara/.hermes/logs/gateway.log.3:0
+/home/kara/.hermes/logs/gateway.log.3.gz:0
+
+log entries naming delivery 13/14/15:
+0
+evidence dirs dup13/dup14:
+ls: cannot access '.coding-hermes/evidence/*dup13*': No such file or directory
+ls: cannot access '.coding-hermes/evidence/*dup14*': No such file or directory

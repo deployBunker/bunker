@@ -1,0 +1,20 @@
+date: 2026-12-01T03:18:41-05:00
+binary: /home/kara/deployBunker/bunker/bunker (2026-11-29 05:16:40.153091339 -0500, 20970317 bytes, reports bunker 0.4.0)
+
+== 1) bunker list --server bunker-las-03 (cold=first call this session) ==
+No agents found.
+WALL=0.63 MAXRSS_KB=17136 rc=0
+== 2) bunker status --server bunker-las-03 (warm) ==
+  Agents:   0/8
+  Residue:  0 orphan users, 0 orphan homes, 0 orphan keys, 0 stale linger entries (4 registered agents)
+WALL=0.48 MAXRSS_KB=16628 rc=0
+== 3) bunker status (active server, warm) ==
+  Agents:   0/8
+WALL=0.51 MAXRSS_KB=16824 rc=0
+== 4) bunker status --all (7 registered servers, 3 unreachable) ==
+bunker: tls-config-contradictory: server "hermes-fleet-01": server info: unavailable: refusing to dial https://100.122.57.93:10001: tls-config-contradictory: server "hermes-fleet-01" has an unusable cert_pin: want 64 hex characters (sha256), got 62 — re-pin with: bunker connect --tls self-signed --accept-cert https://100.122.57.93:10001
+Command exited with non-zero status 2
+WALL=5.01 MAXRSS_KB=20852 rc=2
+== 5) bunker registry list (local-file verb, non-root) ==
+Command exited with non-zero status 1
+WALL=0.00 MAXRSS_KB=14668 rc=1

@@ -1,0 +1,70 @@
+== board blob vs workdir ==
+4493b883b183ab5e22b7039a3bafb749010fdf9d
+2c865e8c2305028ec9a0123b6a46891b86dd169d
+7e5cc20155247e0907ac0f114a5cbbfb1470770e
+cc52f6d672ab738316c1edfbdc67c15924f98a2d
+== rows / distinct ids / dupes ==
+1025
+1025
+== status tally (slurp) ==
+[
+  {
+    "status": "blocked",
+    "n": 3
+  },
+  {
+    "status": "closed",
+    "n": 1
+  },
+  {
+    "status": "complete",
+    "n": 779
+  },
+  {
+    "status": "completed",
+    "n": 1
+  },
+  {
+    "status": "done",
+    "n": 25
+  },
+  {
+    "status": "in_progress",
+    "n": 3
+  },
+  {
+    "status": "pending",
+    "n": 212
+  },
+  {
+    "status": "review",
+    "n": 1
+  }
+]
+== events rows ==
+1973
+== events legacy classes ==
+      1 1
+      1 10
+      1 100
+      1 1000
+      1 1001
+      1 1002
+      1 1003
+      1 1004
+      1 1005
+      1 1006
+== DF rows for this tick ==
+DF-BUNKER-136	pending	prio=P2	ac=739	worktree=null	branch=null
+DF-BUNKER-137	pending	prio=P3	ac=582	worktree=null	branch=null
+DF-BUNKER-138	pending	prio=P3	ac=530	worktree=null	branch=null
+DF-BUNKER-139	pending	prio=P2	ac=910	worktree=null	branch=null
+== validate ==
+RESULT: OK (1006 warning(s))
+== events rows ==
+1973
+== rows with no id field ==
+450
+== duplicate STRING ids (count>1) ==
+== duplicate NUMERIC ids ==
+1211

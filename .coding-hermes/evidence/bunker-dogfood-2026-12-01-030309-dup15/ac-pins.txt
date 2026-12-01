@@ -1,0 +1,21 @@
+== AC pins at HEAD 78bb5cc7 ==
+-- internal/auth/rbac.go:50/56/72/76/97
+// agentLifecycleProcedures is the set of Bunkerd procedures an
+var agentLifecycleProcedures = map[string]bool{
+// adminOnlyProcedures names the surfaces an operator-role caller is told
+var adminOnlyProcedures = map[string]bool{
+	return "procedure is outside the operator role's allowed surface"
+-- GetSpawnProgress under internal/auth (expect none)
+0
+-- internal/cli/status.go dial bound
+156:const statusDialTimeout = 5 * time.Second
+-- internal/cli/list.go dial bound
+31:	listDialTimeout = 3 * time.Second
+-- README anchor
+492:#### Operators and RBAC (GAP-130)
+
+== DF-BUNKER-137 dead pointer re-check ==
+audit-operator-window.txt
+-- committed artefacts that DO exist:
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309/arms/17-master-audit-operator-window.out
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309/arms/22-audit-operator-window-extract.txt

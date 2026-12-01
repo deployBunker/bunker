@@ -1,0 +1,42 @@
+== battery manifest (pointer) ==
+{"schema":"qa-evidence-manifest/1","tick":"qa-20261201T063127Z","project":"bunker","target":"/home/kara/deployBunker/bunker","source":"/home/kara/deployBunker/bunker/.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/battery-launch.jsonl","evidence":"evidence.jsonl","evidence_sha256":"f0fb8000f666a326a192f032999c19bb53e68753099a49adab634a2f80f1e7ea","evidence_rows":29,"evidence_bytes":26911,"copy_refreshed":false,"logs_present":true,"created_at":"2026-12-01T06:31:45Z","harness":"bunker-qa.sh"}
+
+== evidence ledger ==
+f0fb8000f666a326a192f032999c19bb53e68753099a49adab634a2f80f1e7ea  /home/kara/.hermes/qa/evidence/bunker/qa-20261201T063127Z/evidence.jsonl
+29
+== status tally in ledger's own unit ==
+[
+  {
+    "status": "FAIL",
+    "n": 7
+  },
+  {
+    "status": "INFO",
+    "n": 2
+  },
+  {
+    "status": "N/A",
+    "n": 2
+  },
+  {
+    "status": "OK",
+    "n": 14
+  },
+  {
+    "status": "SKIPPED",
+    "n": 2
+  },
+  {
+    "status": "UNVERIFIED",
+    "n": 1
+  },
+  {
+    "status": "WARN",
+    "n": 1
+  }
+]
+== binding rows ==
+target-binding	OK	target=<unset> runner=<unset> repo=bunker identity_source=origin-remote remote=git@github.com:deployBunker/bunker.git head=53399d7a0fc011174caf82d612453a602edfcbc0 evidence_project=bunker
+fresh-install	OK	go: downloading github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822; no artifact expected for [go build ./...] — a compile/dependency-install leg ships code, not binaries (set QA_EXPECTED_
+upgrade	FAIL	previous release bunker-shim-tools==0.2.0 would not install (tag v0.2.0): rc=1 cmd=[pip install bunker-shim-tools==0.2.0] — ERROR: Could not find a version that satisfies the requirement bunker-shim-t
+collect	OK	agent=98c6b1f4 (bunker-mvp) — pulled=25 agent_lines=25 evidence row(s), merge-deduped by ts; evidence dir: /home/kara/.hermes/qa/evidence/bunker/qa-20261201T063127Z; evidence OUTSIDE the checkout: /ho

@@ -1,0 +1,45 @@
+== parity ==
+78bb5cc7e75c7a77fa00f48e2b47cc45ffa14d6e
+78bb5cc7e75c7a77fa00f48e2b47cc45ffa14d6e
+0	0
+== status ==
+ M .coding-hermes/board/events.jsonl
+ M .coding-hermes/board/tasks.jsonl
+?? .coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup15/
+== product allowlist diff 53399d7a..HEAD ==
+== all paths changed since graded tree ==
+.coding-hermes/board/events.jsonl
+.coding-hermes/board/tasks.jsonl
+.coding-hermes/dogfood-log.md
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/INDEX.md
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/ac-pins.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/battery-launch.jsonl
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/battery-launch.jsonl.meta
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/battery-launch.jsonl.synced-98c6b1f4
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/census.json
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/dispatch-census.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/product-delta.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/sibling-writer.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup11/tick-row.json
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/INDEX.md
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/ac-pins.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/board-census.json
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/dispatch-census.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/install-coverage.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/performance.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/project.json
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/sibling-agent.txt
+.coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup12/tree.txt
+.coding-hermes/waves/bunker-foreman-2026-12-01-05-13-20.json
+.coding-hermes/waves/bunker-foreman-2026-12-01-06-54-43.json
+.gitreins/tasks.yaml
+docs/investigation/surf-019-persistent-container-spike.md
+== last commits ==
+78bb5cc7 2026-12-01 02:57:31  merge: SURF-019 spike — persistent agent container recommendation (foreman-direct, dead dispatch disclosed)
+a026712e 2026-12-01 02:57:08  board: wave manifest + row updates + audits for tick bunker-foreman-2026-12-01-06-54-43
+5121cb4e 2026-12-01 02:42:50  docs: SURF-019 spike — persistent agent container recommendation: finish container-mode
+89e5554c 2026-12-01 02:13:17  dogfood: delivery 12 records-only receipt on an already-failed tick
+abaf1bb0 2026-12-01 01:49:24  dogfood: delivery 11 install battery on SURF-013 product delta
+c870d773 2026-12-01 01:46:40  board: foreman tick event bunker-foreman-2026-12-01-05-13-20 (block SURF-019/SURF-021, wave manifest, SURF-013 landed)
+00fc9c4d 2026-12-01 01:45:14  chore(board): close SURF-013, record wave manifest (tick bunker-foreman-2026-12-01-05-13-20)
+53399d7a 2026-12-01 01:03:28  chore(board): harvest stranded board rows from tick bunker-dogfood-2026-12-01-03-03-09 (SCHED-GAP-17041)
