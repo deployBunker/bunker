@@ -1,0 +1,12 @@
+f1e2ccef7781c8bf4b4390fca029efbddf8c282d 2026-11-30 23:26:32 -0500
+board(SURF-021): close mcp<2 pin + shim-test target; foreman tick bunker-foreman-2026-12-01-03-03-08
+
+Paths:
+.coding-hermes/board/events.jsonl
+.coding-hermes/board/tasks.jsonl
+.coding-hermes/waves/bunker-foreman-2026-12-01-03-03-08.json
+.gitreins/tasks.yaml
+
+Board at this tip: tasks.jsonl 1024 rows, events.jsonl 1961 rows, duplicate task ids none.
+DF-BUNKER-136/137/138 still pending, worktree=null, branch=null.
+SURF-021 complete (worktree exists, branch wt/SURF-021) — sibling's close, not this fire's work.

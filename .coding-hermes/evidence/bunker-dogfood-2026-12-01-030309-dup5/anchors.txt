@@ -1,0 +1,8 @@
+internal/auth/rbac.go:56-70  agentLifecycleProcedures (operators allowed)
+internal/auth/rbac.go:76-86  adminOnlyProcedures (operators denied)
+internal/auth/rbac.go:97     fallback denial text
+git grep -n GetSpawnProgress HEAD -- internal/auth/rbac.go -> no match, rc=1
+
+internal/cli/status.go:156   statusDialTimeout = 5 * time.Second
+internal/cli/list.go:31      listDialTimeout = 3 * time.Second
+README.md:492                #### Operators and RBAC (GAP-130)

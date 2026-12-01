@@ -1,0 +1,10 @@
+battery: ~/.hermes/qa/evidence/bunker/qa-20261130T235022Z
+manifest: schema=qa-evidence-manifest/1 tick=qa-20261130T235022Z project=bunker
+manifest: evidence_rows=28 evidence_bytes=26146
+manifest: evidence_sha256=a9913be9e1d2b9ede4c13096eb168ef8287fafb47386588b08063db09b6f31e6
+manifest: created_at=2026-11-30T23:52:56Z harness=bunker-qa.sh
+target-binding: head=be640713b57615dc1c5557d07d1d574952d42df8 remote=git@github.com:deployBunker/bunker.git
+launch: agent=0fcbbbbb server=dedi-2 ttl=4h cpu=4.0
+cells: fresh-install OK; upgrade OK (previous release v0.2.0 -> HEAD reinstall clean)
+transport 2026-12-01T04:25Z: bunker list --server dedi-2 --status all -> rc=0 "No agents found."
+harness 2026-12-01T04:25Z: server bunker-mvp; bunkerd=active docker=yes act=no uidmap=yes

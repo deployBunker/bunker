@@ -1,0 +1,9 @@
+## main...origin/main
+ M .coding-hermes/board/events.jsonl
+ M .coding-hermes/board/tasks.jsonl
+ M .gitreins/tasks.yaml
+?? .coding-hermes/waves/bunker-foreman-2026-12-01-03-03-08.json
+
+Ownership: concurrent bunker foreman edits plus its untracked wave manifest.
+This dogfood fire wrote no board row, no `.gitreins` file and no wave file;
+all four paths above were left byte-untouched.

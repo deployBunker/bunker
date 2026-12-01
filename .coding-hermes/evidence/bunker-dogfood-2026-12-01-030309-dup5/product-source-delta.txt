@@ -1,0 +1,12 @@
+git diff --name-only be640713..HEAD -- cmd internal proto go.mod go.sum e2e
+(empty)
+
+git diff --name-only b9b73189..be640713 -- cmd internal proto go.mod go.sum e2e
+(empty)
+
+git diff --name-only be640713..HEAD -- . ':(exclude).coding-hermes'
+Makefile
+docs/dogfood/2026-12-01-operator-rbac.md
+docs/dogfood/diagnostics.md
+pyproject.toml
+skills/bunker-usage/SKILL.md

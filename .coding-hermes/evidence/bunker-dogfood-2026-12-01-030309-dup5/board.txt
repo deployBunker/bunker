@@ -1,0 +1,14 @@
+tasks.jsonl: 1024 rows
+tasks.jsonl duplicate ids: (none)
+events.jsonl: 1959 rows
+
+DF-BUNKER-136	pending	worktree=null	branch=null	acceptance_criteria_chars=739
+DF-BUNKER-137	pending	worktree=null	branch=null	acceptance_criteria_chars=582
+DF-BUNKER-138	pending	worktree=null	branch=null	acceptance_criteria_chars=530
+
+events:
+1 DF-BUNKER-136 task_created
+1 DF-BUNKER-137 task_created
+1 DF-BUNKER-137 audit
+1 DF-BUNKER-138 task_created
+1 DF-BUNKER-138 audit
