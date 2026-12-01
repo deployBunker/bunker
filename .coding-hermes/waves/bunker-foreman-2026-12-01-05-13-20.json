@@ -1,0 +1,31 @@
+{
+  "tick": "bunker-foreman-2026-12-01-05-13-20",
+  "project": "bunker",
+  "block": "SURF-019/SURF-021 (surface/image-spec family)",
+  "mode": "serial",
+  "slots": 1,
+  "slots_reason": "load1 16.43 on 16 cores -> max(1, min(6, 16-17)) = 1; wave budget 12 but box loaded, so serial per the size law",
+  "worker_dispatch": "BLOCKED - gateway session.create dead, HTTP 402 wallet-empty class (fresh 402 2026-12-01 00:55:00 local; worker pid 3782706 exit 1 'Gateway did not answer session.create'); COS plan review also failed 2x ('Gateway connection failed; no local fallback') -> plan-unreviewed stamp",
+  "execution": "foreman-direct in worktree (documented fallback, disclosed)",
+  "rows": [
+    {
+      "id": "SURF-013",
+      "title": "agent image stock userland lacks a C compiler (CGO builds fail)",
+      "worktree": "/home/kara/worktrees/bunker-SURF-013",
+      "branch": "wt/SURF-013",
+      "base_sha": "3cc401c6e9fad61f07f8868ff8a4d9bf8d484a1d",
+      "impl_commit": "8fbbe3a720a34836e51ac67b825e8a2a6b575cad",
+      "merge": "ff-only into main, pushed 3cc401c6..8fbbe3a7",
+      "gitreins_task": "SURF-013",
+      "verdict_run": "565a7e7a",
+      "verdict_graded_commit": "53399d7a0fc011174caf82d612453a602edfcbc0",
+      "verdict": "COMPLETE / passed=true",
+      "gates": "go build ./... && go vet ./... OK; go test ./internal/imagespec/ ok; go test ./internal/cli/ ok (59s); gofmt clean; named row tests PASS",
+      "status": "complete"
+    }
+  ],
+  "premise_correction": "python3 (StockToolchainPackages, DF-BUNKER-80) and ripgrep (AgentToolPackages, TOOLS-B2) were already delivered at HEAD; the live defect was the missing C compiler -> build-essential",
+  "owned_residue": "this manifest + board/tasks.yaml bookkeeping commit",
+  "deferred": "live CGO-build-on-host arm (owner-gated, SURF-002 precedent); SURF-002 live e2e battery still outstanding from the 11-30 handoff",
+  "sibling_context": "dogfood lane pushed board-harvest 53399d7a mid-tick (CI green); judged envelope is that tip, impl 8fbbe3a7 is its ancestor"
+}
