@@ -1,0 +1,50 @@
+{
+  "tick": "bunker-foreman-2026-12-01-06-54-43",
+  "project": "bunker",
+  "repo": "deployBunker/bunker",
+  "block": "SURF (SURF-019/SURF-021 family — resume per last tick handoff)",
+  "mode": "wave",
+  "slots_calc": "nproc=16, load1=10.68 -> max(1, min(6, 16-11)) = 5; WAVE_BUDGET=12; wave_size=min(independent ready rows, slots)=3",
+  "worker_model": "glm-5.3-flash",
+  "worker_provider": "zai-glm",
+  "model_authority": "lane prompt AUTHORITATIVE (glm-5.3-flash @ zai-glm for every worker)",
+  "base_sha": "89e5554c (origin/main at dispatch; sibling dogfood receipt 89e5554c landed mid-tick, no seam overlap)",
+  "foreman_session": "a3ff42f3-a9c5-4dfe-80dc-459541462724",
+  "rows": [
+    {
+      "id": "SURF-014",
+      "title": "bulk transfer must not go through the sshfs mount (0.05 MB/s vs 7.3 MB/s bunker cp)",
+      "worktree": "/home/kara/worktrees/bunker-SURF-014",
+      "branch": "wt/SURF-014",
+      "brief": "/tmp/brief-SURF-014.txt",
+      "seam": "internal/config/config.go flag + internal/fsclient routing + docs",
+      "gitreins_task": "SURF-014"
+    },
+    {
+      "id": "SURF-019",
+      "title": "SPIKE: persistent agent container (container-mode vs nspawn vs rootless podman)",
+      "worktree": "/home/kara/worktrees/bunker-SURF-019",
+      "branch": "wt/SURF-019",
+      "brief": "/tmp/brief-SURF-019.txt",
+      "seam": "docs/investigation decision doc only",
+      "gitreins_task": "SURF-019"
+    },
+    {
+      "id": "SURF-020",
+      "title": "persist/no-expiry marking (SURF-010 AC3 residual)",
+      "worktree": "/home/kara/worktrees/bunker-SURF-020",
+      "branch": "wt/SURF-020",
+      "brief": "/tmp/brief-SURF-020.txt",
+      "seam": "internal/agent ttl/lifecycle + cmd/bunker flag + internal/registry list + docs/renewal.md",
+      "gitreins_task": "SURF-020"
+    }
+  ],
+  "held_rows": [
+    {"id": "SURF-016", "reason": "budget config rides internal/config (SpawnRequestTimeout/timeout.go) — same file seam as SURF-014's config flag; refill candidate after SURF-014 merges"},
+    {"id": "SURF-015", "reason": "premise unverified: seeding-from-checkout path not locatable in-repo (procbuild/fleet/scripts greps negative); seam cannot be proven disjoint — needs premise re-verification before dispatch"},
+    {"id": "SURF-002", "reason": "repo-side socket lifecycle landed (f3ba0361); outstanding arm is the live bunker-mvp e2e battery — owner-gated live-host per lane precedent (SURF-002/SURF-013)"},
+    {"id": "SURF-010", "reason": "landed-but-unclosed (c8fe7a0d in origin/main, task_completed event 11-30 23:14); row status still in_progress — closes AFTER SURF-020 (its AC3 residual) lands"}
+  ],
+  "cos_review": "spawned in parallel with the wave per never-stall rule; ruling applied at merge decision points; on spawn failure -> plan-unreviewed stamp (last tick precedent)",
+  "worker_dispatch_context": "last tick gateway session.create was dead (HTTP 402 wallet-empty); this tick re-probes via the COS spawn + workers; dead-dispatch diagnosis path armed per bunker-foreman skill"
+}
