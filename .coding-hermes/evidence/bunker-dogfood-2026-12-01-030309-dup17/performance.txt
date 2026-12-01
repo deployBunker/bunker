@@ -1,0 +1,13 @@
+Performance: read-only verbs re-timed on the unchanged product tree
+binary: /home/kara/.local/bin/bunker  version: bunker 0.3.0  (built 2026-11-11T12:33:23Z)
+--- status --server bunker-las-03 ---
+rc=0 wall=1.13 s maxrss=16568 KB
+--- list --server bunker-las-03 --status all ---
+bunker: reading server "bunker-las-03"
+rc=0 wall=0.38 s maxrss=16624 KB
+--- list --status all (default server) ---
+bunker: reading server "bunker-las-03"
+rc=0 wall=0.42 s maxrss=16684 KB
+Cold/warm: each verb was a single cold invocation after a fresh shell (binary in page cache).
+All three land in 0.4-1.1 s wall with ~16 MB maxrss: nothing a user would notice.
+No profile warranted; no PERF row filed. Existing PERF-022 spawn numbers (9-12.7 s) stand and were not re-timed.

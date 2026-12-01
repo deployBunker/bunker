@@ -1,0 +1,14 @@
+AC pins re-derived at HEAD 84805e5adc225466d2125286d1bf1887ea76f352
+--- DF-BUNKER-136/137/138/139 pins ---
+156:const statusDialTimeout = 5 * time.Second
+31:	listDialTimeout = 3 * time.Second
+README RBAC heading: 492:#### Operators and RBAC (GAP-130)
+GetSpawnProgress hits in internal/auth/rbac.go: 0
+88:// operatorDeniedReason classifies a procedure for an operator-role caller:
+90:func operatorDeniedReason(procedure string) string {
+119:		why := operatorDeniedReason(procedure)
+--- DF-BUNKER-139 mechanism anchors ---
+680:func (s *bunkerdService) ListAgents(ctx context.Context, req *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error) {
+452:func (m *AgentManager) countRegistered() int {
+464:		for _, rec := range m.registry.Live() {
+Drift: none observed for the four pending DF-BUNKER rows.

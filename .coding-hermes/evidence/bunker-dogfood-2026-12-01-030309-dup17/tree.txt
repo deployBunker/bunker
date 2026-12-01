@@ -1,0 +1,11 @@
+git status --porcelain at receipt time:
+ M .gitreins/tasks.yaml
+?? .coding-hermes/evidence/bunker-dogfood-2026-12-01-030309-dup17/
+---
+HEAD 84805e5adc225466d2125286d1bf1887ea76f352 / origin/main 84805e5adc225466d2125286d1bf1887ea76f352
+rev-list --left-right --count HEAD...origin/main : 0	0
+log --oneline -4:
+84805e5a merge SURF-019 rework v2 (ledger-corrected spike)
+2bfb1902 SURF-019 rework v2: correct work-item statuses to ledger truth
+fc12c5dd dogfood: delivery 16 records-only receipt on failed tick
+9efab288 dogfood: delivery 15 — census/list divergence on bunker-las-03, row DF-BUNKER-139

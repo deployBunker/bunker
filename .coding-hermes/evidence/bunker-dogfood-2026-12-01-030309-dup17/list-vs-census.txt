@@ -1,0 +1,5 @@
+DF-BUNKER-139 premise re-verified read-only at HEAD (no row touched, no fix attempted)
+status --server bunker-las-03 : Agents: 0/8 ... (4 registered agents)
+list   --server bunker-las-03 --status all : No agents found.
+list   --status all (default server resolves to bunker-las-03 per the CLI banner) : No agents found.
+Divergence still live; identical mechanism to the filed row, so this fire files no duplicate row.
