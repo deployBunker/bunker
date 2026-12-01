@@ -1,0 +1,7 @@
+checked_at: 2026-12-01T04:59:52Z
+head: a8d2d8f4a126f7feaae33ede5da46c8b49d8ecb5
+origin/main: a8d2d8f4a126f7feaae33ede5da46c8b49d8ecb5
+rev_list_left_right_count: 0 0
+fetch: origin fetched immediately before this census (rc=0)
+worktree: ## main...origin/main  (no file lines; clean apart from the evidence dir created by this fire)
+note: parity and census both taken at the same tip; the tick row is still status=running.

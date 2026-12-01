@@ -1,0 +1,11 @@
+tasks.jsonl rows=1024 distinct_ids=1024 duplicates={} status_counts={'complete': 777, 'pending': 215, 'review': 1, 'done': 25, 'in_progress': 1, 'blocked': 3, 'completed': 1, 'closed': 1}
+tasks idless_rows=0
+events.jsonl rows=1962 distinct_ids=1924 duplicate_ids={'1211': 2} idless_rows=37
+DF-BUNKER-136: task_rows=1 statuses=['pending'] events=1 event_types=['task_created']
+DF-BUNKER-137: task_rows=1 statuses=['pending'] events=2 event_types=['task_created', 'audit']
+DF-BUNKER-138: task_rows=1 statuses=['pending'] events=2 event_types=['task_created', 'audit']
+row_text_mentions_audit-operator-window.txt=True
+row_text_mentions_17-master-audit-operator-window.out=False
+row_text_mentions_22-audit-operator-window-extract.txt=False
+row_text_GetSpawnProgress=True
+ac_anchor_hits={"rbac_lifecycle_table": {"hits": 3, "first": "HEAD:internal/auth/rbac.go:50:// agentLifecycleProcedures is the set of Bunkerd procedures an"}, "rbac_admin_table": {"hits": 3, "first": "HEAD:internal/auth/rbac.go:72:// adminOnlyProcedures names the surfaces an operator-role caller is told"}, "rbac_fallback_denial": {"hits": 1, "first": "HEAD:internal/auth/rbac.go:97:\treturn \"procedure is outside the operator role's allowed surface\""}, "GetSpawnProgress_in_rbac": {"hits": 0, "first": null}, "statusDialTimeout": {"hits": 4, "first": "HEAD:internal/cli/status.go:140:// statusDialTimeout bounds the TCP CONNECT phase on the status path only."}, "listDialTimeout": {"hits": 6, "first": "HEAD:internal/cli/list.go:23:\t// listDialTimeout bounds the TCP CONNECT phase on the list path only."}, "readme_gap130": {"hits": 2, "first": "HEAD:README.md:492:#### Operators and RBAC (GAP-130)"}}

@@ -1,0 +1,11 @@
+# Product-source delta for the install battery's coverage boundary
+
+battery target-binding head (from ~/.hermes/qa/evidence/bunker/qa-20261130T235022Z/evidence.jsonl row 1):
+  be640713b57615dc1c5557d07d1d574952d42df8
+
+command:
+  git -C /home/kara/deployBunker/bunker diff --name-only be640713b57615dc1c5557d07d1d574952d42df8..HEAD -- cmd internal proto go.mod go.sum e2e
+
+result (2026-12-01, HEAD a8d2d8f4): EMPTY (no product source under those allowlisted paths changed since the battery's graded tree).
+
+Non-product records-only delta since be640713 (seen in the full tree diff): board files, dogfood log + its evidence dirs, .gitreins/tasks.yaml, waves manifest, Makefile, pyproject.toml, docs/dogfood record artifacts, skills/bunker-usage/SKILL.md. No Go product source.
