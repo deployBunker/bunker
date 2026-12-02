@@ -91,6 +91,12 @@ base sha to prove which tree the agent received. The agent's tree mirrors the
 CONTROL checkout, not origin; see docs/integration.md, "Seeding an agent from
 the local checkout".
 
+**Status: these seed-freshness steps are a MANUAL OPERATOR PROCEDURE (SURF-023 arm (b)).** Bunker does
+NOT automate the fetch/prune or origin/main validation — run them verbatim before seeding:
+  git fetch --prune origin
+  git rev-list --left-right --count origin/main...HEAD   # must be 0\\t0
+  git rev-parse HEAD                                      # quoted base sha
+
 --ttl is validated locally, before the RPC: an invalid value (e.g. 6x)
 fails fast with the accepted format and no "Creating agent..." progress
 line. Accepted format is <digits><unit>, unit h, m, or d: 6h, 90m, 7d.

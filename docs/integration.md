@@ -760,6 +760,16 @@ later "the agent's tree is stale" question has an exact answer. The stale-seed
 check is that recorded base sha compared against `origin/main` before seeding:
 if they differ, re-fetch and re-bundle.
 
+**Status: MANUAL OPERATOR PROCEDURE (SURF-023 arm (b)).** Bunker does NOT
+automate the steps below; they are the operator's responsibility before seeding.
+Run them verbatim on the control checkout (the machine running `bunker`) and
+quote the resulting base sha in the seed report:
+
+    git fetch --prune origin
+    git rev-parse --abbrev-ref HEAD
+    git rev-list --left-right --count origin/main...HEAD
+    git rev-parse HEAD                                    # base sha (must equal origin/main)
+
 ## 7. Resource limits & networking knobs (per spawn)
 
 | Knob | Default | Notes |
