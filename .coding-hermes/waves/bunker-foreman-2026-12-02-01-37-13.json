@@ -1,0 +1,72 @@
+{
+  "tick": "bunker-foreman-2026-12-02-01-37-13",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "created_at": "2026-12-02T01:37:13-05:00",
+  "mode": "delegation fallback after 3 gateway session.create failures (2 rows: 1 premise collision, 1 delegated implementation; serial gates)",
+  "slots": 6,
+  "slot_reason": "slots = max(1, min(6, nproc=16 - ceil(loadavg=9.28)=10)) = 6; WAVE_BUDGET=12 not binding",
+  "wave_size": 2,
+  "actual_worker_dispatches": 0,
+  "actual_delegated_workers": 1,
+  "wave_size_reason": "SURF block had exactly one dispatchable code row (SURF-023); PERF-026 was the inherited in_progress wave row with a clean zero-commit worktree and already-started GitReins lifecycle (foreman clause 17). SURF-002/SURF-022 are live-host or verification-only and are not worker-dispatchable.",
+  "dispatch_failure": {
+    "class": "gateway session.create response-path outage (OPS-011 class)",
+    "evidence": "three background hermes chat dispatches exited 1 with 'Gateway did not answer session.create' after 210s, 138s, 210s; /health returned 200; agent.log shows 'ws response send failed ... method=session.create' continuously 18:35:15Z-21:00:53Z; hermes -z probe returned 'Gateway connection failed; no local fallback'.",
+    "fallback": "documented third fallback: session delegate_task (sa-0-a3083672), model glm-5.3-flash, 3024s, then foreman re-ran every gate rather than trusting the subagent report."
+  },
+  "block": {
+    "block_drive_id": "SURF-023",
+    "resume_reason": "RESUME FIRST: last board event 2026-12-01 19:57 named the SURF block; latest DuckBrain handoff /handoff/bunker/foreman/2026-12-01T1825Z names SURF-022 live probe plus README-008 (now closed); SURF-023 was created immediately after and its GitReins task was already in_progress"
+  },
+  "rows": [
+    {
+      "id": "SURF-023",
+      "status_at_manifest": "pending -> in_progress at dispatch",
+      "worktree": "/home/kara/worktrees/bunker-SURF-023",
+      "branch": "wt/SURF-023",
+      "base": "origin/main @ 88ad35ba",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-02-01-37-13/brief-SURF-023.txt",
+      "seam": ["docs/integration.md", "internal/cli/spawn.go (spawn help)"],
+      "gitreins": "SURF-023 in_progress (pre-created by previous tick; verified task get)",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "outcome": "PREMISE COLLISION: commit c7ea9a39 (2026-12-01 19:28:13 -0500, authored before this tick started) already contains the exact arm (b) manual-operator-procedure block in docs/integration.md and internal/cli/spawn.go; build/vet re-verified by the foreman at the fresh worktree. Worktree has zero commits; no reimplementation. This row needs lifecycle close, not a worker."
+    },
+    {
+      "id": "PERF-026",
+      "status_at_manifest": "in_progress (inherited wave row; zero-commit worktree fast-forwarded to origin/main this tick)",
+      "worktree": "/home/kara/worktrees/bunker-PERF-026",
+      "branch": "wt/PERF-026",
+      "base": "origin/main @ 88ad35ba (ff from f59e7c52)",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-02-01-37-13/brief-PERF-026.txt",
+      "seam": ["internal/cli/deploy.go", "deploy tests/benchmark"],
+      "gitreins": "PERF-026 in_progress (pre-created by previous tick; verified task get)",
+      "worker_model": "Qwen/Qwen3.8-Flash",
+      "worker_provider": "commandcode",
+      "outcome": "DELIVERED by delegated session, not the configured worker: commit 0da73c9a (3 files, +597/-109) merged ff into main; foreman re-ran worktree gates and merged-tree gates; follow-up 1878e168 fixed the judge's single errcheck finding on the new test's deferred stream.Close(). Full go test ./... green (45 packages, 0 FAIL). Tier-1 judge PASS; tier-2 evaluator returned INCOMPLETE/degraded because the 9router kimi lane answered 503 (subscription overage cap reached), so pass_class=degraded must be disclosed."
+    }
+  ],
+  "seam_analysis": {
+    "independent": true,
+    "note": "No depends_on edges. SURF-023 touches docs/integration.md and spawn help text; PERF-026 touches internal/cli/deploy.go and its tests/benchmark. Disjoint code files."
+  },
+  "held_rows": {
+    "SURF-002": "repo-side landed f3ba0361; live e2e-full-battery VERIFY-PASS remains deferred per COS ruling; not worker-dispatchable",
+    "SURF-022": "live-host gated: needs a deployed daemon containing f1965f7a + 6h wall between spawn and check; cannot complete inside one tick",
+    "INT-CI-100": "CI root-suite remains red on run 46781300375 (head c7ea9a39); build-and-test green; local merged-tree gate green; row annotated with fresh evidence, no duplicate row filed",
+    "INT-CI-093 / INT-CI-087": "foreign GitReins package ownership / deferred; not bunker code",
+    "PERF-006 / INFRA-ACCESS-001": "deferred live-host rows",
+    "QA-BUNKER-*": "bunker-qa lane ownership"
+  },
+  "ci_health": {
+    "repo": "deployBunker/bunker",
+    "run_id": 46781300375,
+    "conclusion": "failure",
+    "head": "c7ea9a39",
+    "failed_job": "root-suite",
+    "note": "All other jobs green (build-and-test, changes, gitreins-guard, unit-tests, regression). Local merged-tree gate on 0da73c9a/1878e168: build 0, vet 0, go test -count=1 ./... 45 packages PASS. INT-CI-100 updated rather than duplicated."
+  },
+  "ownership": "root-operation-gate gate_violations=0 against git@github.com:deployBunker/bunker.git; porcelain clean 0 paths before selection and before worktree creation; HEAD=origin/main=88ad35ba at start; exact-cwd census 0 live writers. .git/ORIG_HEAD=6e617cdc (mtime 14:45:56, pre-fast-forward commit of the completed wt/SURF-015 merge) had no operation directory and was followed by ordinary commits; recorded as stale clause-8 marker residue, not a barrier.",
+  "plan_review": "COS/kanban plane: boardctl direction reports no open initiatives (initiatives=[]); no active initiative card exists to cite for these rows. Plan executed from the lane's block-drive selection and the previous wave manifest; plan-review status disclosed as no-card/no-COS-object available rather than fabricated."
+}
