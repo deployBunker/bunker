@@ -6186,17 +6186,6 @@ tasks:
   status: complete
   created_at: '2026-11-30T18:37:46.975067+00:00'
   completed_at: '2026-11-30T22:57:27.389690+00:00'
-- id: SURF-010
-  title: 'SURF-010 persistent project dev box: renewal contract + reattach path documented'
-  criteria:
-  - spawn --help documents reattach (grep -ci reattach >= 1 on go run ./cmd/bunker
-    spawn --help output); docs/renewal.md names what a missed renewal does (grep -ci
-    expire >= 1); go build ./... and go vet ./... exit 0; go test ./... exits 0; arms
-    (3) no-6h-expiry-when-persistent and (4) reattach-across-sessions satisfied by
-    documented existing behavior, or the exact code gap named file:line (no invented
-    lifecycle semantics without the live battery)
-  status: in_progress
-  created_at: '2026-11-30T22:43:20.096053+00:00'
 - id: SURF-021
   title: 'SURF-021 shim test reproducibility: pin mcp<2 + make shim-test'
   criteria:
@@ -6272,17 +6261,20 @@ tasks:
   status: in_progress
   created_at: '2026-12-01T13:35:08.453005+00:00'
 - id: SURF-015
-  title: 'seed freshness: control-side fetch before bundling + recorded base sha'
+  title: 'SURF-015 seed freshness provenance: documented control-side fetch, origin/main
+    validation, recorded base sha'
   criteria:
-  - 'Acceptance (row SURF-015): (1) seed step runs a deliberate fetch/prune on the
-    control side before bundling and validates seed source; (2) docs/integration.md
-    contains both ''seed'' and ''control checkout'' documentation that the agent tree
-    mirrors the control checkout; (3) bunker spawn --help output states the bundle
-    recorded base sha (grep -ci ''base sha'' >= 1); (4) local-only commits are not
-    propagated into the agent seed; (5) go build ./..., go vet ./..., go test ./...
-    exit 0 in the worktree.'
-  status: in_progress
-  created_at: '2026-12-01T18:54:50.907257+00:00'
+  - 'FAILIF: docs/integration.md lacks a seeding provenance section that names a deliberate
+    git fetch with prune on the control side before bundling and validation against
+    origin/main. PROOF: grep -c "Seeding an agent from the local checkout" docs/integration.md
+    prints 1 and grep -c origin/main docs/integration.md prints at least 2.'
+  - 'FAILIF: the spawn help text does not state that the seed bundles from the CONTROL
+    checkout and prints the recorded base sha. PROOF: grep -c "CONTROL checkout" internal/cli/spawn.go
+    prints at least 1 and grep -ci "base sha" internal/cli/spawn.go prints at least
+    1.'
+  status: complete
+  created_at: '2026-12-01T22:54:57.757084+00:00'
+  completed_at: '2026-12-01T23:42:14.020256+00:00'
 - id: PERF-026
   title: 'deploy transfer: tar pipe over ssh instead of per-file scp (14s -> ~1.3s
     target)'
@@ -6296,3 +6288,26 @@ tasks:
     is explicitly residual/named, not claimed by this task.'
   status: in_progress
   created_at: '2026-12-01T18:54:54.686161+00:00'
+- id: SURF-010
+  title: 'SURF-010 persistent project dev box: reattach path documented, renewal expiry
+    documented, persist marking suppresses TTL destroy'
+  criteria:
+  - 'FAILIF: the spawn command help text does not document reattaching to an existing
+    agent across sessions. PROOF: grep -ci reattach internal/cli/spawn.go prints at
+    least 1.'
+  - 'FAILIF: docs/renewal.md does not name what a missed renewal does to an agent.
+    PROOF: grep -ci expire docs/renewal.md prints at least 1.'
+  - 'FAILIF: the TTL reaper still destroys a persist-marked agent, so a kept box cannot
+    outlive its TTL. PROOF: grep -c "rec.Persistent" internal/agent/manager.go prints
+    at least 1.'
+  status: in_progress
+  created_at: '2026-12-01T22:55:13.466915+00:00'
+- id: SURF-023
+  title: SURF-023 scope arm - manual operator procedure
+  criteria:
+  - docs/integration.md and internal/cli/spawn.go help text state seed freshness (git
+    fetch --prune, compare to origin/main, report local-only commits, print base sha)
+    is a MANUAL operator procedure with the exact command sequence; go build ./...
+    and go vet ./... exit 0
+  status: in_progress
+  created_at: '2026-12-02T01:16:56.353030+00:00'

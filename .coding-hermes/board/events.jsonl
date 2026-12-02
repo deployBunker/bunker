@@ -2001,3 +2001,4 @@
 {"id":1795277313244535975,"timestamp":"2026-12-01 23:40:47.602178","event_type":"task_completed","task_id":"SURF-015","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"7c4b995a\"}"}
 {"id":1795277313244535976,"timestamp":"2026-12-01 23:40:47.692042","event_type":"task_completed","task_id":"SURF-010","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"15d2bb76\"}"}
 {"id":1795277313244535977,"timestamp":"2026-12-02 00:03:56.041358","event_type":"task_created","task_id":"SURF-023","actor":"foreman","tick_number":null,"detail":"{\"id\":\"SURF-023\",\"status\":\"pending\"}"}
+{"id":1795277313244535978,"timestamp":"2026-12-02 01:16:39.193236","event_type":"task_completed","task_id":"SURF-020","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"a3aefeda\"}"}
