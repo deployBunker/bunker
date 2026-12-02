@@ -679,7 +679,7 @@ func TestDeployCommand_TarPipeInvocationCarriesIdentitiesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tar stream was never recorded: %v", err)
 	}
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 	tr := tar.NewReader(stream)
 	sawFile := false
 	for {
