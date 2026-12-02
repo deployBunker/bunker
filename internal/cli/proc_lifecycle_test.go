@@ -382,14 +382,14 @@ func TestCpCommand_SIGTERMReapsSCPChild(t *testing.T) {
 	waitForGone(t, "the scp grandchild", scpGrandchildPID, 5*time.Second)
 }
 
-// TestDeployCommand_SIGTERMReapsSCPChild is the GAP-084 acceptance test for
-// `bunker deploy`, the recursive twin of `bunker cp`: same two long-lived
-// children (scp -r, then the chown ssh) and the same requirement — a SIGTERM
-// must end them instead of leaving the recursive transfer running with no CLI
-// attached.
-func TestDeployCommand_SIGTERMReapsSCPChild(t *testing.T) {
+// TestDeployCommand_SIGTERMReapsTarPipeChild is the GAP-084 acceptance test
+// for `bunker deploy`: the long-lived children changed with PERF-026 — the
+// recursive scp -r became a tar-pipe ssh that receives the archive, then the
+// chown ssh — but the requirement is the same: a SIGTERM must end them
+// instead of leaving the transfer running with no CLI attached.
+func TestDeployCommand_SIGTERMReapsTarPipeChild(t *testing.T) {
 	h := newProcTestHarness(t)
-	scpPIDFile, scpGrandchildPIDFile := writeFakeChildBinary(t, h.binDir, "scp")
+	sshPIDFile, sshGrandchildPIDFile := writeFakeChildBinary(t, h.binDir, "ssh")
 
 	local := filepath.Join(h.tmp, "payload-dir")
 	if err := os.MkdirAll(local, 0o755); err != nil {
@@ -400,20 +400,20 @@ func TestDeployCommand_SIGTERMReapsSCPChild(t *testing.T) {
 	}
 
 	cli := h.startCLI(t, "deploy", local, procTestAgentID+":/tmp/payload-dir")
-	scpPID, scpGrandchildPID := 0, 0
-	t.Cleanup(reapFixture(cli, &scpPID, &scpGrandchildPID))
+	sshPID, sshGrandchildPID := 0, 0
+	t.Cleanup(reapFixture(cli, &sshPID, &sshGrandchildPID))
 
-	scpPID, scpGrandchildPID = awaitStubPair(t, scpPIDFile, scpGrandchildPIDFile, h.cliLog)
-	assertAlive(t, "the scp -r child", scpPID)
-	assertAlive(t, "the scp -r grandchild", scpGrandchildPID)
+	sshPID, sshGrandchildPID = awaitStubPair(t, sshPIDFile, sshGrandchildPIDFile, h.cliLog)
+	assertAlive(t, "the tar-pipe ssh child", sshPID)
+	assertAlive(t, "the tar-pipe ssh grandchild", sshGrandchildPID)
 
 	if err := cli.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("SIGTERM the CLI: %v", err)
 	}
 	waitCLIExit(t, cli, 10*time.Second, h.cliLog)
 
-	waitForGone(t, "the scp -r child", scpPID, 5*time.Second)
-	waitForGone(t, "the scp -r grandchild", scpGrandchildPID, 5*time.Second)
+	waitForGone(t, "the tar-pipe ssh child", sshPID, 5*time.Second)
+	waitForGone(t, "the tar-pipe ssh grandchild", sshGrandchildPID, 5*time.Second)
 }
 
 // TestMountCommand_SIGINTReapsSSHFSAttempt is the GAP-084 acceptance test for

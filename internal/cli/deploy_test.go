@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -366,6 +369,22 @@ func setupDeployFailureTest(t *testing.T) string {
 	return localDir
 }
 
+// deploySSHFailureBinDir writes an `ssh` stub that always fails with raw
+// transfer noise and puts it first on PATH — the tar-pipe counterpart of
+// scpFailureBinDir: the deploy transfer child is ssh now, and any other
+// binary the command shells out to is a test failure waiting to happen (the
+// probes must go through their seams).
+func deploySSHFailureBinDir(t *testing.T) {
+	t.Helper()
+	binDir := t.TempDir()
+	sshStub := filepath.Join(binDir, "ssh")
+	script := "#!/bin/sh\necho \"ssh: /tmp/payload: Permission denied\" >&2\nexit 1\n"
+	if err := os.WriteFile(sshStub, []byte(script), 0755); err != nil {
+		t.Fatalf("write ssh stub: %v", err)
+	}
+	t.Setenv("PATH", binDir)
+}
+
 // runDeployCommand executes the deploy command capturing stdout and stderr.
 func runDeployCommand(t *testing.T, args ...string) (string, string, error) {
 	t.Helper()
@@ -378,13 +397,14 @@ func runDeployCommand(t *testing.T, args ...string) (string, string, error) {
 	return out.String(), errBuf.String(), err
 }
 
-// TestDeployCommand_ScpFailureOwnershipHint covers the failure-tolerance
-// contract of the post-scp ownership probe on the recursive deploy path
-// (mirror of DF-BUNKER-17 for bunker cp): the raw scp error is always kept,
-// and the hint appears exactly when the probe reports an existing destination
-// directory owned by someone other than the agent user. Every probe outcome
-// that is not "other owner" must stay silent rather than invent advice.
-func TestDeployCommand_ScpFailureOwnershipHint(t *testing.T) {
+// TestDeployCommand_TransferFailureOwnershipHint covers the failure-tolerance
+// contract of the post-transfer ownership probe on the tar-pipe deploy path
+// (mirror of DF-BUNKER-17 for bunker cp): the raw transfer error is always
+// kept, and the hint appears exactly when the probe reports an existing
+// destination directory owned by someone other than the agent user. Every
+// probe outcome that is not "other owner" must stay silent rather than
+// invent advice.
+func TestDeployCommand_TransferFailureOwnershipHint(t *testing.T) {
 	t.Setenv(SessionTargetEnvVar, "custom-server")
 	// MOUNT-012: buildSSHProbeArgs now emits mux options that create
 	// ~/.bunker/mux — isolate HOME so no config is written to the shared test home.
@@ -409,7 +429,7 @@ func TestDeployCommand_ScpFailureOwnershipHint(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			localDir := setupDeployFailureTest(t)
-			scpFailureBinDir(t)
+			deploySSHFailureBinDir(t)
 
 			var probedKey, probedHost, probedPath string
 			var probedPort uint32
@@ -423,14 +443,17 @@ func TestDeployCommand_ScpFailureOwnershipHint(t *testing.T) {
 			out, errOut, err := runDeployCommand(t, localDir, "test-agent:"+remotePath)
 
 			if err == nil {
-				t.Fatalf("deploy succeeded against a failing scp (out=%q)", out)
+				t.Fatalf("deploy succeeded against a failing ssh stub (out=%q)", out)
 			}
-			// The raw scp error text must survive, unchanged.
-			if !strings.Contains(err.Error(), "scp -r:") {
-				t.Errorf("error %q lost the original scp error", err)
+			// The raw transfer error text must survive, unchanged.
+			if !strings.Contains(err.Error(), "tar pipe over ssh:") {
+				t.Errorf("error %q lost the original tar-pipe error", err)
 			}
 			if !strings.Contains(errOut, "Permission denied") {
-				t.Errorf("stderr %q lost the streamed scp noise", errOut)
+				t.Errorf("stderr %q lost the streamed ssh noise", errOut)
+			}
+			if !strings.Contains(errOut, "tar pipe failed:") {
+				t.Errorf("stderr %q lost the partial-tree report", errOut)
 			}
 			// The probe must have run over the agent's own SSH path (key,
 			// default port, user@host) and against the DESTINATION DIRECTORY
@@ -551,18 +574,21 @@ func TestDeployCommand_PullShapedInvocation(t *testing.T) {
 	}
 }
 
-// ── GAP-144: recursive deploy — identity pinning + partial-tree reporting ───
+// ── PERF-026: recursive deploy → tar pipe — identity pinning + partial-tree ──
 
-// TestDeploySCPArgsForcesIdentitiesOnly is AC1 for the recursive path: the
-// deployed argv must carry the same "-o IdentitiesOnly=yes" + "-i <key>" pair
-// as `bunker cp` (without it a loaded ssh-agent burns the target's MaxAuthTries
-// before the agent's own key is offered, aborting mid-tree), plus -r.
-func TestDeploySCPArgsForcesIdentitiesOnly(t *testing.T) {
+// TestDeployTarPipeSSHArgsPinsConnection is AC1 for the tar-pipe path: the
+// ssh argv that receives the archive must carry the same "-o
+// IdentitiesOnly=yes" + "-i <key>" pair the scp path carried (without it a
+// loaded ssh-agent burns the target's MaxAuthTries before the agent's own
+// key is offered, aborting mid-tree), plus the same key/port/user@host and a
+// remote mkdir-and-extract that lands the tree's CONTENTS at the named
+// destination.
+func TestDeployTarPipeSSHArgsPinsConnection(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // mux dir isolation (MOUNT-012)
 
 	const keyPath = "/home/u/.bunker/keys/abc123"
 	for _, port := range []uint32{22, 2222} {
-		args := buildSCPArgs(keyPath, port, "/tmp/tree", "bunker-abc123@10.0.0.5", "/home/bunker-abc123/tree", true)
+		args := buildTarPipeSSHArgs(keyPath, port, "bunker-abc123@10.0.0.5", "/home/bunker-abc123/tree")
 
 		if got := scpIdentityArgs(t, args); got != keyPath {
 			t.Errorf("port %d: -i value = %q, want the agent key %q", port, got, keyPath)
@@ -570,66 +596,118 @@ func TestDeploySCPArgsForcesIdentitiesOnly(t *testing.T) {
 		if got := findOption(args, "IdentitiesOnly"); got != "yes" {
 			t.Errorf("port %d: IdentitiesOnly = %q, want yes", port, got)
 		}
-		if args[len(args)-3] != "-r" {
-			t.Errorf("port %d: recursive deploy must pass -r before the operands: %v", port, args)
+		if got := findOption(args, "ConnectTimeout"); got != "10" {
+			t.Errorf("port %d: ConnectTimeout = %q, want 10", port, got)
 		}
-		if want := fmt.Sprintf("%d", port); findOption(args, "ConnectTimeout") != "10" || args[len(args)-2] != "/tmp/tree" {
-			t.Errorf("port %d: malformed deploy argv: %v", port, args)
-		} else if got := args[len(args)-4]; got != want {
-			t.Errorf("port %d: -P = %q, want %q", port, got, want)
+		// ssh takes a lowercase -p for the port (scp's builder used -P).
+		if want := fmt.Sprintf("%d", port); args[len(args)-4] != "-p" || args[len(args)-3] != want {
+			t.Errorf("port %d: malformed deploy argv tail: %v", port, args)
+		}
+		if args[len(args)-2] != "bunker-abc123@10.0.0.5" {
+			t.Errorf("port %d: destination operand = %q, want bunker-abc123@10.0.0.5", port, args[len(args)-2])
+		}
+		wantCmd := "mkdir -p '/home/bunker-abc123/tree' && tar -C '/home/bunker-abc123/tree' -xpf -"
+		if args[len(args)-1] != wantCmd {
+			t.Errorf("port %d: remote command = %q, want %q", port, args[len(args)-1], wantCmd)
 		}
 	}
 }
 
-// TestDeployCommand_ScpInvocationCarriesIdentitiesOnly drives the REAL recursive
-// deploy against a recording scp stub: the wiring — not just the builder — must
-// hand scp the agent key and IdentitiesOnly.
-func TestDeployCommand_ScpInvocationCarriesIdentitiesOnly(t *testing.T) {
+// TestDeployCommand_TarPipeInvocationCarriesIdentitiesOnly drives the REAL
+// deploy against a recording ssh stub: the wiring — not just the builder —
+// must hand ssh the agent key and IdentitiesOnly, stream a valid tar archive
+// of the source tree as stdin, extract remotely at the named destination,
+// and still run the post-transfer chown. The stub answers the transfer
+// invocation by capturing stdin (the tar stream) and the chown invocation
+// with success, so the full command runs end-to-end without a host.
+func TestDeployCommand_TarPipeInvocationCarriesIdentitiesOnly(t *testing.T) {
 	t.Setenv(SessionTargetEnvVar, "custom-server")
 	localDir := setupDeployFailureTest(t)
 
 	binDir := t.TempDir()
-	argvRecord := filepath.Join(t.TempDir(), "scp-argv.txt")
-	scpStub := filepath.Join(binDir, "scp")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CP_SCP_RECORD\"\n" +
-		"echo 'Received disconnect from 10.0.0.5 port 22:2: Too many authentication failures' >&2\nexit 1\n"
-	if err := os.WriteFile(scpStub, []byte(script), 0755); err != nil {
-		t.Fatalf("write scp stub: %v", err)
+	argvRecord := filepath.Join(t.TempDir(), "ssh-argv.txt")
+	tarRecord := filepath.Join(t.TempDir(), "tar-stream.tar")
+	sshStub := filepath.Join(binDir, "ssh")
+	script := "#!/bin/sh\n" +
+		// PATH is stub-only for the command under test; the stub itself
+		// still needs coreutils' cat to capture the stream.
+		"PATH=/usr/bin:/bin\nexport PATH\n" +
+		"printf '%s\\n' \"$@\" >> \"$DEPLOY_SSH_ARGV\"\n" +
+		"case \"$*\" in\n" +
+		"  *\"tar -C\"*) cat > \"$DEPLOY_TAR_RECORD\"; exit 0 ;;\n" +
+		"  *\"chown -R\"*) exit 0 ;;\n" +
+		"esac\n" +
+		"echo \"ssh stub: unexpected invocation\" >&2\nexit 99\n"
+	if err := os.WriteFile(sshStub, []byte(script), 0755); err != nil {
+		t.Fatalf("write ssh stub: %v", err)
 	}
 	t.Setenv("PATH", binDir)
-	t.Setenv("CP_SCP_RECORD", argvRecord)
+	t.Setenv("DEPLOY_SSH_ARGV", argvRecord)
+	t.Setenv("DEPLOY_TAR_RECORD", tarRecord)
 
-	oldCount := scpFileCountFn
-	scpFileCountFn = func(string, uint32, string, string) (int, error) { return 0, errors.New("not measured here") }
-	t.Cleanup(func() { scpFileCountFn = oldCount })
-	oldProbe := cpOwnershipProbeFn
-	cpOwnershipProbeFn = func(string, uint32, string, string) (string, error) { return "", nil }
-	t.Cleanup(func() { cpOwnershipProbeFn = oldProbe })
-
-	_, _, err := runDeployCommand(t, localDir, "test-agent:/tmp/payload")
-	if err == nil {
-		t.Fatal("deploy succeeded against a failing scp stub")
+	out, _, err := runDeployCommand(t, localDir, "test-agent:/tmp/payload")
+	if err != nil {
+		t.Fatalf("deploy failed against the recording ssh stub: %v", err)
+	}
+	if !strings.Contains(out, "Deployed ") {
+		t.Errorf("stdout %q does not report a successful deploy", out)
 	}
 
 	raw, readErr := os.ReadFile(argvRecord)
 	if readErr != nil {
-		t.Fatalf("scp was never invoked: %v", readErr)
+		t.Fatalf("ssh was never invoked: %v", readErr)
 	}
 	argv := string(raw)
 	keyPath, _ := defaultSSHKeyPath("test-agent")
 	for _, want := range []string{
 		"-o\nIdentitiesOnly=yes",
 		"-i\n" + keyPath,
-		"bunker-test-agent@127.0.0.1:/tmp/payload",
-		"\n-r\n",
+		"-p\n22\n",
+		"bunker-test-agent@127.0.0.1",
+		"mkdir -p '/tmp/payload' && tar -C '/tmp/payload' -xpf -",
+		// The chown that fixes ownership after the transfer is preserved.
+		"chown -R bunker-test-agent:bunker-test-agent /tmp/payload",
 	} {
 		if !strings.Contains(argv, want) {
-			t.Errorf("executed scp argv missing %q; got:\n%s", want, argv)
+			t.Errorf("executed ssh argv missing %q; got:\n%s", want, argv)
 		}
+	}
+
+	// The recorded stdin must be a well-formed tar archive holding the
+	// source tree's contents.
+	stream, err := os.Open(tarRecord)
+	if err != nil {
+		t.Fatalf("tar stream was never recorded: %v", err)
+	}
+	defer stream.Close()
+	tr := tar.NewReader(stream)
+	sawFile := false
+	for {
+		hdr, hdrErr := tr.Next()
+		if hdrErr == io.EOF {
+			break
+		}
+		if hdrErr != nil {
+			t.Fatalf("recorded stream is not a valid tar archive: %v", hdrErr)
+		}
+		if hdr.Name != "app.conf" {
+			continue
+		}
+		sawFile = true
+		body, readAllErr := io.ReadAll(tr)
+		if readAllErr != nil {
+			t.Fatalf("read app.conf from the archive: %v", readAllErr)
+		}
+		if string(body) != "payload" {
+			t.Errorf("archived app.conf = %q, want %q", body, "payload")
+		}
+	}
+	if !sawFile {
+		t.Error("recorded tar stream is missing app.conf")
 	}
 }
 
-// TestDeployCommand_PartialTransferReported is AC2 for the recursive path — the
+// TestDeployCommand_PartialTransferReported is AC2 for the tar-pipe path — the
 // exact shape of the GAP-144 finding: a tree of 3 files whose transfer died
 // after 2 must report that ratio instead of leaving "exit status 1" alone.
 func TestDeployCommand_PartialTransferReported(t *testing.T) {
@@ -644,12 +722,12 @@ func TestDeployCommand_PartialTransferReported(t *testing.T) {
 		{
 			name:   "partial tree measured",
 			landed: 2,
-			want:   []string{"scp failed: 2 of 3 files landed", "destination may be incomplete", "/tmp/payload"},
+			want:   []string{"tar pipe failed: 2 of 3 files landed", "destination may be incomplete", "/tmp/payload"},
 		},
 		{
 			name:   "nothing landed",
 			landed: 0,
-			want:   []string{"scp failed: 0 of 3 files landed", "destination may be incomplete"},
+			want:   []string{"tar pipe failed: 0 of 3 files landed", "destination may be incomplete"},
 		},
 		{
 			name:     "unmeasurable destination still warns",
@@ -667,7 +745,7 @@ func TestDeployCommand_PartialTransferReported(t *testing.T) {
 					t.Fatalf("write %s: %v", name, err)
 				}
 			}
-			scpFailureBinDir(t)
+			deploySSHFailureBinDir(t)
 
 			oldCount := scpFileCountFn
 			scpFileCountFn = func(string, uint32, string, string) (int, error) { return tt.landed, tt.countErr }
@@ -678,17 +756,17 @@ func TestDeployCommand_PartialTransferReported(t *testing.T) {
 
 			out, errOut, err := runDeployCommand(t, localDir, "test-agent:/tmp/payload")
 			if err == nil {
-				t.Fatalf("deploy succeeded against a failing scp (out=%q)", out)
+				t.Fatalf("deploy succeeded against a failing ssh stub (out=%q)", out)
 			}
-			if !strings.Contains(err.Error(), "scp -r:") {
-				t.Errorf("error %q lost the original scp error", err)
+			if !strings.Contains(err.Error(), "tar pipe over ssh:") {
+				t.Errorf("error %q lost the original tar-pipe error", err)
 			}
 			for _, want := range tt.want {
 				if !strings.Contains(errOut, want) {
 					t.Errorf("stderr %q missing %q", errOut, want)
 				}
 			}
-			if !strings.Contains(errOut, "re-run the copy before using it") {
+			if !strings.Contains(errOut, "re-run the deploy before using it") {
 				t.Errorf("stderr %q does not name the remedy", errOut)
 			}
 			if strings.Contains(out, "Deployed ") {
@@ -734,4 +812,176 @@ func TestDeployCopyBudgetScalesWithTree(t *testing.T) {
 // GetSpawnProgress is unimplemented in this mock (DOGFOOD-015 handler surface).
 func (m *deployMockServer) GetSpawnProgress(context.Context, *connect.Request[v1.GetSpawnProgressRequest]) (*connect.Response[v1.GetSpawnProgressResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
+
+// ── PERF-026: the local half of the tar pipe ─────────────────────────────────
+
+// TestWriteDeployTarStreamPreservesTree pins the archive the deploy writes:
+// it must be a well-formed tar holding the tree's CONTENTS (not its root
+// name), with regular-file contents and permission bits, directories (incl.
+// empty ones) and symlinks preserved — everything recursive scp used to
+// carry across.
+func TestWriteDeployTarStreamPreservesTree(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]struct {
+		body string
+		mode os.FileMode
+	}{
+		"app.conf":         {body: "payload", mode: 0644},
+		"run.sh":           {body: "#!/bin/sh\n", mode: 0755},
+		"sub/b.conf":       {body: "b", mode: 0400},
+		"sub/deeper/c.txt": {body: "", mode: 0600},
+	}
+	for name, tt := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", filepath.Dir(name), err)
+		}
+		if err := os.WriteFile(path, []byte(tt.body), tt.mode); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(root, "empty-dir"), 0755); err != nil {
+		t.Fatalf("mkdir empty-dir: %v", err)
+	}
+	linkName := "link-to-app"
+	if runtime.GOOS == "windows" {
+		// os.Symlink needs privileges on Windows; the symlink assertion is
+		// POSIX-only and skipped there.
+		linkName = ""
+	} else if err := os.Symlink("app.conf", filepath.Join(root, linkName)); err != nil {
+		t.Fatalf("symlink: %v", err)
+	}
+
+	var buf bytes.Buffer
+	filesN, err := writeDeployTarStream(&buf, root)
+	if err != nil {
+		t.Fatalf("writeDeployTarStream: %v", err)
+	}
+	if filesN != len(files) {
+		t.Errorf("archived %d regular files, want %d", filesN, len(files))
+	}
+
+	type entry struct {
+		typeflag byte
+		body     string
+		link     string
+		mode     int64
+	}
+	got := map[string]entry{}
+	tr := tar.NewReader(&buf)
+	for {
+		hdr, hdrErr := tr.Next()
+		if hdrErr == io.EOF {
+			break
+		}
+		if hdrErr != nil {
+			t.Fatalf("archive is not a valid tar: %v", hdrErr)
+		}
+		name := strings.TrimSuffix(hdr.Name, "/")
+		e := entry{typeflag: hdr.Typeflag, link: hdr.Linkname, mode: hdr.Mode}
+		if hdr.Typeflag == tar.TypeReg {
+			body, readErr := io.ReadAll(tr)
+			if readErr != nil {
+				t.Fatalf("read %s from the archive: %v", name, readErr)
+			}
+			e.body = string(body)
+		}
+		got[name] = e
+	}
+
+	if _, ok := got[filepath.Base(root)]; ok {
+		t.Error("archive holds the root directory name; the destination must receive the tree's CONTENTS")
+	}
+	for name, want := range files {
+		e, ok := got[name]
+		if !ok {
+			t.Errorf("archive is missing file %q", name)
+			continue
+		}
+		if e.typeflag != tar.TypeReg {
+			t.Errorf("%s: typeflag = %c, want a regular file", name, e.typeflag)
+		}
+		if e.body != want.body {
+			t.Errorf("%s: contents = %q, want %q", name, e.body, want.body)
+		}
+		if e.mode&0o777 != int64(want.mode)&0o777 {
+			t.Errorf("%s: mode = %#o, want perm bits %#o", name, e.mode&0o777, want.mode&0o777)
+		}
+	}
+	if e, ok := got["sub"]; !ok || e.typeflag != tar.TypeDir {
+		t.Errorf("archive is missing the sub directory (got %+v, ok=%v)", e, ok)
+	}
+	if e, ok := got["empty-dir"]; !ok || e.typeflag != tar.TypeDir {
+		t.Error("archive is missing the empty directory: an scp -r deploy kept it")
+	}
+	if linkName != "" {
+		if e, ok := got[linkName]; !ok || e.typeflag != tar.TypeSymlink || e.link != "app.conf" {
+			t.Errorf("archive entry for %q = %+v, want a symlink to app.conf", linkName, e)
+		}
+	}
+}
+
+// TestWriteDeployTarStreamUnreadableEntryFails pins the loud-failure path: an
+// entry the deploy cannot read must abort the archive (the remote then sees a
+// truncated stream and the deploy reports the partial tree) instead of
+// silently shipping a hole.
+func TestWriteDeployTarStreamUnreadableEntryFails(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("the unreadable-file fixture needs a non-root POSIX account")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "ok.txt"), []byte("fine"), 0644); err != nil {
+		t.Fatalf("write ok.txt: %v", err)
+	}
+	secret := filepath.Join(root, "secret.key")
+	if err := os.WriteFile(secret, []byte("s3cret"), 0600); err != nil {
+		t.Fatalf("write secret.key: %v", err)
+	}
+	if err := os.Chmod(secret, 0000); err != nil {
+		t.Fatalf("chmod secret.key: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(secret, 0600) }) // let TempDir cleanup work
+
+	var buf bytes.Buffer
+	if _, err := writeDeployTarStream(&buf, root); err == nil {
+		t.Fatal("archiving an unreadable file must fail loudly, not silently truncate the tree")
+	} else if !strings.Contains(err.Error(), "secret.key") {
+		t.Errorf("error %q does not name the unreadable entry", err)
+	}
+}
+
+// BenchmarkDeployTarStream pins the local half of the PERF-026 tar-pipe
+// transfer path: archiving the source tree in-process is the CPU work the
+// deploy adds to the SSH stream, and this benchmark catches a regression
+// without a live host. The fixture is a deterministic 240-file tree sized
+// like the row's measurement (84KB across 37 files).
+func BenchmarkDeployTarStream(b *testing.B) {
+	root := b.TempDir()
+	const (
+		dirs        = 8
+		filesPerDir = 30
+	)
+	var total int64
+	for d := 0; d < dirs; d++ {
+		dir := filepath.Join(root, fmt.Sprintf("dir-%02d", d))
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			b.Fatal(err)
+		}
+		for f := 0; f < filesPerDir; f++ {
+			body := fmt.Sprintf("file %02d-%02d: deterministic deploy payload for the tar-pipe benchmark\n", d, f) +
+				strings.Repeat("0123456789abcdef", 16)
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%02d.txt", f)), []byte(body), 0644); err != nil {
+				b.Fatal(err)
+			}
+			total += int64(len(body))
+		}
+	}
+	b.SetBytes(total)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := writeDeployTarStream(io.Discard, root); err != nil {
+			b.Fatalf("writeDeployTarStream: %v", err)
+		}
+	}
 }
