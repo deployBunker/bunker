@@ -6329,3 +6329,17 @@ tasks:
   status: complete
   created_at: '2026-12-02T05:16:33.319984+00:00'
   completed_at: '2026-12-03T00:53:13.150051+00:00'
+- id: INT-CI-100
+  title: 'Root-suite overruns its 1590s budget inside internal/agent: named-stage
+    attribution plus a bounded runtime fix'
+  criteria:
+  - 'PROOF: the tree names the dominant runtime stage of the root-suite overrun using
+    per-stage elapsed evidence from CI run 46638201729 (internal/agent, 26m30s vs
+    the 1590s ROOT_SUITE_TIMEOUT budget) and lands a bounded change with at least
+    one non-root test proving the changed behaviour. FAILIF: no stage is named, the
+    change is unverified by go build ./..., go vet ./... and go test -count=1 ./internal/agent/...,
+    or the change weakens or deletes an existing spawn or archive behavioural test
+    to buy speed.'
+  status: complete
+  created_at: '2026-12-03T10:57:05.225814+00:00'
+  completed_at: '2026-12-03T12:00:08.039769+00:00'
