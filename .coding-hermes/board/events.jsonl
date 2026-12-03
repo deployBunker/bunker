@@ -2015,3 +2015,5 @@
 {"id":1795277313244535989,"timestamp":"2026-12-03 11:59:55.734005","event_type":"task_completed","task_id":"INT-CI-100","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"c5bc2819\"}"}
 {"id":1795277313244535990,"timestamp":"2026-12-03 12:17:10.052993","event_type":"task_created","task_id":"INT-CI-101","actor":"foreman","tick_number":null,"detail":"{\"id\":\"INT-CI-101\",\"status\":\"pending\"}"}
 {"id":1795277313244535991,"timestamp":"2026-12-03 12:20:49.834162","event_type":"audit","task_id":"INT-CI-100","actor":"foreman","tick_number":null,"detail":"{\"run_id\":\"c5bc2819\"}"}
+{"id":1795277313244535992,"timestamp":"2026-12-03 12:52:22.83798","event_type":"task_created","task_id":"QA-BUNKER-55-R2","actor":"foreman","tick_number":null,"detail":"{\"id\":\"QA-BUNKER-55-R2\",\"status\":\"pending\"}"}
+{"id":1795277313244535993,"timestamp":"2026-12-03 12:52:23.063014","event_type":"task_created","task_id":"QA-BUNKER-53-R3","actor":"foreman","tick_number":null,"detail":"{\"id\":\"QA-BUNKER-53-R3\",\"status\":\"pending\"}"}

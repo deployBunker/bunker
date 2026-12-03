@@ -1,0 +1,417 @@
+internal/apikey/store.go:93:15: Error return value of `f.Close` is not checked (errcheck)
+	defer f.Close()
+	             ^
+internal/auth/mtls_test.go:269:21: Error return value of `certOut.Close` is not checked (errcheck)
+	defer certOut.Close()
+	                   ^
+internal/auth/mtls_test.go:277:20: Error return value of `keyOut.Close` is not checked (errcheck)
+	defer keyOut.Close()
+	                  ^
+internal/auth/mtls_test.go:369:21: Error return value of `certOut.Close` is not checked (errcheck)
+	defer certOut.Close()
+	                   ^
+internal/auth/mtls_test.go:377:20: Error return value of `keyOut.Close` is not checked (errcheck)
+	defer keyOut.Close()
+	                  ^
+internal/fsclient/bfs046_program_test.go:343:19: Error return value of `fresh.Close` is not checked (errcheck)
+	defer fresh.Close()
+	                 ^
+internal/fsclient/bfs046_program_test.go:395:22: Error return value of `reopened.Close` is not checked (errcheck)
+	defer reopened.Close()
+	                    ^
+internal/fsclient/cache.go:1120:12: Error return value of `tmp.Close` is not checked (errcheck)
+		tmp.Close()
+		         ^
+internal/fsclient/capabilities.go:237:23: Error return value of `resp.Body.Close` is not checked (errcheck)
+	defer resp.Body.Close()
+	                     ^
+internal/fsclient/capabilities.go:254:13: Error return value of `fmt.Sscanf` is not checked (errcheck)
+		fmt.Sscanf(v, "%d", &info.DocVersion)
+		          ^
+internal/fsclient/client.go:602:23: Error return value of `resp.Body.Close` is not checked (errcheck)
+	defer resp.Body.Close()
+	                     ^
+internal/fsclient/client.go:644:23: Error return value of `resp.Body.Close` is not checked (errcheck)
+	defer resp.Body.Close()
+	                     ^
+internal/fsclient/invalidate.go:1630:9: Error return value of `io.Copy` is not checked (errcheck)
+	io.Copy(io.Discard, resp.Body)
+	       ^
+internal/fsclient/invalidate_bfs060_test.go:220:17: Error return value of `fmt.Fprintln` is not checked (errcheck)
+				fmt.Fprintln(w, ln)
+				            ^
+internal/fsclient/invalidate_bfs060_test.go:488:7: Error return value is not checked (errcheck)
+	case <-runErr:
+	     ^
+internal/fsclient/push_test.go:357:20: Error return value of `r.Body.Close` is not checked (errcheck)
+	defer r.Body.Close()
+	                  ^
+internal/fsmount/append.go:151:12: Error return value of `os.Remove` is not checked (errcheck)
+		os.Remove(f.Name())
+		         ^
+internal/fsmount/append.go:370:14: Error return value of `a.tmp.Close` is not checked (errcheck)
+		a.tmp.Close()
+		           ^
+internal/fsmount/bfs039_cancel_test.go:206:17: Error return value of `srv.Close` is not checked (errcheck)
+	defer srv.Close()
+	               ^
+internal/fsmount/bfs052_caps_test.go:474:12: Error return value of `m.Unmount` is not checked (errcheck)
+		m.Unmount()
+		         ^
+internal/fsmount/fs_linux.go:2351:14: Error return value of `h.tmp.Close` is not checked (errcheck)
+		h.tmp.Close()
+		           ^
+internal/hilo/hilo.go:92:15: Error return value of `f.Close` is not checked (errcheck)
+	defer f.Close()
+	             ^
+internal/hostsetup/daemonversion.go:346:16: Error return value of `fmt.Fprintln` is not checked (errcheck)
+			fmt.Fprintln(warn, DaemonSkewHint(DaemonSkewSkewed, build, perr))
+			            ^
+internal/hostsetup/daemonversion.go:351:15: Error return value of `fmt.Fprintln` is not checked (errcheck)
+		fmt.Fprintln(warn, DaemonSkewHint(DaemonSkewUnknown, build, perr))
+		            ^
+internal/hostsetup/fakes_test.go:267:14: Error return value of `fmt.Sscanf` is not checked (errcheck)
+			fmt.Sscanf(strings.TrimPrefix(f, "size="), "%d", &v)
+			          ^
+internal/hostsetup/hostsetup.go:585:12: Error return value of `os.Remove` is not checked (errcheck)
+		os.Remove(tmp)
+		         ^
+internal/hostsetup/hostsetup.go:589:12: Error return value of `os.Remove` is not checked (errcheck)
+		os.Remove(tmp)
+		         ^
+internal/netmode/procvis.go:146:20: Error return value of `os.RemoveAll` is not checked (errcheck)
+	defer os.RemoveAll(dir)
+	                  ^
+internal/netmode/procvis_probe_test.go:29:20: Error return value of `os.RemoveAll` is not checked (errcheck)
+	defer os.RemoveAll(dir)
+	                  ^
+internal/netmode/procvis_probe_test.go:83:20: Error return value of `os.RemoveAll` is not checked (errcheck)
+	defer os.RemoveAll(dir)
+	                  ^
+internal/qa/watchdog.go:106:16: Error return value of `in.Close` is not checked (errcheck)
+	defer in.Close()
+	              ^
+internal/registry/fsync_regression_test.go:129:22: Error return value of `observer.Close` is not checked (errcheck)
+	defer observer.Close()
+	                    ^
+internal/registry/image_ref_test.go:48:16: Error return value of `s2.Close` is not checked (errcheck)
+	defer s2.Close()
+	              ^
+internal/registry/image_ref_test.go:87:16: Error return value of `s2.Close` is not checked (errcheck)
+	defer s2.Close()
+	              ^
+internal/registry/registry.go:1138:15: Error return value of `d.Close` is not checked (errcheck)
+	defer d.Close()
+	             ^
+internal/tlsutil/certgen.go:84:21: Error return value of `certOut.Close` is not checked (errcheck)
+	defer certOut.Close()
+	                   ^
+internal/tlsutil/certgen.go:93:20: Error return value of `keyOut.Close` is not checked (errcheck)
+	defer keyOut.Close()
+	                  ^
+internal/tunnel/pdeathsig_test.go:222:7: Error return value is not checked (errcheck)
+	case <-waited:
+	     ^
+internal/tunnel/tunnel_test.go:167:16: Error return value of `mgr.Stop` is not checked (errcheck)
+	defer mgr.Stop("agent-dup")
+	              ^
+internal/tunnel/tunnel_test.go:356:19: Error return value of `.Stop` is not checked (errcheck)
+		mgrs[i].mgr.Stop(mgrs[i].agentID)
+		                ^
+internal/tunnel/tunnel_test.go:498:14: Error return value of `os.WriteFile` is not checked (errcheck)
+	os.WriteFile(credsFile, []byte(`{"AccountTag":"test","TunnelID":"test-uuid","TunnelSecret":"dGVzdA=="}`), 0644)
+	            ^
+internal/tunnel/tunnel_test.go:507:16: Error return value of `mgr.Stop` is not checked (errcheck)
+	defer mgr.Stop("agent-dup")
+	              ^
+internal/tunnel/tunnel_test.go:543:14: Error return value of `os.WriteFile` is not checked (errcheck)
+	os.WriteFile(credsFile, []byte(`{"AccountTag":"test","TunnelID":"test-uuid","TunnelSecret":"dGVzdA=="}`), 0644)
+	            ^
+internal/tunnel/tunnel_test.go:563:14: Error return value of `os.WriteFile` is not checked (errcheck)
+	os.WriteFile(credsFile, []byte(`{"AccountTag":"test","TunnelID":"test-uuid","TunnelSecret":"dGVzdA=="}`), 0644)
+	            ^
+internal/tunnel/tunnel_test.go:579:10: Error return value of `mgr.Stop` is not checked (errcheck)
+	mgr.Stop("agent-timeout")
+	        ^
+probes/bfs025-truncated-read/main.go:118:17: Error return value of `srv.Close` is not checked (errcheck)
+	defer srv.Close()
+	               ^
+probes/bfs025-truncated-read/main.go:325:15: Error return value of `f.Close` is not checked (errcheck)
+	defer f.Close()
+	             ^
+probes/bfs025-truncated-read/main.go:330:15: Error return value of `r.Close` is not checked (errcheck)
+	defer r.Close()
+	             ^
+probes/bfs025-truncated-read/main.go:331:15: Error return value of `w.Close` is not checked (errcheck)
+	defer w.Close()
+	             ^
+probes/davserve/main.go:107:16: Error return value of `os.Stdout.Sync` is not checked (errcheck)
+	os.Stdout.Sync()
+	              ^
+internal/invalidation/knobs_test.go:95:53: inline: Constant reflect.Ptr should be inlined (govet)
+			if reflect.TypeOf(WatchSpec{}.Enabled).Kind() != reflect.Ptr || reflect.TypeOf(WatchSpec{}.Enabled).Elem().Kind() != reflect.Bool {
+			                                                 ^
+internal/agent/reconcile.go:965:2: ineffectual assignment to knobsPreset (ineffassign)
+	knobsPreset := config.SafetyPresetStandard
+	^
+internal/fsclient/invalidate.go:1109:3: ineffectual assignment to last (ineffassign)
+		last = err
+		^
+internal/fsclient/status_census_test.go:537:2: ineffectual assignment to before (ineffassign)
+	before := map[string]float64{}
+	^
+cmd/bunker/main_test.go:134:2: S1011: should replace loop with commands = append(commands, root.Commands()...) (staticcheck)
+	for _, c := range root.Commands() {
+	^
+cmd/bunker/main_test.go:173:31: SA4009: argument root is overwritten before first use (staticcheck)
+func renderHelp(t *testing.T, root *cobra.Command, args ...string) string {
+                              ^
+cmd/bunker/main_test.go:175:2: SA4009(related information): assignment to root (staticcheck)
+	root = newRootCommand()
+	^
+internal/agent/gap128_test.go:35:5: SA1019: (github.com/deployBunker/bunker/proto/bunker/v1.SpawnAgentResponse).SshPrivateKey is deprecated: only populated when return_ssh_private_key=true (GAP-128). The default response carries NO key material; callers fetch it explicitly via the master-credential-gated GetAgentKey RPC. (staticcheck)
+	if resp.SshPrivateKey != "" {
+	   ^
+internal/agent/gap128_test.go:36:92: SA1019: (github.com/deployBunker/bunker/proto/bunker/v1.SpawnAgentResponse).SshPrivateKey is deprecated: only populated when return_ssh_private_key=true (GAP-128). The default response carries NO key material; callers fetch it explicitly via the master-credential-gated GetAgentKey RPC. (staticcheck)
+		t.Errorf("default spawn response leaked %d bytes of private key material (GAP-128)", len(resp.SshPrivateKey))
+		                                                                                         ^
+internal/agent/intci082_test.go:466:5: QF1001: could apply De Morgan's law (staticcheck)
+	if !(lone < hold && hold < scaled) {
+	   ^
+internal/agent/manager_destroy.go:1572:2: QF1002: could use tagged switch on lerr (staticcheck)
+	switch {
+	^
+internal/agent/manager_destroy_prune_test.go:95:5: S1011: should replace loop with expect = append(expect, tt.seed...) (staticcheck)
+				for _, name := range tt.seed {
+				^
+internal/agent/manager_spawn.go:1165:3: SA1019: (github.com/deployBunker/bunker/proto/bunker/v1.SpawnAgentResponse).SshPrivateKey is deprecated: only populated when return_ssh_private_key=true (GAP-128). The default response carries NO key material; callers fetch it explicitly via the master-credential-gated GetAgentKey RPC. (staticcheck)
+		resp.SshPrivateKey = string(privKeyBytes)
+		^
+internal/agent/reconcile_adopt_limits_test.go:351:5: S1009: should omit nil check; len() for nil slices is defined as zero (staticcheck)
+	if tracked.UnitProperties == nil || len(tracked.UnitProperties) == 0 {
+	   ^
+internal/agent/rootless_userunit_test.go:504:5: QF1001: could apply De Morgan's law (staticcheck)
+	if !(probeIdx < firstInstaller && firstInstaller < reloadBeforeRetry && reloadBeforeRetry < secondInstaller) {
+	   ^
+internal/audit/canonical.go:76:6: QF1001: could apply De Morgan's law (staticcheck)
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+		   ^
+internal/cli/env.go:49:14: QF1011: could omit type uint32 from declaration; it will be inferred from the right-hand side (staticcheck)
+		timeout    uint32 = envDefaultTimeoutSeconds
+		           ^
+internal/cli/exit_code_pipe_test.go:70:37: QF1008: could remove embedded field "ProcessState" from selector (staticcheck)
+			return df43ExitStatus{signal: ee.ProcessState.String()}
+			                                 ^
+internal/cli/exit_code_pipe_test.go:142:36: QF1008: could remove embedded field "ProcessState" from selector (staticcheck)
+		return df43ExitStatus{signal: ee.ProcessState.String()}, nil
+		                                 ^
+internal/cli/mount_version_test.go:226:4: S1021: should merge variable declaration with assignment on next line (staticcheck)
+			var stderr string
+			^
+internal/cli/proc_lifecycle_test.go:61:5: SA4032: due to the file's build constraints, runtime.GOOS will never equal "windows" (staticcheck)
+	if runtime.GOOS == "windows" {
+	   ^
+internal/cli/proc_lifecycle_test.go:505:5: SA4032: due to the file's build constraints, runtime.GOOS will never equal "windows" (staticcheck)
+	if runtime.GOOS == "windows" {
+	   ^
+internal/cli/proc_lifecycle_test.go:653:5: SA4032: due to the file's build constraints, runtime.GOOS will never equal "windows" (staticcheck)
+	if runtime.GOOS == "windows" {
+	   ^
+internal/cli/run.go:57:14: QF1011: could omit type uint32 from declaration; it will be inferred from the right-hand side (staticcheck)
+		timeout    uint32 = runDefaultTimeoutSeconds
+		           ^
+internal/cli/status.go:466:3: QF1012: Use fmt.Fprintf(...) instead of WriteString(fmt.Sprintf(...)) (staticcheck)
+		b.WriteString(fmt.Sprintf("── %s ──\n", name))
+		^
+internal/cli/status.go:467:3: QF1012: Use fmt.Fprintf(...) instead of WriteString(fmt.Sprintf(...)) (staticcheck)
+		b.WriteString(fmt.Sprintf("  URL:      %s\n", st.entry.URL))
+		^
+internal/cli/status.go:468:17: S1039: unnecessary use of fmt.Sprintf (staticcheck)
+		b.WriteString(fmt.Sprintf("  Status:   OFFLINE\n"))
+		              ^
+internal/cli/status.go:469:3: QF1012: Use fmt.Fprintf(...) instead of WriteString(fmt.Sprintf(...)) (staticcheck)
+		b.WriteString(fmt.Sprintf("  Error:    %v\n", st.err))
+		^
+internal/cli/status.go:484:16: S1039: unnecessary use of fmt.Sprintf (staticcheck)
+	b.WriteString(fmt.Sprintf("  Status:   ONLINE\n"))
+	              ^
+internal/cli/status.go:509:18: S1039: unnecessary use of fmt.Sprintf (staticcheck)
+			b.WriteString(fmt.Sprintf("\n  ╔══════════════════════════════════════════════╗\n"))
+			              ^
+internal/cli/use_test.go:122:4: S1021: should merge variable declaration with assignment on next line (staticcheck)
+			var output string
+			^
+internal/fsclient/hotrefresh.go:1535:139: ST1008: error should be returned as the last argument (staticcheck)
+func (c *Client) GetChecked(ctx context.Context, path, ifNoneMatch string, ceiling int64, check func(read int) error) ([]byte, *FileMeta, error, *OpError) {
+                                                                                                                                          ^
+internal/fsclient/invalidate.go:555:2: QF1002: could use tagged switch on i.client (staticcheck)
+	switch {
+	^
+internal/fsclient/invalidate.go:1092:58: SA4009: argument last is overwritten before first use (staticcheck)
+func (i *Invalidator) reconnectLoop(ctx context.Context, last *OpError) error {
+                                                         ^
+internal/fsclient/status_census_test.go:538:2: SA4006: this value of after is never used (staticcheck)
+	after := map[string]float64{}
+	^
+internal/fsclient/status_census_test.go:574:2: SA4006: this value of before is never used (staticcheck)
+	before = figures(t, stBefore)
+	^
+internal/fsclient/write.go:434:2: SA9003: empty branch (staticcheck)
+	if err.CurrentHash != "" && code == VerdictHashMismatch {
+	^
+internal/fsmount/bfs019_readdir_test.go:299:10: QF1008: could remove embedded field "Attr" from selector (staticcheck)
+		if out.Attr.Size != uint64(want.Size()) {
+		       ^
+internal/fsmount/bfs019_readdir_test.go:300:87: QF1008: could remove embedded field "Attr" from selector (staticcheck)
+			t.Fatalf("attribution: stat %q answered size=%d, the served tree holds %d", p, out.Attr.Size, want.Size())
+			                                                                                   ^
+internal/fsmount/fs_linux.go:1052:4: QF1008: could remove embedded field "Owner" from selector (staticcheck)
+	a.Owner.Uid = uint32(os.Getuid())
+	  ^
+internal/fsmount/fs_linux.go:1053:4: QF1008: could remove embedded field "Owner" from selector (staticcheck)
+	a.Owner.Gid = uint32(os.Getgid())
+	  ^
+internal/fsmount/read_bound_test.go:95:13: QF1008: could remove embedded field "Attr" from selector (staticcheck)
+	return out.Attr.Size
+	           ^
+internal/mountdriver/sshfs.go:66:25: QF1008: could remove embedded field "ProcessState" from selector (staticcheck)
+			if ws, ok := exitErr.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+			                     ^
+internal/server/orphan_uid_bench_test.go:147:9: SA4010: this result of append is never used, except maybe in other appends (staticcheck)
+		ids = append(ids, rec.AgentID)
+		      ^
+internal/server/webdav/push.go:334:2: S1033: unnecessary guard around call to delete (staticcheck)
+	if _, ok := h.subs[s]; ok {
+	^
+internal/agent/container_cap_retry_test.go:62:6: func stubLogEmpty is unused (unused)
+func stubLogEmpty(t *testing.T, logPath string) bool {
+     ^
+internal/agent/df_bunker_63.go:587:2: const spawnUIDCollisionMarker is unused (unused)
+	spawnUIDCollisionMarker = "spawn uid collision precheck failed"
+	^
+internal/agent/df_bunker_63.go:588:2: const forceKillMarker is unused (unused)
+	forceKillMarker         = "destroy --force signalling uid process"
+	^
+internal/agent/df_bunker_63.go:589:2: const refusalBackoffMarker is unused (unused)
+	refusalBackoffMarker    = "destroy refused; recording refusal for reaper backoff"
+	^
+internal/agent/intci37_test.go:99:26: func (*intci37FakeCtl).callCount is unused (unused)
+func (f *intci37FakeCtl) callCount() int {
+                         ^
+internal/agent/isolation.go:134:2: field oomGroup is unused (unused)
+	oomGroup bool
+	^
+internal/agent/isolation.go:204:5: var resolveOrderErr is unused (unused)
+var resolveOrderErr = errors.New("resolve order: tier table -> daemon config -> per-spawn request")
+    ^
+internal/agent/isolation.go:263:2: field containerOnly is unused (unused)
+	containerOnly []string
+	^
+internal/agent/rootless.go:555:6: func invalidateCachedRootlessInstaller is unused (unused)
+func invalidateCachedRootlessInstaller() error {
+     ^
+internal/agent/rootless_userunit_test.go:90:2: field cacheEntries is unused (unused)
+	cacheEntries [][]byte
+	^
+internal/apikey/store.go:124:17: func (*store).saveAll is unused (unused)
+func (s *store) saveAll(keys map[string]*Key) error {
+                ^
+internal/audit/audit_test.go:313:2: field calls is unused (unused)
+	calls int
+	^
+internal/cli/fs.go:1078:6: func sortedKeys is unused (unused)
+func sortedKeys(m map[string]any) []string {
+     ^
+internal/cli/mount_preflight.go:80:6: func safeDefaultMountPoint is unused (unused)
+func safeDefaultMountPoint(agentID string) string {
+     ^
+internal/cli/mount_preflight.go:291:6: func unsafeAllowOption is unused (unused)
+func unsafeAllowOption(args []string) (string, bool) {
+     ^
+internal/cli/mount_test.go:243:7: const mountFixtureSshfsMountAllowOther is unused (unused)
+const mountFixtureSshfsMountAllowOther = "sshfs -o IdentityFile=/etc/bunkerd/ssh/df0916a -o idmap=user -o allow_other bunker-agent@bunker-host:/home/bunker-agent /mnt/bunker/df0916a"
+      ^
+internal/cli/surface_script.go:215:5: var surfaceUnitAbsentErr is unused (unused)
+var surfaceUnitAbsentErr = fmt.Errorf("unit file missing after install")
+    ^
+internal/cli/umount.go:818:5: var errNotMounted is unused (unused)
+var errNotMounted = errors.New("not mounted")
+    ^
+internal/davserve/serve.go:50:2: field h2c is unused (unused)
+	h2c          bool
+	^
+internal/fsclient/cache_staged_test.go:147:2: field want is unused (unused)
+	want string // the verdict a COMPLETE representation must produce at halfWay
+	^
+internal/fsclient/cache_staged_test.go:154:7: const halfFileViolationWanted is unused (unused)
+const halfFileViolationWanted = "old"
+      ^
+internal/fsclient/hotcache.go:343:22: func (*HotTracker).maxLocked is unused (unused)
+func (t *HotTracker) maxLocked(now time.Time) *hotEntry {
+                     ^
+internal/fsclient/hotcache.go:426:3: field tieKey is unused (unused)
+		tieKey string
+		^
+internal/fsclient/hotfixture_test.go:51:2: field gates is unused (unused)
+	gates     int
+	^
+internal/fsclient/invalidate.go:776:6: func boolPtr is unused (unused)
+func boolPtr(b bool) *bool { return &b }
+     ^
+internal/fsclient/status_census_test.go:110:6: func mustJSON is unused (unused)
+func mustJSON(t *testing.T, v any) []byte {
+     ^
+internal/fsclient/status_census_test.go:156:6: func osRemoveAllContents is unused (unused)
+func osRemoveAllContents(dir string) error {
+     ^
+internal/fsclient/status_census_test.go:239:27: func (*scriptedChannel).callsMade is unused (unused)
+func (s *scriptedChannel) callsMade() int {
+                          ^
+internal/fsmount/fs_linux.go:88:2: field treeMu is unused (unused)
+	treeMu    sync.RWMutex
+	^
+internal/fsmount/fs_linux.go:168:2: field delegatedCalls is unused (unused)
+	delegatedCalls atomic.Int64
+	^
+internal/hostsetup/fakes_test.go:201:20: func (*recorder).scratchRootOwner is unused (unused)
+func (r *recorder) scratchRootOwner() string { return r.scratchOwners[r.scratchRoot] }
+                   ^
+internal/hostsetup/fakes_test.go:316:20: func (*recorder).argumentsContain is unused (unused)
+func (r *recorder) argumentsContain(s string) bool {
+                   ^
+internal/hostsetup/scratch.go:310:6: func gidOrDefault is unused (unused)
+func gidOrDefault(gid, group string) string {
+     ^
+internal/server/exec_session.go:23:7: const sessionDenialDiagnostic is unused (unused)
+const sessionDenialDiagnostic = sshsig.SessionDenialDiagnostic
+      ^
+internal/server/service.go:669:6: type orphanUIDSummaryer is unused (unused)
+type orphanUIDSummaryer interface {
+     ^
+internal/server/webdav/ops.go:394:6: func entryType is unused (unused)
+func entryType(fi os.FileInfo) string { return entryTypeOf(fi) }
+     ^
+internal/server/webdav/watch.go:399:2: field stalled is unused (unused)
+	stalled bool
+	^
+internal/server/webdav/watch.go:1245:19: func (*watcher).unhonoured is unused (unused)
+func (w *watcher) unhonoured() *invalidation.Unhonoured {
+                  ^
+internal/server/webdav/watch.go:1670:6: func coverageWatched is unused (unused)
+func coverageWatched(st watchStatus) int {
+     ^
+internal/server/webdav/watch.go:1738:6: func sortedKeys is unused (unused)
+func sortedKeys(m map[string]string) []string {
+     ^
+internal/server/webdav/watch_test.go:102:23: func (*fakeBackend).addedCount is unused (unused)
+func (b *fakeBackend) addedCount() int {
+                      ^
+internal/server/webdav/watch_test.go:141:2: field backendCap is unused (unused)
+	backendCap int
+	^
+137 issues:
+* errcheck: 50
+* govet: 1
+* ineffassign: 3
+* staticcheck: 41
+* unused: 42
