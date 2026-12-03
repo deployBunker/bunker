@@ -6313,3 +6313,19 @@ tasks:
   status: complete
   created_at: '2026-12-02T01:16:56.353030+00:00'
   completed_at: '2026-12-02T03:55:19.882103+00:00'
+- id: SURF-002-LIVE
+  title: 'SURF-002 live arm: e2e-full-battery VERIFY-PASS on bunker-mvp with the HEAD-certified
+    build'
+  criteria:
+  - 'PROOF: .coding-hermes/board/evidence/SURF-002-e2e-bunker-mvp-2026-12-02.log contains
+    the literal line ''VERIFY-PASS (host: bunker-mvp)'', a RESULTS SUMMARY with ''Fail:  0'',
+    ''CERTIFIED BINARY: /opt/bunker/bunker (commit reported: d4c23ec3'', ''BATTERY_RC=0'',
+    a section 6 exec cell ''exec whoami returns agent user'', and a nested regression
+    tally ''PASS: 37 / FAIL: 0''; and git ls-files ''*.socket'' ''*.service'' lists
+    systemd/user/toolsd.socket and systemd/user/toolsd@.service. FAILIF: any quoted
+    string is absent from that evidence file, or the log names a host other than bunker-mvp,
+    or an SSH ForceCommand login-hook lifecycle exists in any tracked code file other
+    than internal/server/service.go and internal/server/gap075_test.go.'
+  status: complete
+  created_at: '2026-12-02T05:16:33.319984+00:00'
+  completed_at: '2026-12-03T00:53:13.150051+00:00'
