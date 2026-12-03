@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strconv"
@@ -567,10 +566,19 @@ func resetStaleUserSlice(ctx context.Context, uid int, logger *slog.Logger) {
 }
 
 // removeUserSliceLimits removes the drop-in directory for the given agent's
-// slice and reloads systemd. It is called during agent destroy and during the
-// spawn rollback to prevent stale slice config from accumulating. The error
-// return lets the rollback closure record the outcome (an unwarned failure
-// would leave limits configured for a user that no longer exists).
+// slice. It is called during agent destroy and during the spawn rollback to
+// prevent stale slice config from accumulating. The error return lets the
+// rollback closure record the outcome (an unwarned failure would leave limits
+// configured for a user that no longer exists).
+//
+// INT-CI-100: it deliberately does NOT run `systemctl daemon-reload`. The
+// caller is destroying the user, so the loaded user-<uid>.slice is torn down
+// with it and the next occupant of a recycled uid rewrites the drop-in and
+// reloads at spawn (applyUserSliceLimits). A reload here is pure teardown
+// cost: on bunker-mvp it took 15s per destroy, failed every time on the
+// rollback step's deadline, and bought nothing — the unit is about to be
+// removed. Worse, the failed reload consumed the whole slice-cleanup step
+// budget before the cgroup kill/isolation cleanup could run.
 func removeUserSliceLimits(ctx context.Context, agentID string, logger *slog.Logger) error {
 	username := "bunker-" + agentID
 	// lookupAgentUser (not user.Lookup) keeps this on the same seam the rest
@@ -589,9 +597,5 @@ func removeUserSliceLimits(ctx context.Context, agentID string, logger *slog.Log
 		return fmt.Errorf("remove %s: %w", dropinDir, err)
 	}
 	logger.Info("removed user slice drop-in", "slice", sliceName)
-	cmd := exec.CommandContext(ctx, "systemctl", "daemon-reload")
-	if err := cmd.Run(); err != nil { // best-effort reload
-		logger.Warn("daemon-reload after slice cleanup failed", "slice", sliceName, "error", err)
-	}
 	return nil
 }

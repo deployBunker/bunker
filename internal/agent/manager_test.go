@@ -20,6 +20,17 @@ import (
 func newTestManager(t *testing.T) *AgentManager {
 	t.Helper()
 	cfg := config.DefaultConfig()
+	// INT-CI-100: the root-gated suite spawns and destroys ~20 REAL agents on
+	// bunker-mvp per run. With the production default (archive) every teardown
+	// wrote a ~248MB copy of the agent home (5.7GB per run) and spent ~15s per
+	// agent on tar+gzip, which is exactly the runtime the 1590s CI budget could
+	// not absorb. These tests assert spawn/cgroup/concurrency behaviour — none
+	// of them asserts archive semantics, and the archive/destroy policy has
+	// dedicated coverage (manager_destroy_archive_test.go,
+	// manager_destroy_df81_test.go, manager_destroy_prune_test.go). Destroy
+	// the fixture homes directly with the sanctioned purge policy instead of
+	// paying for archives CI never reads.
+	cfg.Agent.DestroyHomePolicy = config.DestroyPolicyPurge
 	// GAP-070: keep the durable registry inside the test's temp dir so no
 	// test reads or writes the host's real /var/lib/bunkerd/agents.jsonl.
 	isolateRegistry(t, cfg)
@@ -44,6 +55,12 @@ func cleanupAgent(t *testing.T, m *AgentManager, agentID string) {
 	if err != nil {
 		t.Logf("cleanup: destroy %s: %v", agentID, err)
 	}
+	username := "bunker-" + agentID
+	// Successful destroy removes the user. Skip the aggressive 2s pkill/sleep
+	// fallback in that common case; it only exists for a leaked user.
+	if _, lookupErr := user.Lookup(username); lookupErr != nil {
+		return
+	}
 	// Destroy(force=true) tolerates userdel failure by design — the agent's
 	// rootless dockerd may still be shutting down, so the user can linger in
 	// /etc/passwd while home/socket dirs are already removed. Kill any
@@ -51,7 +68,6 @@ func cleanupAgent(t *testing.T, m *AgentManager, agentID string) {
 	// root-suite runs (live host!) never leave users behind.
 	// Observed: TestConcurrency_SpawnFiveAgents left 5 users, and
 	// TestSpawn_RootlessEnvHasTMPDIR left tmpdir-env-* (2026-08-04, GAP-005).
-	username := "bunker-" + agentID
 	// Aggressive process kill: SIGKILL all user processes, then wait for reap.
 	_ = exec.Command("pkill", "-9", "-u", username).Run()
 	// Second pass after a brief wait (zombie reaping).
