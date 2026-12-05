@@ -1,0 +1,20 @@
+ADDENDUM — T3 runtime probes, bunker-docs-2026-12-05-11-40-01
+binary: /home/kara/.hermes/stand-in/docs/bunker/run-20261205/bin/bunker-43322317 built from /home/kara/deployBunker/bunker @ 43322317 (source-identical to audited tip 8fcd745e; board-only delta)
+frozen transcript sha256:75c245a278094e1272c333ad45997243075d69a21a84fd960d6aa713d75de3d5
+
+$ bunker spawn --help (persist flag)
+      --persist                      Spawn a PERSISTENT dev box (SURF-010 AC3): the TTL reaper never expires or destroys this agent — it survives daemon restarts and runs until you destroy it explicitly. Mutually exclusive with --ttl (refused)
+      --preset string                Safety preset for this agent: open, standard, hardened (default: BUNKERD_SAFETY_PRESET, then the server's config, then the built-in default standard (GAP-117))
+[rc=0]
+
+$ bunker deploy --help (tar pipe)
+Copy an entire local directory recursively into an agent's container as a
+single tar stream piped over the agent's SSH link.
+
+The agent connection details (SSH user, host) are resolved from the bunkerd
+API. The SSH host defaults to the hostname of the server config URL (the
+address the client used to reach bunkerd) and can be overridden with
+[rc=0]
+
+$ bunker status --help (residue)
+[rc=1]
