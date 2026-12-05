@@ -1,0 +1,296 @@
+
+===== AUDIT BASE =====
+
+$ git rev-parse HEAD
+8fcd745ed4f1746fd0d1dc3f57f678b9802a3ee8
+[rc=0]
+
+$ git ls-remote origin refs/heads/main
+8fcd745ed4f1746fd0d1dc3f57f678b9802a3ee8	refs/heads/main
+[rc=0]
+
+$ git status --short (foreign paths present, board clean)
+ M .gitreins/tasks.yaml
+?? .coding-hermes/waves/bunker-foreman-2026-12-04-00-50-11.json
+?? .coding-hermes/waves/bunker-foreman-2026-12-05-10-52-12.json
+[rc=0]
+
+$ date -u
+Sat Dec  5 11:46:07 AM UTC 2026
+[rc=0]
+
+===== REPO DOCS GATE (release-scoped; covers command names vs newest tag only) =====
+
+$ go run ./cmd/docs-drift
+docs OK: README/CHANGELOG/docs match v0.3.0 (42 released commands, 434 commit(s) after the tag)
+  released: [agent-tools audit connect cp deploy destroy env exec fs guard heartbeat homes host-provision info iobattery key linger list metrics mount operator paths pull reap registry renew resource-events restart run spawn ssh start status stop subid-migrate surface systemd toolchain-check tunnel umount use version]
+[rc=0]
+
+===== FINDING DOC-092: specs/api.md omits SURF-020 proto fields persist (SpawnAgentRequest=14) and persistent (AgentSummary=24) =====
+
+$ grep -n persist proto/bunker/v1/bunker.proto
+285:  // SURF-020: true when the agent was spawned with the persist marking —
+286:  // a persistent box the TTL reaper never destroys, regardless of the
+288:  // "no persist marking on record" (a pre-field record is simply not
+289:  // persistent — the marking did not exist before this field).
+290:  bool persistent = 24;
+364:  // SURF-020 (SURF-010 AC3): persist marks the agent as a PERSISTENT
+366:  // default (or any) TTL while the mark holds. Combining persist WITH an
+367:  // explicit ttl is a REFUSED conflict (CodeInvalidArgument): a persistent
+370:  // AgentSummary (persistent = 24). ADDITIVE: older clients ignore it.
+371:  bool persist = 14;
+499:  string ssh_private_key = 2;      // PEM private key (server-side persisted copy)
+788:  // container to make persistent) and the server fails the request loudly
+790:  PersistentMode persistent_mode = 11;
+793:// SURF-012: the persistent-container verbs ExecAgent accepts.
+795:  // One-shot: no persistent container is consulted (default).
+797:  // Run the command inside the agent's persistent container, creating it on
+800:  // Report the agent's persistent containers (one row per container:
+803:  // Destroy every persistent container belonging to the agent.
+833:  bool detach = 5;                  // Start as persistent background unit
+907:// stored in plaintext anywhere retrievable again — persist it operator-side
+1000:// sent, and the removal persists across daemon restarts.
+[rc=0]
+
+$ sed -n '322,340p' proto (SpawnAgentRequest head)
+message SpawnAgentRequest {
+  string agent_id = 1;           // Optional: auto-generated if empty
+  ResourceLimits limits = 2;     // Optional: uses server defaults if empty
+  NetworkConfig network = 3;     // Optional: uses server defaults if empty
+  string ttl = 4;                // e.g. "6h", "24h", "7d"
+  bytes ssh_public_key = 5;      // Optional: push existing key
+  map<string, string> labels = 6;
+  ImageSpec image_spec = 7;      // Optional: secure package-add customization (GAP-064)
+  bool return_ssh_private_key = 8; // GAP-128: opt-in; response carries the private key ONLY when true
+  // GAP-116 per-spawn safety preset override ("open" | "standard" |
+  // "hardened"). Empty = defer to BUNKERD_SAFETY_PRESET, then the config
+  // global, then the built-in default. An unknown name is a hard error —
+  // never a silent fallback.
+  string safety_preset = 9;
+  // MOUNT-006: requested mount driver (e.g. "sshfs"). Empty = the server
+  // default (sshfs). An unknown driver name REFUSES the spawn with a named
+  // error (CodeInvalidArgument) — never a silent fallback to sshfs.
+  string mount_driver = 10;
+  // NET-BUNKER-010: requested network-isolation mode ("shared" | "systemd").
+[rc=0]
+
+$ grep -n 'persist' specs/api.md (field-name form)
+383:- `detach` (bool): Start as persistent background unit
+398:Detached runs create a systemd transient unit that survives the exec session. Use `bunker run <agent> --detach -- docker compose up` for persistent services.
+[rc=0]
+
+$ sed -n '59,66p' specs/api.md (SpawnAgent section head)
+### SpawnAgent
+
+Creates a new isolated agent. This is the core provisioning RPC.
+
+```
+rpc SpawnAgent(SpawnAgentRequest) returns (SpawnAgentResponse)
+```
+
+[rc=0]
+
+$ sed -n '663,684p' specs/api.md (AgentSummary table)
+### AgentSummary
+
+| Field | Type | Description |
+|-------|------|------------|
+| agent_id | string | Unique identifier |
+| status | string | pending/starting/running/stopping/stopped/failed |
+| limits | ResourceLimits | Enforced resource caps |
+| created_at | string | ISO 8601 creation timestamp |
+| expires_at | string | ISO 8601 expiry timestamp |
+| sshfs_mount | string | sshfs mount command |
+| docker_host_tunnel | string | SSH tunnel command for local Docker access |
+| public_url | string | Cloudflare tunnel URL |
+| port_range_start | uint32 | First port in agent's allocation |
+| port_range_end | uint32 | Last port in agent's allocation |
+| tailnet_ip | string | Tailscale IP address |
+| disk_used_bytes | uint64 | Per-agent disk usage in bytes |
+| safety_preset | string | Effective safety preset used to spawn the agent; empty on pre-GAP-116 records |
+| systemd_properties | repeated SystemdProperty | Effective systemd knob set applied to the agent; each property carries its name and value |
+| mount_spec | MountSpec | Explicit mount-driver identity and stored mount command; pre-seam records derive the `sshfs` default when a command exists |
+| orphan_uid_detail | string | Non-empty only when the `bunker-<agent_id>` user record is gone while live processes still run under its uid; includes the uid and process details |
+| spawn_image_tool_count | uint32 (optional) | Number of DELIVERED-SET registry tools (`rg` via apt ripgrep, `gopls` via go) the agent's spawn image was built with (DOGFOOD-017). `0` = a plain spawn, which builds no image; **absent** = the record predates the field (unknown, never rendered as 0). A spawn-time fact, not a live probe — `bunker agent-tools <id>` answers what a running agent actually has. `toolsd` is never counted: the CLI delivers it after spawn. |
+
+[rc=0]
+
+$ CONTROL: docs/renewal.md documents the CLI side
+209:  bunker spawn <project>-dev --persist --server <alias>
+212:  `--persist` marks the box never-expiring (SURF-020, "Persistent dev
+215:  goes away. `--persist` and `--ttl` are mutually exclusive and the
+282:### Persistent dev boxes: the `--persist` marking (SURF-020)
+284:`bunker spawn <project>-dev --persist` marks the box PERSISTENT: it never
+291:  combination before any RPC (`--persist and --ttl conflict ...`) and the
+[rc=0]
+
+$ git log -1 --format='%h %ci %s' f1965f7a
+f1965f7a 2026-12-01 12:47:46 -0500 feat(agent): persistent dev box — --persist marking suppresses TTL expiry (SURF-020)
+[rc=0]
+
+===== FINDING DOC-093: residue census prose stale (4 classes documented, 5 shipped) =====
+
+$ sed -n '1281,1284p' README.md
+`bunker status` also reports the daemon's **residue inventory**: orphan users,
+orphan homes, orphan keys and stale `systemd` linger entries — host state left
+behind by agents the daemon no longer knows about (a spawn cancelled past the
+request deadline, a rollback that could not finish, a crashed daemon). The
+[rc=0]
+
+$ sed -n '72p' docs/incident-runbook.md
+Capture `bunker status` residue inventory (orphan users, homes, keys, stale linger, and probe status) and the `bunker registry` output.
+[rc=0]
+
+$ grep -n orphan_profiles proto/bunker/v1/bunker.proto
+216:  uint32 orphan_profiles = 8;
+[rc=0]
+
+$ grep -n 'orphan profile' internal/cli/status.go
+603:		", " + residueCount(inv.GetOrphanProfiles(), "orphan profile", "orphan profiles") +
+[rc=0]
+
+$ git log -1 --format='%h %ci %s' c58c55f0
+c58c55f0 2026-11-29 18:08:10 -0500 fix(status): report AppArmor-profile orphans in the residue census (DF-BUNKER-126)
+[rc=0]
+
+$ CONTROL: docs/ops/agent-home-reclamation.md names the profile class
+93:orphan AppArmor profiles, orphan homes, stale systemd linger entries and leftover
+[rc=0]
+
+===== FINDING DOC-094: deploy transport prose stale after PERF-026 tar pipe =====
+
+$ sed -n '105,109p' docs/both-ways.md
+  it is for (editors, patch, git read paths).
+- **Large files:** `bunker cp <agent-id>:/path <local>` for a single file;
+  `bunker deploy` (recursive scp of a tree) or `bunker pull` for trees.
+  Never clone or write hundreds of MB through the mount.
+- **The routing switch** is `bulk_transfer_uses_bunker_cp` in the daemon
+[rc=0]
+
+$ sed -n '44,48p' docs/surface-socket-lifecycle.md
+`bunker exec` works by running commands over SSH**. If a login hook
+intercepts the session, every non-interactive command — every `bunker exec`,
+every scp-based `cp`/`deploy`, every scripted probe — becomes the daemon
+launcher or is broken outright. That would break the most-used paths in the
+product.
+[rc=0]
+
+$ sed -n '33,36p' internal/cli/deploy.go (shipped help text)
+		Short: "Deploy a directory to an agent's environment via a tar pipe over SSH",
+		Long: `Copy an entire local directory recursively into an agent's container as a
+single tar stream piped over the agent's SSH link.
+
+[rc=0]
+
+$ git log -1 --format='%h %ci %s' 0da73c9a
+0da73c9a 2026-12-01 21:58:51 -0500 perf(deploy): replace recursive per-file scp with a tar pipe over SSH
+[rc=0]
+
+$ git log -1 --format='%h %ci %s' 1878e168
+1878e168 2026-12-01 22:25:41 -0500 fix(cli): satisfy errcheck on deploy tar-stream test close
+[rc=0]
+
+===== WIDEN DOC-060-R2: CHANGELOG range census + Unreleased staleness (measured at HEAD) =====
+
+$ sed -n '3,21p' CHANGELOG.md
+## Unreleased
+
+### Added
+
+- **Agent-user systemd units in-tree, with the 0700 confinement measured
+  (SURF-002).** The toolsd socket-activation units that `bunker surface
+  install` materializes on an agent now live in the repo
+  (`systemd/user/toolsd.socket`, `systemd/user/toolsd@.service`), pinned
+  byte-identical to the installer constants by tests. The surface verify step
+  now measures the agent's runtime dir and hard-fails when it is not 0700,
+  and the lifecycle contract is pinned as systemd --user socket activation —
+  never an SSH login hook, so `exec`/`cp`/`deploy` stay untouched.
+  See `docs/surface-socket-lifecycle.md`.
+
+## 0.4.0 (2026-11-16)
+
+Range `v0.3.0..HEAD`: 114 non-merge commits, of which 2 `feat` and 1 `fix`.
+Board, foreman, docs and qa bookkeeping commits are not listed; the seven
+`perf` commits are PERF-021 measurement records with no shipped behavior
+[rc=0]
+
+$ count feat v0.3.0..HEAD
+8
+[rc=0]
+
+$ count fix v0.3.0..HEAD
+23
+[rc=0]
+
+$ count perf v0.3.0..HEAD
+13
+[rc=0]
+
+$ count all non-merge v0.3.0..HEAD
+412
+[rc=0]
+
+$ merged feats/fixes since 2026-11-29 absent from Unreleased
+35ab4e23 2026-12-03 07:21:06 -0500 chore(board): close INT-CI-100 on attributed root-suite overrun fix; file INT-CI-101
+52296574 2026-12-03 06:42:33 -0500 fix(INT-CI-100): drop teardown daemon-reload and test archive cost
+1878e168 2026-12-01 22:25:41 -0500 fix(cli): satisfy errcheck on deploy tar-stream test close
+f1965f7a 2026-12-01 12:47:46 -0500 feat(agent): persistent dev box — --persist marking suppresses TTL expiry (SURF-020)
+c8fe7a0d 2026-11-30 18:11:34 -0500 feat: SURF-010 persistent project dev box — renewal contract, reattach path in spawn help
+38766783 2026-11-30 14:13:30 -0500 feat: SURF-003 lease-concurrency probe — CHT-007 invariant proved over the socket path
+f3ba0361 2026-11-29 22:56:15 -0500 feat: SURF-002 socket lifecycle — agent-user units in-tree, 0700 runtime-dir proof, no login hook
+0a1084e9 2026-11-29 21:14:07 -0500 fix(SURF-005): wire generated gateway dependencies
+96be676e 2026-11-29 21:01:11 -0500 feat(SURF-005): generate REST and OpenAPI surfaces from proto
+c58c55f0 2026-11-29 18:08:10 -0500 fix(status): report AppArmor-profile orphans in the residue census (DF-BUNKER-126)
+51b623c3 2026-11-29 17:05:30 -0500 board(bunker): close QA-BUNKER-63-R2 on merged fix
+1bbc7932 2026-11-29 16:47:28 -0500 board(bunker): close DF-BUNKER-122 on merged fix
+[rc=0]
+
+===== BOARD OWNER SEARCHES (dedup; parsed JSONL, id/status/priority/title only) =====
+
+$ owner search: persist/api.md/surf-020/orphan/residue/tar-pipe tokens
+== persist = 14: 0 row(s)
+== persistent = 24: 0 row(s)
+== surf-020: 3 row(s)
+   SURF-010 complete P1 [P1] PERSISTENT PROJECT DEV BOX: the model wants one KEPT box per project that Hermes
+   SURF-020 complete P2 SURF-020 persistent project dev box: no persist/no-expiry marking exists (SURF-010 AC
+   SURF-022 blocked P2 live E2E: persist-marked box alive past its TTL on a bunker host (SURF-020 residual)
+== orphan_profiles: 1 row(s)
+   DF-BUNKER-126 complete P2 [P2 dogfood] `bunker status` Residue census is structurally blind to the AppArmor-pro
+== orphan profile: 5 row(s)
+   INT-HOST-006 complete P2 P2 destroy leaves the agent's AppArmor profile both LOADED IN THE KERNEL and on disk 
+   INT-HOST-007 complete P2 Host-residue reaper + one-time backlog sweep: the pre-fix AppArmor orphans (~18,043 o
+   INT-HOST-008 complete P2 P2 ONE-TIME BACKLOG SWEEP on the live-E2E host (bunker-mvp): after the owner's deleti
+   PERF-016 complete P2 [P2] `bunker reap` pays one uncached NSS user lookup per entry on ONE thread: 25.1s m
+   DF-BUNKER-126 complete P2 [P2 dogfood] `bunker status` Residue census is structurally blind to the AppArmor-pro
+== tar pipe: 1 row(s)
+   PERF-026 complete P2 P2 perf: bunker deploy pays about 14s for 37 files / 84KB because recursive scp issue
+== tar-pipe: 3 row(s)
+   QA-BUNKER-124 pending P2 Clean-machine tests: TestCpCommand_SIGTERMReapsSCPChild reports surviving scp grandch
+   PERF-026 complete P2 P2 perf: bunker deploy pays about 14s for 37 files / 84KB because recursive scp issue
+   QA-BUNKER-55-R2 pending P2 RECURS QA-BUNKER-55: clean-machine internal/cli proc-lifecycle reap tests miss their 
+== recursive scp: 3 row(s)
+   DF-BUNKER-20 complete P3 [P3] bunker deploy has the same unactionable raw scp failure that bunker cp just fixe
+   DF-BUNKER-127 pending P2 P2 dogfood: bunker deploy silently NESTS a re-deploy into an existing destination and
+   PERF-026 complete P2 P2 perf: bunker deploy pays about 14s for 37 files / 84KB because recursive scp issue
+== df-bunker-126: 2 row(s)
+   DF-BUNKER-126 complete P2 [P2 dogfood] `bunker status` Residue census is structurally blind to the AppArmor-pro
+   RELEASE-031 pending P1 [P1 NO-GO] v0.4.0 readiness: exact candidate lacks full battery, notes census is stal
+== perf-026: 1 row(s)
+   PERF-026 complete P2 P2 perf: bunker deploy pays about 14s for 37 files / 84KB because recursive scp issue
+[rc=0]
+
+===== ID MINTER OUTPUT =====
+
+$ board_next_id.py DOC --count 3
+DOC-092
+DOC-093
+DOC-094
+[rc=0]
+
+===== RE-TRIAGE CENSUS (pending doc rows must all be P4/P5) =====
+
+$ pending doc row priorities
+doc rows total=85 pending=46 pending-not-P4/P5=0
+[rc=0]
+
+===== END OF TRANSCRIPT =====

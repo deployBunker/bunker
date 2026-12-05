@@ -2018,3 +2018,6 @@
 {"id":1795277313244535992,"timestamp":"2026-12-03 12:52:22.83798","event_type":"task_created","task_id":"QA-BUNKER-55-R2","actor":"foreman","tick_number":null,"detail":"{\"id\":\"QA-BUNKER-55-R2\",\"status\":\"pending\"}"}
 {"id":1795277313244535993,"timestamp":"2026-12-03 12:52:23.063014","event_type":"task_created","task_id":"QA-BUNKER-53-R3","actor":"foreman","tick_number":null,"detail":"{\"id\":\"QA-BUNKER-53-R3\",\"status\":\"pending\"}"}
 {"id":1795277313244535994,"timestamp":"2026-12-04 01:09:22.330946","event_type":"task_updated","task_id":"INT-CI-101","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
+{"id":1795277313244535995,"timestamp":"2026-12-05 11:47:06.426342","event_type":"task_created","task_id":"DOC-092","actor":"foreman","tick_number":null,"detail":"{\"id\":\"DOC-092\",\"status\":\"pending\"}"}
+{"id":1795277313244535996,"timestamp":"2026-12-05 11:47:06.513453","event_type":"task_created","task_id":"DOC-093","actor":"foreman","tick_number":null,"detail":"{\"id\":\"DOC-093\",\"status\":\"pending\"}"}
+{"id":1795277313244535997,"timestamp":"2026-12-05 11:47:06.603262","event_type":"task_created","task_id":"DOC-094","actor":"foreman","tick_number":null,"detail":"{\"id\":\"DOC-094\",\"status\":\"pending\"}"}
