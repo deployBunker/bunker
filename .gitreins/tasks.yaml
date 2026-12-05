@@ -6371,3 +6371,24 @@ tasks:
   status: complete
   created_at: '2026-12-05T16:53:59.188089+00:00'
   completed_at: '2026-12-05T17:40:25.419425+00:00'
+- id: QA-BUNKER-117
+  title: requirements.txt repos get a real venv + pip -r install arm
+  criteria:
+  - 'PROOF: grep -c requirements.txt .hermes/scripts/bunker-qa.sh prints >= 1 on the
+    graded HEAD and .hermes/scripts/test_bunker_qa_requirements_arm.sh exists. FAILIF:
+    bash .hermes/scripts/test_bunker_qa_requirements_arm.sh exits non-zero or its
+    final summary reports fail != 0 (expect pass=31 fail=0).'
+  status: complete
+  created_at: '2026-12-05T18:16:19.655430+00:00'
+  completed_at: '2026-12-05T18:40:41.441068+00:00'
+- id: QA-BUNKER-120
+  title: Land the finished QA-BUNKER-117 harness fix (wt/QA-BUNKER-117 @ 26713633
+    rebased onto main)
+  criteria:
+  - 'PROOF: git merge-base --is-ancestor 26713633 origin/main exits 0 and grep -c
+    requirements.txt .hermes/scripts/bunker-qa.sh prints a non-zero count on the graded
+    HEAD. FAILIF: bash .hermes/scripts/test_bunker_qa_requirements_arm.sh exits non-zero
+    or its final summary reports fail != 0 (expect pass=31 fail=0).'
+  status: complete
+  created_at: '2026-12-05T18:34:23.277836+00:00'
+  completed_at: '2026-12-05T18:45:21.053380+00:00'

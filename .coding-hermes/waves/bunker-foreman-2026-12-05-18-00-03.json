@@ -1,0 +1,36 @@
+{
+  "tick": "bunker-foreman-2026-12-05-18-00-03",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "QA-BUNKER-53-R3",
+  "row": "QA-BUNKER-120",
+  "wave_id": "wave-bunker-foreman-2026-12-05-18-00-03",
+  "wave_size": 1,
+  "slots": {
+    "nproc": 16,
+    "loadavg_1m": 17.91,
+    "formula": "max(1, min(6, 16 - ceil(17.91))) = max(1, -2) = 1 slot",
+    "wave_budget": 12,
+    "path": "SERIAL (loaded box): 1 slot; also a single dispatchable row in the block after owner-gate parking"
+  },
+  "block_selection": {
+    "target_block": "QA-BUNKER-53-R3 (P1, 94/132 done, 71%)",
+    "parked_blocks_above": [
+      {"block": "INFRA-ACCESS-001", "reason": "owner-consent-parked, defer_review_by 2026-12-06 (live-host ssh path change)"},
+      {"block": "INT-CI-102", "reason": "remaining rows INT-CI-087/093 deferred OWNER-ROUTE until 2026-12-14 (fix lands in gitreins package)"},
+      {"block": "RELEASE-031", "reason": "ALL 3 rows owner-gated: RELEASE-003 needs owner-approved maintenance window (defer 2026-12-06); RELEASE-022 needs GitHub admin settings; RELEASE-031 needs owner cut authorization"}
+    ],
+    "row_choice": "QA-BUNKER-120 (P1 landing row): land finished QA-BUNKER-117 fix wt/QA-BUNKER-117 @ 26713633 — do NOT re-implement"
+  },
+  "row_classification": {
+    "dispatched": [
+      {"row": "QA-BUNKER-120", "kind": "landing row, foreman-direct (prescribed gates: rebase, test arm pass=31/fail=0, ancestor check, gitreins verdict, deploy-state note)", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-117", "branch": "wt/QA-BUNKER-117", "base_sha": "26713633 (pre-rebase parent ca80f6d9)"}
+    ],
+    "not_dispatched": [
+      {"row": "QA-BUNKER-42", "reason": "live-host ssh-key destruction on bunker-mvp — owner/live-host axis"},
+      {"row": "QA-BUNKER-117", "reason": "fix already implemented on wt/QA-BUNKER-117; closed via the QA-BUNKER-120 landing this tick"}
+    ]
+  },
+  "execution_mode": "foreman-direct landing (row mandates not re-implementing; no new worker work exists to dispatch)",
+  "created_at_utc": "2026-12-05T18:10:00Z"
+}
