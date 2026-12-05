@@ -787,12 +787,10 @@ func (m *AgentManager) Spawn(ctx context.Context, req *v1.SpawnAgentRequest) (re
 	})
 
 	// Clear any leftover state from a previous unit with this name BEFORE
-	// systemd-run creates it (see resetStaleDockerdUnit).
-	resetStaleDockerdUnit(ctx, unitName, username, m.logger)
-
-	cmd = exec.CommandContext(ctx, "systemd-run", systemdArgs...)
-	cmd.Env = append(os.Environ(), rootlessEnv...)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	// systemd-run creates it (see resetStaleDockerdUnit), and retry only
+	// the specific transient unit-start timeout.
+	out, err := startRootlessDockerd(ctx, unitName, username, systemdArgs, rootlessEnv, m.logger)
+	if err != nil {
 		return nil, fail(StageDockerdStart, fmt.Errorf("systemd-run rootless dockerd failed: %w (output: %s)", err, string(out)))
 	}
 
@@ -1285,6 +1283,48 @@ func resetStaleDockerdUnit(ctx context.Context, unitName, username string, logge
 	_ = exec.CommandContext(ctx, "systemctl", "disable", unitName).Run()
 	_ = exec.CommandContext(ctx, "systemctl", "reset-failed", unitName).Run()
 	_ = stopDockerdDirect(ctx, username, unitName, logger)
+}
+
+// transientSystemdRunFailure reports whether err is the specific transient
+// systemd-run unit-start timeout observed in CI run 47098896624: exit status 1
+// whose combined output contains the exact phrase "Failed to start transient
+// service unit: Connection timed out".
+func transientSystemdRunFailure(err error, out []byte) bool {
+	if err == nil {
+		return false
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+		return false
+	}
+	return strings.Contains(string(out), "Failed to start transient service unit: Connection timed out")
+}
+
+// startRootlessDockerd runs `systemd-run --system --unit=<unitName> ...` and
+// returns its combined output. Only the specific transient unit-start timeout
+// is retried: before each retry leftover unit state is cleared with
+// resetStaleDockerdUnit so a half-created transient unit cannot poison the
+// next attempt.
+func startRootlessDockerd(ctx context.Context, unitName, username string, systemdArgs, rootlessEnv []string, logger *slog.Logger) ([]byte, error) {
+	const maxAttempts = 3
+	var lastOut []byte
+	var lastErr error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		resetStaleDockerdUnit(ctx, unitName, username, logger)
+		cmd := exec.CommandContext(ctx, "systemd-run", systemdArgs...)
+		cmd.Env = append(os.Environ(), rootlessEnv...)
+		out, err := cmd.CombinedOutput()
+		lastOut = out
+		lastErr = err
+		if !transientSystemdRunFailure(err, out) {
+			return out, err
+		}
+		if attempt < maxAttempts {
+			logger.Warn("transient systemd-run unit-start timeout; retrying",
+				"agent_unit", unitName, "attempt", attempt, "max", maxAttempts)
+		}
+	}
+	return lastOut, lastErr
 }
 
 // stopDockerdDirect finds the dockerd process running under the given user
