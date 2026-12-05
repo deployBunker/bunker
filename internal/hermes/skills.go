@@ -22,6 +22,9 @@ type SkillManager struct {
 	logger *slog.Logger
 	// skillsDir is the base directory where agent skill workspaces live.
 	skillsDir string
+	// hermesBin is the hermes CLI binary used to install skills.
+	// Defaults to "hermes" (resolved via PATH); tests override it with a stub.
+	hermesBin string
 }
 
 // NewSkillManager creates a new SkillManager.
@@ -31,6 +34,7 @@ func NewSkillManager(cfg *config.Config, logger *slog.Logger) *SkillManager {
 		cfg:       cfg,
 		logger:    logger,
 		skillsDir: skillsDir,
+		hermesBin: "hermes",
 	}
 }
 
@@ -116,7 +120,7 @@ func (sm *SkillManager) installCoreSkills(ctx context.Context, agentID, agentSki
 	}
 
 	for _, skill := range coreSkills {
-		cmd := exec.CommandContext(ctx, "hermes", "skill", "install", skill)
+		cmd := exec.CommandContext(ctx, sm.hermesBin, "skill", "install", skill)
 		cmd.Dir = agentSkillsDir
 		cmd.Env = append(os.Environ(),
 			"HERMES_HOME="+agentSkillsDir,

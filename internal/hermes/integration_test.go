@@ -26,7 +26,7 @@ func testLoggerQuiet() *slog.Logger {
 
 func TestIntegration_SkillLifecycle(t *testing.T) {
 	cfg := testConfigWithTempDir(t)
-	sm := NewSkillManager(cfg, testLoggerQuiet())
+	sm, _ := newStubbedSkillManager(t, cfg, testLoggerQuiet())
 	agentID := "integration-lifecycle"
 	ctx := context.Background()
 
@@ -83,7 +83,7 @@ func TestIntegration_SkillLifecycle(t *testing.T) {
 
 func TestIntegration_TaskQueueFormat(t *testing.T) {
 	cfg := testConfigWithTempDir(t)
-	sm := NewSkillManager(cfg, testLoggerQuiet())
+	sm, _ := newStubbedSkillManager(t, cfg, testLoggerQuiet())
 	agentID := "integration-format"
 	ctx := context.Background()
 
@@ -137,7 +137,7 @@ func TestIntegration_AgentRecordAfterSpawn(t *testing.T) {
 	cfg := testConfigWithTempDir(t)
 	logger := testLoggerQuiet()
 	tracker := resource.NewTracker(10, logger)
-	sm := NewSkillManager(cfg, logger)
+	sm, _ := newStubbedSkillManager(t, cfg, logger)
 
 	agentID := "integration-tracked-agent"
 	rec := &resource.AgentRecord{
@@ -185,7 +185,7 @@ func TestIntegration_AgentRecordAfterSpawn(t *testing.T) {
 
 func TestIntegration_CleanupIdempotent(t *testing.T) {
 	cfg := testConfigWithTempDir(t)
-	sm := NewSkillManager(cfg, testLoggerQuiet())
+	sm, _ := newStubbedSkillManager(t, cfg, testLoggerQuiet())
 	agentID := "integration-idempotent"
 	ctx := context.Background()
 

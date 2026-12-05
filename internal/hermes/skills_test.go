@@ -28,6 +28,31 @@ func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 }
 
+// stubHermesCLI writes an executable fake "hermes" binary into a temp dir.
+// Every invocation appends its argv (one line, space-joined) to the returned
+// log file and exits 0. No real hermes CLI or network access is involved.
+func stubHermesCLI(t *testing.T) (binPath, logPath string) {
+	t.Helper()
+	dir := t.TempDir()
+	binPath = filepath.Join(dir, "hermes")
+	logPath = filepath.Join(dir, "hermes-invocations.log")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"" + logPath + "\"\nexit 0\n"
+	if err := os.WriteFile(binPath, []byte(script), 0755); err != nil {
+		t.Fatalf("write hermes stub: %v", err)
+	}
+	return binPath, logPath
+}
+
+// newStubbedSkillManager returns a SkillManager whose hermes CLI calls are
+// routed to a recording stub, plus the path of the invocation log.
+func newStubbedSkillManager(t *testing.T, cfg *config.Config, logger *slog.Logger) (*SkillManager, string) {
+	t.Helper()
+	binPath, logPath := stubHermesCLI(t)
+	sm := NewSkillManager(cfg, logger)
+	sm.hermesBin = binPath
+	return sm, logPath
+}
+
 func TestNewSkillManager(t *testing.T) {
 	cfg := testConfig(t)
 	sm := NewSkillManager(cfg, testLogger())
@@ -42,7 +67,7 @@ func TestNewSkillManager(t *testing.T) {
 
 func TestInitAgentSkills(t *testing.T) {
 	cfg := testConfig(t)
-	sm := NewSkillManager(cfg, testLogger())
+	sm, _ := newStubbedSkillManager(t, cfg, testLogger())
 	agentID := "test-agent-123"
 
 	agentDir := filepath.Join(sm.skillsDir, agentID)
@@ -80,7 +105,7 @@ func TestInitAgentSkills(t *testing.T) {
 
 func TestInitAgentSkills_Idempotent(t *testing.T) {
 	cfg := testConfig(t)
-	sm := NewSkillManager(cfg, testLogger())
+	sm, _ := newStubbedSkillManager(t, cfg, testLogger())
 	agentID := "test-agent-idempotent"
 	agentDir := filepath.Join(sm.skillsDir, agentID)
 
@@ -167,7 +192,7 @@ func TestGetAgentTasksPath(t *testing.T) {
 
 func TestReadAgentTasks(t *testing.T) {
 	cfg := testConfig(t)
-	sm := NewSkillManager(cfg, testLogger())
+	sm, _ := newStubbedSkillManager(t, cfg, testLogger())
 	agentID := "test-agent-read"
 
 	ctx := t.Context()
@@ -216,7 +241,7 @@ func TestUpdateAgentTasks(t *testing.T) {
 
 func TestGetAgentSkillInfo(t *testing.T) {
 	cfg := testConfig(t)
-	sm := NewSkillManager(cfg, testLogger())
+	sm, _ := newStubbedSkillManager(t, cfg, testLogger())
 	agentID := "test-agent-info"
 
 	ctx := t.Context()
@@ -242,6 +267,36 @@ func TestGetAgentSkillInfo(t *testing.T) {
 	}
 	if info.InitializedAt.IsZero() {
 		t.Fatal("expected InitializedAt to be set")
+	}
+}
+
+func TestInstallCoreSkills_StubInvocationRedProof(t *testing.T) {
+	cfg := testConfig(t)
+	sm, logPath := newStubbedSkillManager(t, cfg, testLogger())
+	agentID := "test-agent-stub-proof"
+
+	ctx := t.Context()
+	if err := sm.InitAgentSkills(ctx, agentID); err != nil {
+		t.Fatalf("InitAgentSkills failed: %v", err)
+	}
+
+	// RED-PROOF: if the real hermes binary ran instead of the stub, the
+	// invocation log would not exist and this test would fail here.
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("hermes stub invocation log unreadable (real hermes binary may have run instead of the stub): %v", err)
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 stubbed hermes invocations, got %d: %q", len(lines), string(data))
+	}
+	expectedSkills := []string{"coding-hermes", "coding-hermes-cron", "hilo-usage", "gitreins"}
+	for i, skill := range expectedSkills {
+		want := "skill install " + skill
+		if lines[i] != want {
+			t.Fatalf("invocation %d: expected %q, got %q", i, want, lines[i])
+		}
 	}
 }
 
