@@ -6357,3 +6357,16 @@ tasks:
   status: complete
   created_at: '2026-12-04T01:08:41.474602+00:00'
   completed_at: '2026-12-05T16:21:36.117113+00:00'
+- id: INT-CI-102
+  title: Stub the hermes CLI in internal/hermes skill-manager tests
+  criteria:
+  - 'PROOF: in /home/kara/deployBunker/bunker, internal/hermes tests whose call path
+    reaches SkillManager.installCoreSkills (skills.go:110) invoke a stubbed hermes
+    command rather than the real binary: the committed test helper writes a stub that
+    records its argv to a log, and at least one committed Go test asserts the recorded
+    invocations (count and/or content), failing if the real hermes binary were executed
+    instead. go build ./... exits 0, go vet ./... exits 0, go test ./internal/hermes/
+    -count=1 exits 0. FAILIF: any committed internal/hermes test invokes the real
+    hermes CLI on PATH with no stub, or the stub-recording assertion is absent.'
+  status: in_progress
+  created_at: '2026-12-05T16:53:59.188089+00:00'

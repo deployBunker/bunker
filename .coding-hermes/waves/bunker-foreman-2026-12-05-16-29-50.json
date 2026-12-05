@@ -1,0 +1,50 @@
+{
+  "tick": "bunker-foreman-2026-12-05-16-29-50",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "INT-CI-102",
+  "wave_id": "wave-bunker-foreman-2026-12-05-16-29-50",
+  "wave_size": 1,
+  "slots": {
+    "nproc": 16,
+    "loadavg_1m": 8.93,
+    "formula": "max(1, min(6, nproc - ceil(loadavg))) = min(6, 7) = 6 slots",
+    "wave_budget": 12,
+    "path": "wave of 1 (serial): only one in-repo dispatchable row after row classification"
+  },
+  "row_classification": {
+    "dispatched": [
+      {"row": "INT-CI-102", "reason": "in-repo code row: internal/hermes test hermeticity"}
+    ],
+    "not_dispatched": [
+      {"row": "INFRA-ACCESS-001", "reason": "owner-consent-parked (HostName change to tailnet address), defer_review_by 2026-12-06; live-host row, foreman-direct verification only"},
+      {"row": "INT-CI-087", "reason": "deferred OWNER-ROUTE until 2026-12-14; fix lands in gitreins package"},
+      {"row": "INT-CI-093", "reason": "deferred OWNER-ROUTE until 2026-12-14; fix lands in gitreins package"},
+      {"row": "OPS-001", "reason": "ROUTED FOREIGN: row's own reasoning names the scheduler (coding-hermes-scheduler repo) as the fix owner (fleet-wide admission control, outcome=deferred retries in scheduler.db); AC arms 1-2 grepping cmd/bunkerd/main.go + internal/hermes/ are a filing defect - no 429/admission code exists or belongs in bunker's SkillManager; routing note appended this tick"},
+      {"row": "OPS-002", "reason": "same foreign owner as OPS-001 (scheduler 502 circuit-open/defer; scheduler.db tick outcomes)"},
+      {"row": "OPS-003", "reason": "same foreign owner as OPS-001 (scheduler drain-timeout requeue; scheduler.db tick outcomes)"},
+      {"row": "GAP-067", "reason": "landed-code verification row: disclosure.go + disclosure_test.go + config + spec already on main; foreman-direct test battery run this tick; live E2E on bunker-mvp remains owner/ops-gated residual arm"},
+      {"row": "GAP-154", "reason": "prose acceptance (not runnable) - parks for PM rewrite per clause 12/20; exec_persistent.go docker-exec bridge suggests partial landing to verify during rewrite"}
+    ]
+  },
+  "workers": [
+    {
+      "row": "INT-CI-102",
+      "worktree": "/home/kara/worktrees/bunker-INT-CI-102",
+      "branch": "wt/INT-CI-102",
+      "base_sha": "e5aa7509",
+      "brief": "/tmp/brief-INT-CI-102.txt",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins": "created+started (criterion: stubbed hermes CLI PROOF/FAILIF)",
+      "dispatched_at_utc": "PENDING_DISPATCH"
+    }
+  ],
+  "plan_review": {
+    "status": "plan-unreviewed",
+    "attempts": 2,
+    "error": "attempt 1: 'Error: Gateway connection failed; no local fallback' (COS_RC=1); attempt 2: wedge - 9min alive, 0 bytes output, no msg_len=3232 inbound in gateway.log, killed 2026-12-05T16:53:40Z",
+    "brief": "/tmp/cos-review-bunker-2026-12-05-16-29-50.txt"
+  },
+  "created_at_utc": "2026-12-05T16:55:00Z"
+}
