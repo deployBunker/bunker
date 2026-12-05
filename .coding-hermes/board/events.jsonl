@@ -2021,3 +2021,4 @@
 {"id":1795277313244535995,"timestamp":"2026-12-05 11:47:06.426342","event_type":"task_created","task_id":"DOC-092","actor":"foreman","tick_number":null,"detail":"{\"id\":\"DOC-092\",\"status\":\"pending\"}"}
 {"id":1795277313244535996,"timestamp":"2026-12-05 11:47:06.513453","event_type":"task_created","task_id":"DOC-093","actor":"foreman","tick_number":null,"detail":"{\"id\":\"DOC-093\",\"status\":\"pending\"}"}
 {"id":1795277313244535997,"timestamp":"2026-12-05 11:47:06.603262","event_type":"task_created","task_id":"DOC-094","actor":"foreman","tick_number":null,"detail":"{\"id\":\"DOC-094\",\"status\":\"pending\"}"}
+{"id":1795277313244535998,"timestamp":"2026-12-05 16:21:28.569757","event_type":"task_completed","task_id":"INT-CI-101","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"0feee9a0\"}"}
