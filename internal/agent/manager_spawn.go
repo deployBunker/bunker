@@ -1030,16 +1030,16 @@ func (m *AgentManager) Spawn(ctx context.Context, req *v1.SpawnAgentRequest) (re
 	)
 
 	rec := &resource.AgentRecord{
-		AgentID:           agentID,
-		Status:            "running",
-		Limits:            effectiveLimits,
-		CreatedAt:         time.Now(),
-		ExpiresAt:         time.Now().Add(ttl),
+		AgentID:   agentID,
+		Status:    "running",
+		Limits:    effectiveLimits,
+		CreatedAt: time.Now(),
+		ExpiresAt: time.Now().Add(ttl),
 		// SURF-020: stamp the persist marking onto the live record — the
 		// reaper reads this, and the registry persists it across restarts.
-		Persistent:     persist,
-		PortRangeStart: portStart,
-		PortRangeEnd:   portEnd,
+		Persistent:        persist,
+		PortRangeStart:    portStart,
+		PortRangeEnd:      portEnd,
 		SshPrivateKeyPath: sshKeyPath,
 		SshfsMount:        sshfsMount,
 		DockerHostTunnel:  dockerHostTunnel,

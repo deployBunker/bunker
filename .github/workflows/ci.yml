@@ -115,6 +115,14 @@ jobs:
         with:
           go-version-file: "go.mod"
 
+      - name: Check Go formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            printf 'gofmt required on:\n%s\n' "$unformatted" >&2
+            exit 1
+          fi
+
       # INT-CI-024: BSR rate limiting (`resource_exhausted: too many requests`)
       # failed this step in root-suite + regression on runs 35496282840 /
       # 35496107562, while run-level conclusion stayed success. Mitigation,

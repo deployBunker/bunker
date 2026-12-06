@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/prometheus/client_golang/prometheus"
 	v1 "github.com/deployBunker/bunker/proto/bunker/v1"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/deployBunker/bunker/internal/auth"
 )
