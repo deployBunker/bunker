@@ -45,20 +45,23 @@ var errFakeClosed = errors.New("fake watch backend is closed")
 // parked; production's are unbuffered, which is one of the two facts O-1 exists
 // for.
 type fakeBackend struct {
-	mu      sync.Mutex
-	events  chan fsnotify.Event
-	errors  chan error
-	added   []string
-	removed []string
-	closed  bool
+	mu               sync.Mutex
+	events           chan fsnotify.Event
+	errors           chan error
+	errorReaderReady chan struct{}
+	errorReaderOnce  sync.Once
+	added            []string
+	removed          []string
+	closed           bool
 	// failAdd is the per-directory refusal a probe-matrix cell injects.
 	failAdd func(dir string) error
 }
 
 func newFakeBackend() *fakeBackend {
 	return &fakeBackend{
-		events: make(chan fsnotify.Event, 64),
-		errors: make(chan error, 64),
+		events:           make(chan fsnotify.Event, 64),
+		errors:           make(chan error, 64),
+		errorReaderReady: make(chan struct{}),
 	}
 }
 
@@ -97,7 +100,10 @@ func (b *fakeBackend) Close() error {
 }
 
 func (b *fakeBackend) Events() <-chan fsnotify.Event { return b.events }
-func (b *fakeBackend) Errors() <-chan error          { return b.errors }
+func (b *fakeBackend) Errors() <-chan error {
+	b.errorReaderOnce.Do(func() { close(b.errorReaderReady) })
+	return b.errors
+}
 
 func (b *fakeBackend) addedCount() int {
 	b.mu.Lock()

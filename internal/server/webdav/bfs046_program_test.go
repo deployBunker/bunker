@@ -340,6 +340,16 @@ func TestBFS046Cell03OverflowIsACountedFullRescanAndNeverQuiet(t *testing.T) {
 	// The change made while the queue was dropping: reported on NO channel.
 	oob := filepath.Join(cell.root, "src", "unseen.txt")
 	mustWrite(t, oob, "written while the kernel queue was dropping\n")
+	// The drain first calls backendErrorChan -> currentBackend, which takes mu.
+	// Wait until it has acquired the channel before holding mu across the
+	// counter/state-publication gap; otherwise we block the drain before it can
+	// receive the marker and increment the counter at all.
+	backend := cell.fw.backend(0)
+	select {
+	case <-backend.errorReaderReady:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the overflow drain did not acquire the backend error channel")
+	}
 	// Force the counter/state publication gap: the drain counts the notice
 	// before taking mu to publish overflow. The counter alone is not a barrier.
 	func() {
