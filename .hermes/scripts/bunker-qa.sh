@@ -5575,8 +5575,11 @@ run() {
   build_remote_script "$PROJ" "$install_cmd" "$ci_cmd" "$native_cmd" \
     | agent_ssh "cat > ~/qa-run.sh && bash ~/qa-run.sh" | tail -1
 
-  # pull evidence back
-  agent_ssh "cat ~/qa-evidence.jsonl 2>/dev/null" >> "$EVIDENCE" || true
+  # Do not grade a local ledger when the remote evidence could not be pulled.
+  if ! agent_ssh "cat ~/qa-evidence.jsonl 2>/dev/null" >> "$EVIDENCE"; then
+    echo "ERROR: could not pull remote QA evidence; run is unverified" >&2
+    exit 1
+  fi
 
   # QA-BUNKER-B20: the run ends with an HONEST verdict line — wrapper steps
   # (spawn/sync/launch/collect) never counted as audit signal, so the old
@@ -5584,11 +5587,22 @@ run() {
   # nothing. Zero verdict-bearing cells ⇒ the summary carries "NOTHING
   # AUDITED" and run() exits nonzero (rc=3 = verdicts verdict, not a refusal
   # class like preflight's rc=2).
-  local summary
-  summary=$(qa_run_summary "$EVIDENCE")
-  qa_run_summary_rc=$?
+  local summary qa_run_summary_rc merged_row_count audited_count
+  merged_row_count=$(wc -l < "$EVIDENCE")
+  if [ "$merged_row_count" -gt 0 ]; then
+    # Grade the merged ledger, not the still-empty pre-pull local file.
+    summary=$(qa_run_summary "$EVIDENCE")
+    qa_run_summary_rc=$?
+  else
+    summary=$(qa_run_summary "$EVIDENCE")
+    echo "$summary"
+    exit 3
+  fi
   echo "$summary"
-  [ "$qa_run_summary_rc" -eq 0 ] || exit 3
+  audited_count=$(printf '%s\n' "$summary" | sed -nE 's/.*\| Audited: ([0-9]+) \|.*/\1/p')
+  # A ledger containing only wrapper or unverified rows is still unaudited.
+  if [ "${audited_count:-0}" -eq 0 ]; then exit 3; fi
+  [ "$qa_run_summary_rc" -eq 0 ] || exit 1
   log "QA pass complete — evidence: $EVIDENCE"
   echo "EVIDENCE=$EVIDENCE"
   # QA-CRIER-62: the evidence digest is part of the target-binding proof — a run
