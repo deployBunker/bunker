@@ -6539,8 +6539,9 @@ tasks:
   - grep -n 'umask 077' ~/.hermes/scripts/bunker-qa.sh shows the umask line at a lower
     line number than the first evidence write in its function, and bash -n ~/.hermes/scripts/bunker-qa.sh
     exits 0
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T13:23:30.627962+00:00'
+  completed_at: '2026-12-06T16:05:26.488493+00:00'
 - id: QA-BUNKER-103
   title: Destroy-refusal gate for partial user deletions (merge ft/mon-userdelhome-001,
     extend gate to partial homes)
@@ -6550,3 +6551,15 @@ tasks:
     is an ancestor of that tip
   status: in_progress
   created_at: '2026-12-06T13:23:35.444398+00:00'
+- id: QA-BUNKER-130
+  title: 'webdav bfs046 overflow rescan test starves at load: fix the contention,
+    not the wall'
+  criteria:
+  - 'PROOF: go test -count=1 ./internal/server/webdav/ exits 0 for 10 consecutive
+    iterations at loadavg >= 12 with TestInvalidationFlushMaxPathsKnobBoundsOneEvent
+    INCLUDED, and the diff names the specific contending call in the waitFor closure
+    or parked-loop drain path. FAILIF: any iteration fails, the knob test is excluded/skipped,
+    the fix is only a ceiling bump that fails in-package, or two consecutive full
+    go test -count=1 ./... runs do not both exit 0.'
+  status: in_progress
+  created_at: '2026-12-06T15:39:50.983657+00:00'

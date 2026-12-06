@@ -1,0 +1,48 @@
+{
+  "tick": "bunker-foreman-2026-12-06-15-35-48",
+  "block": "QA harness family — resumed from bunker-foreman-2026-12-06-13-13-50 (rows 112/103 preserved in_progress, 130 filed from 128 residual)",
+  "resumed": "bunker-foreman-2026-12-06-13-13-50: 108+128 merged/closed; 112 + 103 preserved in_progress for this tick",
+  "wave_size": 3,
+  "slots_calc": "max(1, min(6, 16 - ceil(7.91))) = 6; WAVE_BUDGET 12 not binding",
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "worker_seat_note": "mandated seat; last tick morph dispatches silently served gpt-6.1-terra@openai-codex and were killed — seat will be verified from state.db session_model_usage + request log after first substantive call; wrong seat => stop tree, preserve work, foreman-direct per tick precedent",
+  "base_sha": "6305086d",
+  "rows": [
+    {
+      "id": "QA-BUNKER-112",
+      "seam": ".hermes/scripts/bunker-qa.sh (repo-tracked copy only) — evidence umask/bundle sweep; deployed ~/.hermes/scripts copy is operator-owned and currently divergent (deployed blob f20f4552 != main blob 835c447c), deployed arms owner-gated",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-112",
+      "branch": "wt/QA-BUNKER-112",
+      "worktree_state": "clean (prior dispatch stopped pre-edit)",
+      "brief": "/tmp/brief-QA-BUNKER-112.txt",
+      "gitreins_task": "existing in_progress from last tick — reused, not recreated"
+    },
+    {
+      "id": "QA-BUNKER-103",
+      "seam": "internal/agent/manager_destroy.go + manager_destroy_userdelhome_test.go (+ origin/ft/mon-userdelhome-001 merge) — destroy-refusal gate",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-103",
+      "branch": "wt/QA-BUNKER-103",
+      "worktree_state": "preserved partial diff: MM manager_destroy.go +146, A manager_destroy_userdelhome_test.go +324; base d5b7b3fd 5 commits behind main (worker must NOT rebase)",
+      "brief": "/tmp/brief-QA-BUNKER-103.txt",
+      "gitreins_task": "existing in_progress from last tick — reused, not recreated"
+    },
+    {
+      "id": "QA-BUNKER-130",
+      "seam": "internal/server/webdav/bfs046_program_test.go + park/drain path (watch.go) — overflow-rescan starvation fix",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-130",
+      "branch": "wt/QA-BUNKER-130",
+      "worktree_state": "fresh, base 6305086d",
+      "brief": "/tmp/brief-QA-BUNKER-130.txt",
+      "gitreins_task": "created+started this tick"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "QA-BUNKER-129",
+      "reason": "owner-blocked: acceptance gates on redeployed merged script, but deployed ~/.hermes/scripts/bunker-qa.sh blob f20f4552 matches NEITHER main (835c447c) nor the 119 commit (6398de31) — fixtures updated against deployed would be wrong once main is redeployed; needs bunker-ops redeploy of merged main first. Evidence to be filed on the row this tick.",
+      "owner": "bunker-ops"
+    }
+  ],
+  "path_reason": "112 (harness script copy) / 103 (internal/agent) / 130 (internal/server/webdav) touch disjoint file sets; no depends_on edges (verified from rows); 129 excluded (owner-blocked, evidence above); live-host arms (103 census, 112 deployed-copy grep, residue cleanup) stay foreman/owner."
+}
