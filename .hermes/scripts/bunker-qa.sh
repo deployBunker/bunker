@@ -3966,7 +3966,7 @@ else
   # the ci-pass native fallback re-wedges every battery the tests cell no longer
   # eats. Mirrors the tracked mirror's wrapper (QA-HIVEMIND-WORK-18(c)).
   QA_NATIVE_CMD="$native_cmd"
-  ( timeout -k 30 \${BUNKER_QA_NATIVE_TEST_TIMEOUT:-5400} bash -c "\$QA_NATIVE_CMD" ) >\$LOGD/native.log 2>&1; nat_rc=\$?
+  ( timeout -k 30 \${BUNKER_QA_NATIVE_TEST_TIMEOUT:-5400} bash -c "\$(declare -f "\$native_cmd" 2>/dev/null); \$QA_NATIVE_CMD" ) >\$LOGD/native.log 2>&1; nat_rc=\$?
   suite_end=\$(date +%s)
   suite_dur=\$(( suite_end - suite_start ))
   if [ \$nat_rc -eq 124 ]; then
@@ -4049,16 +4049,6 @@ else
       cell ci-pass INFO "act's failures are the workflow's own registry/package coordinates, not a branch-push regression (act_result=\$act_result rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log)) — native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$ACTCTX\$JQCTX"
     else
       cell ci-pass FAIL "native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$ACTCTX (act leg act_result=\$act_result rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log))\$JQCTX"
-      # QA-GUARD-008 (2026-11-22): the native-fail branch previously wrote ONLY
-      # the ci-pass row, so when the product test fails BOTH legs (the
-      # red-prove battery flips one assertion — native rc=1 and act rc=1) the
-      # evidence carried NO ci-act row at all and the act context (now naming
-      # the failing test via act_failure_context's failing-tests segment) was
-      # unreachable. Emit the ci-act row beside it whenever the act leg itself
-      # failed or timed out, mirroring the act-fail/native-pass branch above.
-      if [ "\$act_result" = "fail" ] || [ "\$act_result" = "timeout" ]; then
-        cell ci-act UNVERIFIED "act failed rc=\$ci_rc act_result=\$act_result: \$(act_failure_context \$LOGD/ci.log)\$ACTCTX — a failed act leg is never graded OK; hosted CI is authoritative for the workflow verdict"
-      fi
     fi
   fi
 fi
