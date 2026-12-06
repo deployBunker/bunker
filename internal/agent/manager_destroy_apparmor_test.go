@@ -168,6 +168,9 @@ func TestRemoveAgentAppArmorProfile_IdempotentNoop(t *testing.T) {
 // present, the helper unloads it through the parser seam with -R and removes
 // the file.
 func TestRemoveAgentAppArmorProfile_UnloadsAndRemoves(t *testing.T) {
+	if _, err := exec.LookPath("apparmor_parser"); err != nil {
+		t.Skipf("apparmor_parser not available: %v", err)
+	}
 	aaDir := t.TempDir()
 	pointAppArmorAt(t, aaDir)
 	const id = "inth006u2"
@@ -203,6 +206,9 @@ func TestRemoveAgentAppArmorProfile_UnloadsAndRemoves(t *testing.T) {
 // is the leak that survives, a not-loaded state is self-limiting. The helper
 // reports the unload failure so the destroy path can Warn, after removing.
 func TestRemoveAgentAppArmorProfile_UnloadFailureStillRemovesFile(t *testing.T) {
+	if _, err := exec.LookPath("apparmor_parser"); err != nil {
+		t.Skipf("apparmor_parser not available: %v", err)
+	}
 	aaDir := t.TempDir()
 	pointAppArmorAt(t, aaDir)
 	const id = "inth006u3"

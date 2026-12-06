@@ -211,6 +211,7 @@ func TestStartupShutdown(t *testing.T) {
 	// metadata fails adoption and is destroyed. The registry-enabled start
 	// path is covered by internal/server's "refuses without a durable
 	// registry" test and the reconcile tests in internal/agent.
+	dataDir := filepath.Join(t.TempDir(), "data")
 	cfgPath := writeTestConfig(t, fmt.Sprintf(`
 server:
   grpc_addr: "127.0.0.1:%d"
@@ -221,12 +222,13 @@ auth:
 agent:
   registry:
     enabled: false
+    path: %q
   # GAP-132: the durable key store lives under base_data_dir. The default
   # (/var/lib/bunkerd) is root-owned, so a non-root test boot must point the
   # daemon at a scratch dir — the key store correctly refuses (fail-before-
   # listen) when it cannot open its store.
   base_data_dir: %q
-`, port, filepath.Join(t.TempDir(), "data")))
+`, port, filepath.Join(dataDir, "agents.jsonl"), dataDir))
 
 	oldArgs := os.Args
 	os.Args = []string{"bunkerd", "--config", cfgPath}
