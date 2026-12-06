@@ -6564,3 +6564,27 @@ tasks:
   status: complete
   created_at: '2026-12-06T15:39:50.983657+00:00'
   completed_at: '2026-12-06T17:54:12.329642+00:00'
+- id: GAP-155
+  title: 'container mode: persistent per-agent container + docker exec path, feature-gated'
+  criteria:
+  - 'PERSIST flag gate: internal/config defines container_mode_persistent default
+    false; flag off leaves exec behavior unchanged (existing exec tests pass unchanged).
+    Flag on (and env override BUNKERD_CONTAINER_MODE_PERSISTENT beats config): exec
+    uses a persistent per-agent container (docker run -d; survives session disconnect;
+    docker exec serves commands) proven by unit tests in internal/server covering
+    all four row AC arms with a fake docker boundary; specs/container-mode.md and
+    specs/configuration.md name the flag and off/on semantics. FAILIF: go build ./...
+    or go vet ./... fails in the worktree; any arm lacks a test; flag defaults true;
+    docs name a config key the parsed config surface does not define.'
+  status: in_progress
+  created_at: '2026-12-06T18:49:06.395717+00:00'
+- id: DOC-37
+  title: docs page enumerating mount/destroy/exec/run/spawn CLI flags
+  criteria:
+  - 'docs/<page>.md documents every cobra-declared flag for the mount, destroy, exec,
+    run and spawn CLI commands matching the parsed CLI surface exactly; README links
+    the page; go test ./internal/docscheck/... passes with the new page. FAILIF: docscheck
+    reports an invented or missing flag naming the page; any of the five commands
+    absent; README lacks the link.'
+  status: in_progress
+  created_at: '2026-12-06T18:49:07.384672+00:00'

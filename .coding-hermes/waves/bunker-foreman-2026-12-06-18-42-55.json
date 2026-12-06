@@ -1,0 +1,64 @@
+{
+  "tick": "bunker-foreman-2026-12-06-18-42-55",
+  "block": "INT-CI (resume target: last tick created INT-CI-103; block 97% done, 3 ready rows, all verification-class)",
+  "block_reason": "RESUME FIRST honored: last tick's events created INT-CI-103 and re-verified QA-BUNKER-129. The 3 INT-CI rows (103 CI re-verification, 093 judge-path proof, 087 evaluator re-judges) have NO code-worker surface -> foreman-direct verification legs (project skill: no worker/worktree manufactured for verification rows). Wave slots filled per owner law clause 17 from the highest-value independent code rows.",
+  "slots_calc": "max(1, min(6, 16 - ceil(9.30))) = 6 at composition; WAVE_BUDGET=12 ceiling",
+  "wave_budget": 12,
+  "wave_size": 2,
+  "workers": [
+    {
+      "task_id": "GAP-155",
+      "title": "[P1] container mode: persistent per-agent container (docker run -d) + docker exec exec path, feature-gated",
+      "worktree": "SET_AFTER_WORKTREE_SH",
+      "branch": "wt/GAP-155",
+      "base": "3c7a6fbc (origin/main tip at composition)",
+      "brief": "SET_AFTER_BRIEF_WRITE",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "GAP-155 (created + started this tick; registry was clean pre-create)",
+      "seam": "internal/server exec_persistent wiring + internal/config flag + internal/agent container_mode.go + specs/container-mode.md + specs/configuration.md; NO new CLI flags",
+      "independence": "no depends_on (row field null); no shared files with DOC-37 (internal/+specs vs docs/+README); no shared seam (daemon container gating vs docs surface page)"
+    },
+    {
+      "task_id": "DOC-37",
+      "title": "[P4] missing-reference (end user): the mount-flag surface exists in code only - docs page enumerating mount/destroy/exec/run/spawn flags",
+      "worktree": "SET_AFTER_WORKTREE_SH",
+      "branch": "wt/DOC-37",
+      "base": "3c7a6fbc",
+      "brief": "SET_AFTER_BRIEF_WRITE",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "DOC-37 (created + started this tick; registry was clean pre-create)",
+      "seam": "docs/*.md + README.md only; gate = internal/docscheck flag-surface check",
+      "independence": "no depends_on; no shared files with GAP-155; reads internal/cli as reference but edits no code"
+    }
+  ],
+  "excluded": [
+    {
+      "task_id": "GAP-154/GAP-156/GAP-162",
+      "reason": "same greenfield container seam as GAP-155 (persistent-container primitive they mount into); only one container row per wave is defensible"
+    },
+    {
+      "task_id": "QA-BUNKER-42/095/077-R2, OPS-012 rows, BUNKER-001, RELEASE-003/031, GAP-159",
+      "reason": "route-out: host credentials / bunker-qa.sh harness (qa lane) / gateway+scheduler infra / live hosts / owner-gated release cut"
+    },
+    {
+      "task_id": "GAP-067",
+      "reason": "resolved code-side (on main, gitreins complete) but entangled: tier-2 changes_requested + RELEASE-027/030 release-gate history + live-E2E arm needs deployed daemon; not a clean wave pick"
+    }
+  ],
+  "verification_legs": {
+    "INT-CI-103": "needs a CODE commit on main so the regression battery actually executes (both green runs 47685050618/47686274747 SKIPPED regression+root-suite as board-only diffs; the note's 'incl regression' claim is wrong at job level - correction rides the close). GAP-155 merge provides the code commit; poll CI, quote regression job conclusion + run id.",
+    "INT-CI-093": "AC leg = ONE gitreins task complete whose tier-1 PASSES under guards.test_timeout=1200 (wall >180s proves budget honored) AND whose tier-2 evaluator actually runs. GAP-155 lifecycle completion provides it. Judge-lane failover ladder per project skill if tier-2 lane dies.",
+    "INT-CI-087": "AC arm (a) VERIFIED this tick: gitreins judge --help prints the async dispatch form (--async, --status with job id). Remaining arms named-open: task INT-CI-086-V2 no longer exists in the registry (Task not found) - re-judge legs require recreating a tree-true V2 task and judging in a detached worktree pinned at d492f85d, plus recovery-procedure link; recorded on the row as evidence event."
+  },
+  "seat_protocol": "mandated seat morph-kimik31@morph (AUTHORITATIVE); verify served seat via state.db session_model_usage by exact session id within ~90s of first substantive call; silent substitution = unauthorized seat evidence -> kill worker process tree, verify termination, re-dispatch per evidence, verify seat again",
+  "ownership_receipt": {
+    "registration_gate": "PASS: GET /api/v1/projects/bunker-foreman -> repo_url git@github.com:deployBunker/bunker.git == git remote -v; workdir matches",
+    "marker_doctrine": "bare .git/ORIG_HEAD (old sha c83d6ba8f1f0730b78136fa0708ebd10f271c042, mtime 12:10:45 -0500 = completed FF-merge wt/QA-BUNKER-130, 3 normal commits after, no rebase-merge/rebase-apply/sequencer dirs, clean porcelain) DELETED per MARKER DOCTRINE 2026-12-06",
+    "porcelain": "clean (0 paths) at tick start; parity 0/0 vs origin/main at 3c7a6fbc",
+    "census": "exact-cwd owners: one `sleep 999999` (PID 3434430, 23h, cwd internal/tunnel) - not a writer (no git/guard/test capability); no other live owners; no in-flight wave manifests owned by other ticks newer than 16-20-03",
+    "gitreins": "tasks.yaml clean pre-create; GAP-155/DOC-37 absent from working AND committed registry"
+  },
+  "memory-fabric": "unscoped"
+}
