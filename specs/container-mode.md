@@ -293,6 +293,22 @@ host-side reads of agent files continue to work regardless of where exec lands.
 implementation rows; this spec stays design-authority — the decision, its
 invariant, and the mechanism above are normative for both rows.
 
+**GAP-155 exec opt-in:** `container_mode_persistent` defaults to `false`;
+`BUNKERD_CONTAINER_MODE_PERSISTENT` overrides the file. Off leaves existing
+exec selection unchanged, including explicit persistent requests. On routes
+ordinary image-backed `bunker exec` commands through a per-agent persistent
+container: `docker run -d ... sleep infinity` on creation, `docker start` on
+reuse, and `docker exec` for the command. Image changes trigger recreation.
+Host-context exec remains unchanged; raw image exec is refused in persistent
+mode because the ensure step requires a shell. Detached `RunAgent` is unchanged.
+
+**Security deviation for image-mode agents:** persistent exec inherits the
+DF-BUNKER-77 image-exec runtime-directory bind `/run/bunker/<id>`, which
+contains the logical Docker socket path, and uses `--user 0` inside the
+rootless container. This deviates from §5's socket-path exclusion and identity
+model for image-mode agents. A socket-free redesign is separate work; enabling
+this option does not establish the §5 security guarantees.
+
 **Rejected alternative — (i) sshd-in-container.** The base image would run an
 sshd carrying the same `authorized_keys`, and clients would keep SSHing "into
 the agent" and land inside the container. Rejected: an sshd inside **every**

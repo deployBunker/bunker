@@ -1068,10 +1068,13 @@ func (s *bunkerdService) ExecAgent(ctx context.Context, req *connect.Request[v1.
 	// three image-aware builders, selected below by exactly the same
 	// raw/script/plain conditions as before.
 	var cmd *exec.Cmd
-	// SURF-012: persistent-container verbs. NONE (the default) falls through to
-	// exactly the pre-SURF-012 selection below, so a client that never sets
-	// persistent_mode gets byte-identical commands.
-	switch req.Msg.GetPersistentMode() {
+	// Preserve explicit persistent verbs, and promote only ordinary image-backed
+	// execs when the daemon opt-in is enabled. Host-context execs are unchanged.
+	mode := req.Msg.GetPersistentMode()
+	if mode == v1.PersistentMode_PERSISTENT_MODE_NONE && imageRef != "" && s.cfg != nil && s.cfg.ContainerModePersistent {
+		mode = v1.PersistentMode_PERSISTENT_MODE_EXEC
+	}
+	switch mode {
 	case v1.PersistentMode_PERSISTENT_MODE_LIST:
 		// Listing runs in the HOST context — the container image may carry no
 		// docker client (DF-BUNKER-80), and the containers being listed live on

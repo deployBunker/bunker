@@ -8,6 +8,10 @@
 # those defaults; env overrides use BUNKERD_<SECTION>_<KEY> (e.g.
 # BUNKERD_SERVER_GRPC_ADDR, BUNKERD_AUTH_TOKEN).
 
+# Opt in to persistent image-backed exec containers (see specs/container-mode.md).
+# BUNKERD_CONTAINER_MODE_PERSISTENT overrides this setting.
+container_mode_persistent: false
+
 server:
   # ── Bind discipline (SEC-BUNKER-001) ──────────────────────────────────────
   # A BARE ":PORT" listen address — equivalently "0.0.0.0:PORT" or "[::]:PORT"

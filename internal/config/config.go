@@ -41,6 +41,9 @@ type Config struct {
 	// mount behaviour byte for byte. Env override:
 	// BUNKERD_BULK_TRANSFER_USES_BUNKER_CP.
 	BulkTransferUsesBunkerCP bool `mapstructure:"bulk_transfer_uses_bunker_cp"`
+	// ContainerModePersistent opts ordinary image-backed execs into reuse.
+	// Off by default; BUNKERD_CONTAINER_MODE_PERSISTENT overrides the file.
+	ContainerModePersistent bool `mapstructure:"container_mode_persistent"`
 	// Safety holds the GAP-116 safety-preset policy: the daemon-wide default
 	// preset every spawn resolves against when neither the per-spawn flag nor
 	// the environment names one. Empty (the zero value) is the built-in
@@ -1639,6 +1642,7 @@ func Load(path string) (*Config, error) {
 
 	// Bind specific env vars to config keys
 	_ = v.BindEnv("bulk_transfer_uses_bunker_cp") // same explicit-bind list as the keys below
+	_ = v.BindEnv("container_mode_persistent")
 	v.BindEnv("server.grpc_addr")
 	v.BindEnv("server.rest_addr")
 	v.BindEnv("server.request_timeout")
