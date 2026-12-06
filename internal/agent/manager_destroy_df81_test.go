@@ -324,8 +324,9 @@ func writeTestFile(t *testing.T, path, content string) {
 func TestDestroy_ArchiveBudgetIsSizeDerivedNotTheFixedStepCap(t *testing.T) {
 	m, cfg, userLog := newDestroyArchiveFixture(t)
 	agentID := "df81budget"
-	root, _ := dockerHome(t, agentID)
+	root, home := dockerHome(t, agentID)
 	pointHomeAt(t, root)
+	simulateSuccessfulUserdel(t, "bunker-"+agentID, home, nil)
 
 	archiveDir := t.TempDir()
 	cfg.Agent.DestroyArchiveDir = archiveDir
@@ -441,8 +442,9 @@ func TestDestroy_SkipHomeArchiveOption(t *testing.T) {
 			}
 			m, cfg, userLog := newDestroyArchiveFixture(t)
 			agentID := "df81skip"
-			root, _ := dockerHome(t, agentID)
+			root, home := dockerHome(t, agentID)
 			pointHomeAt(t, root)
+			simulateSuccessfulUserdel(t, "bunker-"+agentID, home, nil)
 			cfg.Agent.DestroyArchiveDir = tt.archiveDir(t)
 			cfg.Agent.DestroyHomePolicy = config.DestroyPolicyArchive
 			registerArchiveAgent(t, m, agentID)
@@ -461,10 +463,8 @@ func TestDestroy_SkipHomeArchiveOption(t *testing.T) {
 			if len(entries) != tt.wantFiles {
 				t.Errorf("archive dir holds %d entries, want %d: %v", len(entries), tt.wantFiles, entries)
 			}
-			// Either way the delete still runs: the option skips the ARCHIVE,
-			// not the destroy. (The delete itself is the PATH recorder stub,
-			// so the temp home is not actually removed — the existing archive
-			// tests assert on the recorded command for the same reason.)
+			// Either way userdel must run, and the simulated deletion removes
+			// the isolated home only after the archive decision.
 			calls := userdelCalls(t, userLog)
 			if len(calls) != 1 {
 				t.Fatalf("userdel calls = %v, want exactly one", calls)

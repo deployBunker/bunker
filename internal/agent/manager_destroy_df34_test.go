@@ -234,6 +234,7 @@ func TestDestroy_ProcessFreeUserProceeds(t *testing.T) {
 	}
 	t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
+	simulateSuccessfulUserdelWithoutHome(t, username)
 	resp, err := m.Destroy(context.Background(), id, false)
 	if err != nil {
 		t.Fatalf("process-free destroy must succeed: %v", err)
@@ -531,6 +532,7 @@ func TestDestroy_SessionPairAbsorbed(t *testing.T) {
 			}
 			t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
+			simulateSuccessfulUserdelWithoutHome(t, username)
 			resp, err := m.Destroy(context.Background(), id, force)
 			if err != nil {
 				t.Fatalf("destroy with only the session pair alive must succeed: %v", err)
@@ -677,6 +679,7 @@ func TestDestroy_Force_KillsUIDProcessesAndCompletes(t *testing.T) {
 	}
 	t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
+	simulateSuccessfulUserdelWithoutHome(t, username)
 	resp, err := m.Destroy(context.Background(), id, true)
 	if err != nil {
 		t.Fatalf("force destroy must kill the uid's processes and complete: %v", err)

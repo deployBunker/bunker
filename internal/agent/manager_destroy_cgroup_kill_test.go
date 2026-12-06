@@ -152,6 +152,7 @@ func TestDestroy_per_agent_uid_swept_in_destroy(t *testing.T) {
 		return gap120Append(t, filepath.Join(t.TempDir(), "userdel.log"), "userdel "+uname), nil
 	})
 
+	simulateSuccessfulUserdel(t, username, home, nil)
 	resp, derr := m.Destroy(context.Background(), id, false)
 	t.Logf("per_agent_uid_swept_in_destroy swept_processes=%v uid=%d cgroup_kill=%q", beforeSweep, 61001, "1")
 	if derr != nil {
@@ -200,6 +201,7 @@ func TestDestroy_CgroupKillFiresBeforeUserdel(t *testing.T) {
 		}
 		return gap120Append(t, filepath.Join(t.TempDir(), "ignored.log"), "userdel "+uname), nil
 	})
+	simulateSuccessfulUserdelWithoutHome(t, username)
 
 	resp, derr := m.Destroy(context.Background(), id, false)
 	if derr != nil {
@@ -244,6 +246,7 @@ func TestDestroy_CgroupKillUnavailableFallsThrough(t *testing.T) {
 
 	gap120EmptyRootFixture(t)
 	logPath := gap120Stage(t, m, id, username)
+	simulateSuccessfulUserdelWithoutHome(t, username)
 
 	resp, derr := m.Destroy(context.Background(), id, false)
 	if derr != nil {
@@ -289,6 +292,7 @@ func TestDestroy_CgroupKillWriteFailureContinues(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(killFile, 0o644) })
 	logPath := gap120Stage(t, m, id, username)
+	simulateSuccessfulUserdelWithoutHome(t, username)
 
 	resp, derr := m.Destroy(context.Background(), id, false)
 	if derr != nil {

@@ -70,7 +70,7 @@ func TestDestroy_CancelledRequestContextStillRunsUserdel(t *testing.T) {
 
 			// No home to archive: keeps the archive precondition
 			// (DF-BUNKER-33) out of this test's scope and the run hermetic.
-			pointHomeAt(t, t.TempDir())
+			simulateSuccessfulUserdelWithoutHome(t, username)
 
 			// THE premise: the request ctx is already done when Destroy is
 			// entered — the request timeout expired before the compensating

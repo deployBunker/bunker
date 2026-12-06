@@ -112,7 +112,9 @@ func TestDestroy_UnloadsAppArmor(t *testing.T) {
 	}
 
 	// No home to archive: keeps the archive precondition out of scope.
-	pointHomeAt(t, t.TempDir())
+	homeRoot := t.TempDir()
+	pointHomeAt(t, homeRoot)
+	simulateSuccessfulUserdel(t, username, filepath.Join(homeRoot, username), nil)
 
 	resp, err := m.Destroy(context.Background(), id, false)
 	if err != nil {

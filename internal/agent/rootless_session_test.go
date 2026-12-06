@@ -179,6 +179,7 @@ func TestDestroy_RootlessSessionServicesAbsorbed(t *testing.T) {
 			}
 			t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
+			simulateSuccessfulUserdelWithoutHome(t, username)
 			resp, err := m.Destroy(context.Background(), id, force)
 			if err != nil {
 				t.Fatalf("destroy with only rootless session services alive must succeed: %v", err)
@@ -471,6 +472,7 @@ func TestDestroy_StopSweepRunsBeforeGate(t *testing.T) {
 		return fake, 61010, true, nil
 	})
 
+	simulateSuccessfulUserdelWithoutHome(t, username)
 	resp, err := m.Destroy(context.Background(), id, false)
 	if err != nil {
 		t.Fatalf("destroy with only session infrastructure must complete: %v", err)

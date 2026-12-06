@@ -124,6 +124,9 @@ func TestDestroy_SystemctlUserClientAbsorbed(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	homeRoot := t.TempDir()
+	pointHomeAt(t, homeRoot)
+	simulateSuccessfulUserdel(t, username, filepath.Join(homeRoot, username), nil)
 
 	resp, err := m.Destroy(context.Background(), id, false)
 	if err != nil {

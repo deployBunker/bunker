@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,6 +45,46 @@ func newDestroyArchiveFixture(t *testing.T) (m *AgentManager, cfg *config.Config
 	}
 	t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return m, cfg, userLog
+}
+
+// simulateSuccessfulUserdel gives the recorder stub the filesystem and passwd
+// effects of a successful deletion, without touching a host account.
+func simulateSuccessfulUserdel(t *testing.T, username, home string, beforeDelete func()) {
+	t.Helper()
+	previousRunner, previousLookup := userdelRunner, lookupUser
+	deleted := false
+	userdelRunner = func(ctx context.Context, name string) ([]byte, error) {
+		if name != username {
+			t.Fatalf("userdel target = %q, want %q", name, username)
+		}
+		if beforeDelete != nil {
+			beforeDelete()
+		}
+		out, err := previousRunner(ctx, name)
+		if err != nil {
+			return out, err
+		}
+		if err := os.RemoveAll(home); err != nil {
+			return out, err
+		}
+		deleted = true
+		return out, nil
+	}
+	lookupUser = func(name string) (*user.User, error) {
+		if name == username && deleted {
+			return nil, user.UnknownUserError(name)
+		}
+		return previousLookup(name)
+	}
+	t.Cleanup(func() { userdelRunner, lookupUser = previousRunner, previousLookup })
+}
+
+// simulateSuccessfulUserdelWithoutHome isolates the absent-home fixture as well.
+func simulateSuccessfulUserdelWithoutHome(t *testing.T, username string) {
+	t.Helper()
+	root := t.TempDir()
+	pointHomeAt(t, root)
+	simulateSuccessfulUserdel(t, username, filepath.Join(root, username), nil)
 }
 
 // registerArchiveAgent mirrors registerLifecycleAgent without persisting a
@@ -122,13 +163,23 @@ func pointHomeAt(t *testing.T, root string) {
 func TestDestroy_DefaultPolicyArchivesHomeBeforeDelete(t *testing.T) {
 	m, cfg, userLog := newDestroyArchiveFixture(t)
 	agentID := "df33a"
-	// The home the destroy path sees is a temp dir; the userdel on PATH is
-	// a recorder stub, so the real directory is never deleted by the test —
-	// the assertions below are about the archive + the recorded delete.
-	root, _ := foreignHome(t, agentID)
+	// The recorder also removes this isolated home when userdel succeeds.
+	root, home := foreignHome(t, agentID)
 	pointHomeAt(t, root)
 
 	archiveDir := t.TempDir()
+	simulateSuccessfulUserdel(t, "bunker-"+agentID, home, func() {
+		entries, err := os.ReadDir(archiveDir)
+		if err != nil || len(entries) != 1 {
+			t.Fatalf("at userdel, expected one archive: entries=%v err=%v", entries, err)
+		}
+		if err := verifyArchiveFile(filepath.Join(archiveDir, entries[0].Name())); err != nil {
+			t.Fatalf("at userdel, archive is not verified: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(home, "eduos", "src", "main.go")); err != nil {
+			t.Fatalf("at userdel, original home content is missing: %v", err)
+		}
+	})
 	cfg.Agent.DestroyArchiveDir = archiveDir
 	// Default policy is already archive; set it explicitly so this test
 	// fails loudly if the default ever flips.
@@ -318,8 +369,9 @@ func TestDestroy_ArchiveDirUnwritableIsFailClosed(t *testing.T) {
 func TestDestroy_PurgePolicySkipsArchive(t *testing.T) {
 	m, cfg, userLog := newDestroyArchiveFixture(t)
 	agentID := "df33d"
-	root, _ := foreignHome(t, agentID)
+	root, home := foreignHome(t, agentID)
 	pointHomeAt(t, root)
+	simulateSuccessfulUserdel(t, "bunker-"+agentID, home, nil)
 
 	cfg.Agent.DestroyHomePolicy = config.DestroyPolicyPurge
 	cfg.Agent.DestroyArchiveDir = t.TempDir()

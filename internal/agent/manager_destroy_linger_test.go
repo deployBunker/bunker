@@ -176,6 +176,7 @@ func TestDestroy_DisablesLingerBeforeUserdel(t *testing.T) {
 	// The user exists (stub), so the disable is attempted.
 	stubLookupUser(t, presentUserStub("bunker-order-check-agent"))
 
+	simulateSuccessfulUserdelWithoutHome(t, "bunker-order-check-agent")
 	resp, err := m.Destroy(context.Background(), "order-check-agent", false)
 	// The stubbed userdel exits 0, so the destroy runs its normal success
 	// tail (user_present + userdel success => destroyed). The never-seen
@@ -224,13 +225,16 @@ func TestDestroy_FailingLingerDisableDoesNotFailDestroy(t *testing.T) {
 		return []byte("Failed to disable linger: Permission denied"), fmt.Errorf("exit status 1")
 	})
 	stubLookupUser(t, presentUserStub("bunker-fail-linger-agent"))
+	stubUserdelRunner(t, func(context.Context, string) ([]byte, error) {
+		return []byte("userdel failed"), fmt.Errorf("exit status 1")
+	})
 
 	resp, err := m.Destroy(context.Background(), "fail-linger-agent", false)
 	if err == nil {
-		t.Fatal("destroy of a never-seen ID must still fail (not_found)")
+		t.Fatal("destroy with a surviving passwd entry must fail")
 	}
-	if resp == nil || resp.Status != "not_found" {
-		t.Fatalf("status = %v, want not_found (the disable failure must not change the outcome)", resp)
+	if resp == nil || resp.Status != StatusUserdelFailed {
+		t.Fatalf("status = %v, want %s (the disable failure must not change the outcome)", resp, StatusUserdelFailed)
 	}
 	if len(*calls) != 1 || (*calls)[0].username != "bunker-fail-linger-agent" {
 		t.Errorf("calls = %v, want exactly one for bunker-fail-linger-agent", *calls)
@@ -274,9 +278,8 @@ func TestDestroy_AbsentUserSkipsLingerDisable(t *testing.T) {
 	}
 }
 
-// TestDestroy_ForceModeStillDisablesLinger pins the second early-exit branch
-// the brief names: force mode swallows a userdel failure and reports
-// destroyed — the linger disable must have been attempted on that path too.
+// TestDestroy_ForceModeStillDisablesLinger pins force-mode cleanup even when
+// userdel fails and the surviving passwd entry makes destroy refuse.
 func TestDestroy_ForceModeStillDisablesLinger(t *testing.T) {
 	var buf bytes.Buffer
 	m := newDestroyLoggerManager(t, &buf)
@@ -286,12 +289,15 @@ func TestDestroy_ForceModeStillDisablesLinger(t *testing.T) {
 	})
 	stubLookupUser(t, presentUserStub("bunker-force-linger-agent"))
 
+	stubUserdelRunner(t, func(context.Context, string) ([]byte, error) {
+		return []byte("userdel failed"), fmt.Errorf("exit status 1")
+	})
 	resp, err := m.Destroy(context.Background(), "force-linger-agent", true)
-	if err != nil {
-		t.Fatalf("force destroy must succeed: %v", err)
+	if err == nil {
+		t.Fatal("force destroy must refuse a surviving passwd entry")
 	}
-	if resp == nil || resp.Status != "destroyed" {
-		t.Fatalf("status = %v, want destroyed", resp)
+	if resp == nil || resp.Status != StatusUserdelFailed {
+		t.Fatalf("status = %v, want %s", resp, StatusUserdelFailed)
 	}
 	if len(*calls) != 1 || (*calls)[0].username != "bunker-force-linger-agent" {
 		t.Errorf("calls = %v, want exactly one for bunker-force-linger-agent", *calls)
@@ -409,6 +415,7 @@ func TestDestroy_RemovesResidualLingerMarkerFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	simulateSuccessfulUserdelWithoutHome(t, "bunker-marker-destroy-agent")
 	resp, err := m.Destroy(context.Background(), "marker-destroy-agent", false)
 	if err != nil {
 		t.Fatalf("destroy (with stub userdel) must succeed: %v", err)

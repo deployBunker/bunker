@@ -19,8 +19,9 @@ import (
 func TestDestroy_ArchiveKeepPrunesPreSeedArchives(t *testing.T) {
 	m, cfg, _ := newDestroyArchiveFixture(t)
 	agentID := "infrabk1"
-	root, _ := foreignHome(t, agentID)
+	root, home := foreignHome(t, agentID)
 	pointHomeAt(t, root)
+	simulateSuccessfulUserdel(t, "bunker-"+agentID, home, nil)
 
 	archiveDir := t.TempDir()
 	cfg.Agent.DestroyArchiveDir = archiveDir

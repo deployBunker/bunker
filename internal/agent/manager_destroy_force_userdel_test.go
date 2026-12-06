@@ -176,6 +176,7 @@ func TestREV_BUNKER_003_Force_UserdelRetrySucceeds_Destroyed(t *testing.T) {
 		return nil, nil
 	})
 
+	simulateSuccessfulUserdelWithoutHome(t, username)
 	resp, derr := m.Destroy(context.Background(), id, true)
 	if derr != nil {
 		t.Fatalf("force destroy with a once-failing userdel must recover through the retry: %v", derr)

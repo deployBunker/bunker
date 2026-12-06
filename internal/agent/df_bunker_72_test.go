@@ -171,7 +171,7 @@ func TestDFBUNKER72_SpawnPathScrubsStaleRootlesskitStateDir(t *testing.T) {
 func dfb72DestroyFixture(t *testing.T, agentID string, uid int) (*AgentManager, string) {
 	t.Helper()
 	m, cfg, _ := newDestroyArchiveFixture(t)
-	root, _ := foreignHome(t, agentID)
+	root, home := foreignHome(t, agentID)
 	pointHomeAt(t, root)
 	cfg.Agent.DestroyArchiveDir = t.TempDir()
 	cfg.Agent.DestroyHomePolicy = config.DestroyPolicyArchive
@@ -190,6 +190,7 @@ func dfb72DestroyFixture(t *testing.T, agentID string, uid int) (*AgentManager, 
 		return &user.User{Uid: strconv.Itoa(uid), Gid: strconv.Itoa(uid), Username: name}, nil
 	}
 	t.Cleanup(func() { lookupUser = prevLookup })
+	simulateSuccessfulUserdel(t, "bunker-"+agentID, home, nil)
 
 	return m, filepath.Join(runtimeBase, strconv.Itoa(uid))
 }
