@@ -2036,3 +2036,13 @@
 {"id":1795277313244536010,"timestamp":"2026-12-05 23:38:49.890241","event_type":"task_updated","task_id":"QA-BUNKER-124","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
 {"id":1795277313244536011,"timestamp":"2026-12-05 23:38:49.967288","event_type":"task_updated","task_id":"QA-BUNKER-125","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
 {"id":1795277313244536012,"timestamp":"2026-12-05 23:38:50.036997","event_type":"task_updated","task_id":"QA-BUNKER-099","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
+{"id":1795277313244536013,"timestamp":"2026-12-06 03:53:26.2769","event_type":"task_updated","task_id":"QA-BUNKER-119","actor":"foreman","tick_number":null,"detail":"{\"status\":\"pending\"}"}
+{"id":1795277313244536014,"timestamp":"2026-12-06 03:53:26.367901","event_type":"task_updated","task_id":"QA-BUNKER-100","actor":"foreman","tick_number":null,"detail":"{\"status\":\"pending\"}"}
+{"id":1795277313244536015,"timestamp":"2026-12-06 03:53:26.457746","event_type":"task_updated","task_id":"QA-BUNKER-107","actor":"foreman","tick_number":null,"detail":"{\"status\":\"pending\"}"}
+{"id":1795277313244536016,"timestamp":"2026-12-06 03:53:26.541355","event_type":"task_updated","task_id":"QA-BUNKER-124","actor":"foreman","tick_number":null,"detail":"{\"status\":\"pending\"}"}
+{"id":1795277313244536017,"timestamp":"2026-12-06 03:53:26.632375","event_type":"task_updated","task_id":"QA-BUNKER-125","actor":"foreman","tick_number":null,"detail":"{\"status\":\"pending\"}"}
+{"id":1795277313244536018,"timestamp":"2026-12-06 03:53:26.713869","event_type":"task_updated","task_id":"QA-BUNKER-099","actor":"foreman","tick_number":null,"detail":"{\"status\":\"pending\"}"}
+{"id":1795277313244536019,"timestamp":"2026-12-06 03:56:24.494128","event_type":"task_updated","task_id":"QA-BUNKER-100","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
+{"id":1795277313244536020,"timestamp":"2026-12-06 03:56:24.573723","event_type":"task_updated","task_id":"QA-BUNKER-119","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
+{"id":1795277313244536021,"timestamp":"2026-12-06 03:56:24.643524","event_type":"task_updated","task_id":"QA-BUNKER-124","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
+{"id":1795277313244536022,"timestamp":"2026-12-06 03:56:24.716466","event_type":"task_updated","task_id":"QA-BUNKER-125","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}

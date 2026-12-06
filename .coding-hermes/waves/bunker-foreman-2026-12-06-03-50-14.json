@@ -1,0 +1,25 @@
+{
+  "tick_id": "bunker-foreman-2026-12-06-03-50-14",
+  "block": "QA-BUNKER-53-R3",
+  "block_reason": "RESUME-FIRST: last tick event (bunker-foreman-2026-12-05-18-00-03) names QA-BUNKER-53-R3 as next target; stranded wave manifest 2026-12-05-22-48-56 targeted the same block (all 6 dispatches died at gateway session.create; zero product work; rows reconciled to pending this tick after zero-diff proof).",
+  "wave_id": "wave-bunker-foreman-2026-12-06-03-50-14",
+  "slots": 4,
+  "slots_derivation": "nproc=16, loadavg 11.46 -> 16 - ceil(11.46)=4 -> min(6,4)=4",
+  "worker_seat": {"model": "morph-kimik31", "provider": "morph", "authoritative": true, "pre_dispatch_probe": "hermes chat -q probe rc=0 body OK, session_model_usage row: morph-kimik31 @ https://api.morphllm.com/v1 (session local-793a2f2fcf27bb63b139938757359953a040003183f68e1e730d3be457b7ccba)"},
+  "base_sha": "5e946a1a",
+  "created_utc": "2026-12-06T03:55:00Z",
+  "rows": [
+    {"id": "QA-BUNKER-100", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-100", "branch": "wt/QA-BUNKER-100", "brief": "/tmp/brief-QA-BUNKER-100-bf202612060350.txt", "seam": "internal/audit/interceptor.go (gofmt) + Makefile/.golangci.yml/ci.yml (gate)", "merge_order": 1},
+    {"id": "QA-BUNKER-119", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-119", "branch": "wt/QA-BUNKER-119", "brief": "/tmp/brief-QA-BUNKER-119-bf202612060350.txt", "seam": ".hermes/scripts/bunker-qa.sh (tracked copy only; sole owner of the qa.sh seam this wave)", "merge_order": 2},
+    {"id": "QA-BUNKER-124", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-124", "branch": "wt/QA-BUNKER-124", "brief": "/tmp/brief-QA-BUNKER-124-bf202612060350.txt", "seam": "internal/cli/proc_lifecycle_test.go (+internal/cli/cp.go only if product bug)", "merge_order": 3},
+    {"id": "QA-BUNKER-125", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-125", "branch": "wt/QA-BUNKER-125", "brief": "/tmp/brief-QA-BUNKER-125-bf202612060350.txt", "seam": "internal/server/webdav/ overflow test", "merge_order": 4}
+  ],
+  "independence_verification": "No depends_on edges between wave rows (verified from board rows this tick). File seams disjoint: gofmt+lint-gate config vs tracked qa.sh vs internal/cli proc test vs internal/server/webdav overflow test. No two rows share a file.",
+  "excluded_same_seam_rows": "QA-BUNKER-094/095/096/097/098/101/104/105/110-118/121-123/126/127 (bunker-qa.sh seam, behind 119), QA-BUNKER-107 (exec_persistent_test.go, repopulate pool), QA-BUNKER-099 (cmd/bunkerd guards, repopulate pool), QA-BUNKER-128 (webdav seam shared with 125), QA-BUNKER-55-R2 (proc_lifecycle seam shared with 124), QA-BUNKER-102 (lint-gate seam shared with 100)",
+  "repopulate_pool": ["QA-BUNKER-107", "QA-BUNKER-099"],
+  "foreman_direct": [
+    {"id": "QA-BUNKER-42", "action": "NOT dispatched: live-host ssh-key rotation/verification is owner/ops-gated (restoring ~/.ssh/id_ed25519_bunker + installing pubkeys on las-0x/cube hosts). Stays pending."}
+  ],
+  "merge_order": ["QA-BUNKER-100", "QA-BUNKER-119", "QA-BUNKER-124", "QA-BUNKER-125"],
+  "judge_note": "INT-CI-093 (owner-routed 12-14): gitreins tier-1 go_tests wall fixed at 180s vs guards.test_timeout=1200 - Go-diff verdicts expected tier1-only FAIL spuriously; local gates are authoritative per repo precedent (e6879ab). Tier-2 z.ai lane can 429: failover ladder in coding-hermes-foreman-bunker references/judge-lane-failover.md."
+}

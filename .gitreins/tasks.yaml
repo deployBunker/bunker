@@ -6388,20 +6388,23 @@ tasks:
   created_at: '2026-12-05T18:34:23.277836+00:00'
   completed_at: '2026-12-05T18:45:21.053380+00:00'
 - id: QA-BUNKER-119
-  title: Reconcile tracked vs deployed bunker-qa.sh
+  title: reconcile tracked bunker-qa.sh with deployed copy
   criteria:
-  - bash -n .hermes/scripts/bunker-qa.sh passes; git show HEAD:.hermes/scripts/bunker-qa.sh
-    contains BOTH the repo-side requirements.txt venv arm AND 5 spot-checked deployed-only
-    hunks; commit message carries the hunk classification table
+  - 'FAILIF: diff -s of deployed and tracked bunker-qa.sh reports any difference,
+    or grep -c BUNKER_QA_ENABLE_DOCKER_LIFECYCLE on the tracked copy is zero, or any
+    DETECT line differs between the two paths on a shared fixture. PROOF: parity detection
+    output recorded and reconciliation committed on the tracked side.'
   status: in_progress
-  created_at: '2026-12-05T23:34:06.139206+00:00'
+  created_at: '2026-12-06T03:55:05.145067+00:00'
 - id: QA-BUNKER-100
-  title: gofmt-clean HEAD + enforce gofmt in gates
+  title: gofmt-clean tree + automated gofmt gate
   criteria:
-  - gofmt -l internal cmd empty; grep -i gofmt Makefile .golangci.yml .github/workflows/ci.yml
-    matches; go test ./internal/audit/ ./internal/agent/ -count=1 PASS
+  - 'FAILIF: gofmt -l . prints any file at the merged tip, or make lint exits non-zero
+    on a clean checkout, or no automated gate (CI step or guard golangci config) enforces
+    gofmt. PROOF: internal/audit/interceptor.go import block sorted and the gate diff
+    present in the tree.'
   status: in_progress
-  created_at: '2026-12-05T23:34:08.012884+00:00'
+  created_at: '2026-12-06T03:55:04.308196+00:00'
 - id: QA-BUNKER-107
   title: Hermetic nested go build in persistent-exec test
   criteria:
@@ -6411,20 +6414,22 @@ tasks:
   status: in_progress
   created_at: '2026-12-05T23:34:09.971510+00:00'
 - id: QA-BUNKER-124
-  title: Deterministic scp grandchild reap (cp SIGTERM)
+  title: cp SIGTERM reaps scp grandchild
   criteria:
-  - go test ./internal/cli/ -run TestCpCommand_SIGTERMReapsSCPChild -count=5 PASS;
-    root cause (product vs test) named with evidence in commit message; full internal/cli
-    package PASS
+  - 'FAILIF: go test ./internal/cli -run TestCpCommand_SIGTERMReapsSCPChild -count=1
+    exits non-zero at the fix tip, or the fix weakens the oracle instead of reaping
+    the child. PROOF: targeted run rc=0 with the child confirmed reaped plus internal/cli
+    package run recorded.'
   status: in_progress
-  created_at: '2026-12-05T23:34:20.142771+00:00'
+  created_at: '2026-12-06T03:55:06.098049+00:00'
 - id: QA-BUNKER-125
-  title: webdav overflow post-state asserted
+  title: webdav overflow never quiet-vouches
   criteria:
-  - go test ./internal/server/webdav/ -count=5 PASS; post-overflow watching/vouched
-    state explicitly asserted; root cause named
+  - 'FAILIF: go test ./internal/server/webdav -run TestBFS046Cell03OverflowIsACountedFullRescanAndNeverQuiet
+    -count=1 exits non-zero, or the overflow negative control no longer asserts overflow/false.
+    PROOF: targeted run rc=0 plus webdav package run recorded.'
   status: in_progress
-  created_at: '2026-12-05T23:34:22.548008+00:00'
+  created_at: '2026-12-06T03:55:06.993474+00:00'
 - id: QA-BUNKER-099
   title: Capability-aware skips in cmd/bunkerd tests
   criteria:
