@@ -36,10 +36,28 @@ func gateTestConfig(t *testing.T) *config.Config {
 	// (/var/lib/bunkerd) is root-owned on a test host and would refuse to
 	// open before any TLS gate is exercised. Point it at a scratch dir.
 	cfg.Agent.BaseDataDir = filepath.Join(t.TempDir(), "data")
+	cfg.Agent.Registry.Path = filepath.Join(cfg.Agent.BaseDataDir, "agents.jsonl")
 	// Run validates the config, so TLS knobs must be inert unless the case
 	// turns them on.
 	cfg.TLS.Enabled = false
 	return cfg
+}
+
+// QA-BUNKER-099-R2 reproduction (DISPOSABLE host only, never a live daemon):
+// Seed /var/lib/bunkerd/agents.jsonl and the instance identity file using the
+// normal daemon setup, then as root run chmod 0755 /var/lib/bunkerd. As an
+// unprivileged test user, verify stat /var/lib/bunkerd/agents.jsonl succeeds
+// and run go test -count=1 ./internal/server -run 'TestServerRun_TLSGate|TestServerRun_InsecureWarnsOnStderr'.
+// On the pre-fix revision these tests inherit that foreign registry and fail;
+// with chmod 0700, verify stat reports permission denied and compare again.
+// Do not change permissions on a production host; preserve and restore the
+// original mode on any disposable machine used for this experiment.
+func TestGateTestConfigRegistryIsInBase(t *testing.T) {
+	cfg := gateTestConfig(t)
+	want := filepath.Join(cfg.Agent.BaseDataDir, "agents.jsonl")
+	if cfg.Agent.Registry.Path != want {
+		t.Fatalf("registry path = %q, want %q", cfg.Agent.Registry.Path, want)
+	}
 }
 
 // scratchListenPort returns a port that was free a moment ago. It is only

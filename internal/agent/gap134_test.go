@@ -7,6 +7,7 @@ package agent
 
 import (
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -82,6 +83,9 @@ func TestEgressInstallZeroCallsOpenMode(t *testing.T) {
 }
 
 func TestEgressInstallEnforcedMakesCallsAndFailsLoud(t *testing.T) {
+	if _, err := exec.LookPath("nft"); err != nil {
+		t.Skipf("nft not available: %v", err)
+	}
 	// Enforced mode installs (calls the seam) and a seam failure comes back
 	// as an error — the spawn rolls back (requirement 4).
 	m, exec := newEgressTestManager(t)
@@ -143,6 +147,9 @@ func TestEgressDestroyRemoveUsesUID(t *testing.T) {
 }
 
 func TestEgressSweepLiveSetFromPasswdWalk(t *testing.T) {
+	if _, err := exec.LookPath("nft"); err != nil {
+		t.Skipf("nft not available: %v", err)
+	}
 	// The sweep builds its live-uid set from listSystemAgents (the same
 	// authority as the orphan sweep). With the walk stubbed to one live
 	// agent whose uid the user-database seam resolves, the sweep must run

@@ -2,6 +2,7 @@ package egress
 
 import (
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -139,7 +140,15 @@ func TestInstallOpenModeZeroFirewallCalls(t *testing.T) {
 	}
 }
 
+func requireNFT(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("nft"); err != nil {
+		t.Skipf("nft not available: %v", err)
+	}
+}
+
 func TestInstallAllowlistNFTRuleSet(t *testing.T) {
+	requireNFT(t)
 	exec := &RecordingExecutor{}
 
 	m := NewManagerWith(exec, StaticResolver{
@@ -188,6 +197,7 @@ func TestInstallAllowlistNFTRuleSet(t *testing.T) {
 }
 
 func TestInstallAllowlistDomainsResolvedNotEmbedded(t *testing.T) {
+	requireNFT(t)
 	// Requirement 1: domains resolve at rule-install time — a hostname must
 	// never appear verbatim inside a rule.
 	exec := &RecordingExecutor{}
@@ -296,6 +306,7 @@ func TestBackendFallbackToIPTables(t *testing.T) {
 }
 
 func TestDestroyRemovesChain(t *testing.T) {
+	requireNFT(t)
 	// Requirement 5: spawn adds + destroy removes (here: the Remove argv
 	// sequence and its contract — jump handles first, then flush+delete).
 	exec := &RecordingExecutor{}
