@@ -487,6 +487,17 @@ func TestQA36ThePollReportsAFrozenEditTheKernelCouldNotStamp(t *testing.T) {
 // an edit that moves the metadata is reported and reads NOTHING either.
 func TestQA36TheFallbackNeverReadsASettledTreeOrAMovedPath(t *testing.T) {
 	t.Run("inside the window: a quiet tree is re-verified, and stays quiet", func(t *testing.T) {
+		// Stand in for "every record is still inside the window" by declaring a
+		// window the freshly seeded fixture cannot outlive, even if this goroutine
+		// is descheduled between seeding and polling. This mirrors the nanosecond
+		// override below and keeps the arm measuring the fallback, not scheduler
+		// latency: a record whose age cannot vouch for it must be re-verified from
+		// bytes. The production default remains pinned by
+		// TestQA36TheDeclaredWindowCoversEveryTickALinuxKernelShips.
+		old := eventsCoarseClockWindow
+		eventsCoarseClockWindow = time.Hour
+		t.Cleanup(func() { eventsCoarseClockWindow = old })
+
 		h := newTestHandler(t)
 		cursor := seedWithSnapshot(t, h)
 
