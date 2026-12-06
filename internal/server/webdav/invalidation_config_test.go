@@ -447,16 +447,19 @@ func TestInvalidationFlushMaxPathsKnobBoundsOneEvent(t *testing.T) {
 	}
 	t.Cleanup(h.Close)
 	fw := defaultFakeWatch(h.Root())
-	h.startWatch(fw.env(), watchOptionsFrom(v))
-	b := fw.backend(0)
-	if b == nil {
-		t.Fatal("no backend was installed")
-	}
+	// Park the loop before it starts: a 5 ms ticker can otherwise flush between
+	// writes, so three events do not necessarily belong to the same batch.
+	gate := make(chan struct{})
+	opts := watchOptionsFrom(v)
+	opts.loopGate = gate
+	watch := h.startWatch(fw.env(), opts)
 	for _, rel := range []string{"a.txt", "b.txt", "c.txt"} {
-		mustWrite(t, h.Root()+"/"+rel, "x")
-		b.pushEvent(h.Root()+"/"+rel, fsnotify.Create)
+		name := h.Root() + "/" + rel
+		mustWrite(t, name, "x")
+		watch.recordEvent(fsnotify.Event{Name: name, Op: fsnotify.Create})
 	}
-	waitFor(t, 2*time.Second, "the flush to decide", func() bool {
+	close(gate)
+	waitFor(t, 10*time.Second, "the bounded batch to overflow", func() bool {
 		return lastLedgerEventOfKind(t, h, eventOverflow) != nil
 	})
 	if ev := lastLedgerEventOfKind(t, h, eventInvalidate); ev != nil && len(ev.Paths) > 2 {
