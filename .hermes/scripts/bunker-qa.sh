@@ -2076,6 +2076,31 @@ fail_detail() { # <rc> <logfile> <cmd...> — ACTIONABLE-FAILURE CONTRACT
   local frc="\$1" flog="\$2"; shift 2
   printf 'rc=%s cmd=[%s] — %s' "\$frc" "\$*" "\$(grep -v '^[[:space:]]*\$' "\$flog" 2>/dev/null | head -40 | tr '\n' '|' | cut -c1-1500)"
 }
+qa_golangci_findings() { # <log> — summary count, else finding-line count
+  # golangci-lint normally ends with "N issues:"; older/output-format variants
+  # can omit it, so count their file:line:column finding records instead.
+  awk '
+    /^[[:space:]]*[0-9]+ issues?:/ { summary = \$1 }
+    /^[^[:space:]]+:[0-9]+:[0-9]+:/ { findings++ }
+    END {
+      if (summary ~ /^[0-9]+\$/) print summary
+      else print findings + 0
+    }
+  ' "\$1" 2>/dev/null
+}
+qa_golangci_lint_detail() { # <pinned version> <rc> <logfile> <cmd...>
+  local qa_gv="\$1" qa_grc="\$2" qa_glog="\$3"; shift 3
+  local qa_findings qa_cmd_tail
+  qa_findings=\$(qa_golangci_findings "\$qa_glog")
+  if [ "\$qa_grc" -eq 0 ]; then
+    qa_cmd_tail="\$*"
+    qa_cmd_tail="\${qa_cmd_tail#golangci-lint}"
+    printf 'golangci-lint v%s%s (rc=%s, %s findings)' "\$qa_gv" "\$qa_cmd_tail" "\$qa_grc" "\$qa_findings"
+  else
+    # Keep fail_detail's shared head-anchored excerpt; add only version+count.
+    printf 'golangci-lint v%s (%s findings) — %s' "\$qa_gv" "\$qa_findings" "\$(fail_detail "\$qa_grc" "\$qa_glog" "\$@")"
+  fi
+}
 tests_fail_detail() { # <rc> <logfile> <cmd...> — QA-H3-031: tests-cell FAIL excerpt
   # A real suite log carries its failure at the END (make prints the failing
   # recipe + rc right after the runner's own failure summary) and run() collects
@@ -3466,6 +3491,12 @@ if [ -n "\$LINT_CMD" ]; then
       # QA-ASCE-11 backstop: rc=127 is shell "command not found" — an agent env
       # gap, never a repo lint result; grade it UNVERIFIED (declared-skip).
       cell lint UNVERIFIED "lint runner missing on agent (rc=127): \$LINT_CMD — the lint gate did not run"
+    elif [ "\${LINT_CMD%% *}" = "golangci-lint" ]; then
+      if [ \$lint_rc -eq 0 ]; then
+        cell lint OK "\$(qa_golangci_lint_detail "\$QA_GOLANGCI_V" "\$lint_rc" "\$LOGD/lint.log" \$LINT_CMD)"
+      else
+        cell lint FAIL "\$(qa_golangci_lint_detail "\$QA_GOLANGCI_V" "\$lint_rc" "\$LOGD/lint.log" \$LINT_CMD)"
+      fi
     elif [ \$lint_rc -eq 0 ]; then cell lint OK "\$LINT_CMD (rc=0)"
     else cell lint FAIL "\$(fail_detail \$lint_rc \$LOGD/lint.log \$LINT_CMD)"; fi
   fi
