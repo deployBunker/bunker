@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -249,19 +250,72 @@ func waitCLIExit(t *testing.T, cli *exec.Cmd, within time.Duration, cliLog strin
 	}
 }
 
-// waitForGone polls pid until the kernel reports it gone, failing after within.
-func waitForGone(t *testing.T, name string, pid int, within time.Duration) {
-	t.Helper()
+// pollForGone requires ESRCH, not merely a failed signal check: EPERM does not
+// mean the process is gone, and a zombie is not yet reaped either.
+func pollForGone(pid int, within time.Duration, probe func(int) error) error {
 	deadline := time.Now().Add(within)
 	for {
-		if err := syscall.Kill(pid, 0); err != nil {
-			return // ESRCH: gone
+		err := probe(pid)
+		if errors.Is(err, syscall.ESRCH) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("checking pid %d: %w", pid, err)
 		}
 		if time.Now().After(deadline) {
-			t.Errorf("GAP-084: %s (pid %d) survived: it was reparented to init and kept running after the CLI stopped", name, pid)
-			return
+			stat, statErr := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+			return fmt.Errorf("pid %d still exists after %s (proc stat %q, read error: %v)", pid, within, strings.TrimSpace(string(stat)), statErr)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func waitForGone(t *testing.T, name string, pid int, within time.Duration) {
+	t.Helper()
+	if err := pollForGone(pid, within, func(pid int) error { return syscall.Kill(pid, 0) }); err != nil {
+		t.Errorf("GAP-084: %s was not confirmed reaped: %v", name, err)
+	}
+}
+
+func TestPollForGoneRejectsUnreapedChild(t *testing.T) {
+	cmd := exec.Command("sh", "-c", "exit 0")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Wait() })
+	// An exited, un-waited child remains present to kill(pid, 0), whether it
+	// has reached zombie state yet or is still scheduled to exit.
+	if err := pollForGone(cmd.Process.Pid, 100*time.Millisecond, func(pid int) error {
+		return syscall.Kill(pid, 0)
+	}); err == nil {
+		t.Fatal("unreaped child was reported gone")
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if err := pollForGone(cmd.Process.Pid, time.Second, func(pid int) error {
+		return syscall.Kill(pid, 0)
+	}); err != nil {
+		t.Fatalf("waited child was not gone: %v", err)
+	}
+}
+
+func TestPollForGoneRequiresESRCH(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		probe   func(int) error
+		wantErr bool
+	}{
+		{"gone", func(int) error { return syscall.ESRCH }, false},
+		{"alive", func(int) error { return nil }, true},
+		{"permission denied", func(int) error { return syscall.EPERM }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := pollForGone(os.Getpid(), 0, tc.probe)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("pollForGone error = %v, want error = %t", err, tc.wantErr)
+			}
+		})
 	}
 }
 
@@ -375,11 +429,11 @@ func TestCpCommand_SIGTERMReapsSCPChild(t *testing.T) {
 	if err := cli.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("SIGTERM the CLI: %v", err)
 	}
-	waitCLIExit(t, cli, 10*time.Second, h.cliLog)
-
-	// The load-bearing assertion: nothing the CLI started may survive it.
-	waitForGone(t, "the scp child", scpPID, 5*time.Second)
-	waitForGone(t, "the scp grandchild", scpGrandchildPID, 5*time.Second)
+	// Wait for actual disappearance (including init's reap), with the same
+	// deadline-derived margin used for fixture startup. A zombie still fails.
+	waitCLIExit(t, cli, procTestPollBudget(t), h.cliLog)
+	waitForGone(t, "the scp child", scpPID, procTestPollBudget(t))
+	waitForGone(t, "the scp grandchild", scpGrandchildPID, procTestPollBudget(t))
 }
 
 // TestDeployCommand_SIGTERMReapsTarPipeChild is the GAP-084 acceptance test
