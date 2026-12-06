@@ -6561,5 +6561,6 @@ tasks:
     or parked-loop drain path. FAILIF: any iteration fails, the knob test is excluded/skipped,
     the fix is only a ceiling bump that fails in-package, or two consecutive full
     go test -count=1 ./... runs do not both exit 0.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T15:39:50.983657+00:00'
+  completed_at: '2026-12-06T17:54:12.329642+00:00'

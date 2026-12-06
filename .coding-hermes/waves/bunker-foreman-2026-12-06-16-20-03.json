@@ -1,0 +1,54 @@
+{
+  "tick": "bunker-foreman-2026-12-06-16-20-03",
+  "block": "QA-BUNKER-129-family (QA harness, resumed from bunker-foreman-2026-12-06-15-35-48)",
+  "block_reason": "RESUME FIRST: last tick's closing event names this family with ready rows (103 fixture-contract sweep, 130 diagnosis+fix); 129 stays owner-blocked (bunker-ops redeploy of merged main into ~/.hermes/scripts/bunker-qa.sh) and is EXCLUDED from the wave",
+  "slots_calc": "max(1, min(6, 16 - ceil(13.34))) = 2",
+  "wave_budget": 12,
+  "wave_size": 2,
+  "workers": [
+    {
+      "task_id": "QA-BUNKER-130",
+      "title": "webdav bfs046 overflow rescan test starves at load: fix the contention, not the wall",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-130",
+      "branch": "wt/QA-BUNKER-130",
+      "base": "6305086d (3 behind main; foreman rebases at merge)",
+      "preserved_state": "uncommitted edits in bfs046_program_test.go + watch_test.go (fakeBackend errorReaderReady signaling) = prior diagnosis material; worker reviews/keeps/finishes",
+      "brief": "/home/kara/.hermes/cache/scratch/bf-20261206-162003/brief-QA-BUNKER-130.txt",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "QA-BUNKER-130 (pre-existing, in_progress)",
+      "seam": "internal/server/webdav tests",
+      "independence": "no depends_on; different package than QA-BUNKER-103 row (internal/agent); no shared files with wave sibling"
+    },
+    {
+      "task_id": "QA-BUNKER-103",
+      "title": "fixture-contract sweep: align 5 destroy-test stubs with the census-refusal contract",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-103",
+      "branch": "wt/QA-BUNKER-103",
+      "base": "05befca5 (1 behind main; board commit only; foreman rebases at merge)",
+      "preserved_state": "clean tree, 2 unpushed commits (86c55fcc content-incorporation of ft/mon-userdelhome-001 + 05befca5 caller identity/census); remaining work = the 5 named test stubs, then gates",
+      "brief": "/home/kara/.hermes/cache/scratch/bf-20261206-162003/brief-QA-BUNKER-103.txt",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "QA-BUNKER-103 (pre-existing, in_progress; literal-merge criterion arm retired by row note)",
+      "seam": "internal/agent destroy tests",
+      "independence": "no depends_on; different package than QA-BUNKER-130 row (internal/server/webdav); no shared files with wave sibling"
+    }
+  ],
+  "excluded": [
+    {
+      "task_id": "QA-BUNKER-129",
+      "reason": "owner-blocked: requires bunker-ops redeploy of merged main to ~/.hermes/scripts/bunker-qa.sh before fixture updates are valid (audit event 1795277313244536051)"
+    }
+  ],
+  "seat_protocol": "mandated seat morph-kimik31@morph; foreman verifies served seat via state.db session_model_usage by exact session id within ~90s of first substantive call; silent substitution = morph seat non-serving evidence (3rd tick) -> kill worker tree, re-dispatch on evidence-authorized fallback, verify seat again",
+  "ownership_receipt": {
+    "root_gate": "PASS gate_violations=0, origin matches registration git@github.com:deployBunker/bunker.git",
+    "marker_doctrine": "bare ORIG_HEAD (old sha 6305086d259a311c967a988e5471493aef155a9d, mtime = completed merge wt/QA-BUNKER-112 landing 10:48:44 -0500, normal commits after) deleted per MARKER DOCTRINE 2026-12-06; REBASE_HEAD/MERGE_HEAD/op-dirs/index.lock absent",
+    "porcelain": "clean",
+    "census": "zero foreign exact-cwd owners, CANONICAL_CENSUS_DONE",
+    "parity": "0 ahead / 0 behind origin/main at 5078173",
+    "gitreins": "tasks QA-BUNKER-103/130 pre-existing in_progress in canonical registry; no create/start performed this tick"
+  },
+  "memory-fabric": "unscoped"
+}
