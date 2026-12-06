@@ -340,16 +340,28 @@ func TestBFS046Cell03OverflowIsACountedFullRescanAndNeverQuiet(t *testing.T) {
 	// The change made while the queue was dropping: reported on NO channel.
 	oob := filepath.Join(cell.root, "src", "unseen.txt")
 	mustWrite(t, oob, "written while the kernel queue was dropping\n")
-	cell.fw.backend(0).pushError(fsnotify.ErrEventOverflow)
+	// Force the counter/state publication gap: the drain counts the notice
+	// before taking mu to publish overflow. The counter alone is not a barrier.
+	func() {
+		cell.w.mu.Lock()
+		defer cell.w.mu.Unlock()
+		cell.fw.backend(0).pushError(fsnotify.ErrEventOverflow)
+		waitFor(t, 5*time.Second, "the overflow to be counted while state publication is blocked", func() bool {
+			return cell.w.overflows.Load() == 1
+		})
+		if cell.w.state != WatchStateWatching {
+			t.Fatalf("state before publication = %q, want watching", cell.w.state)
+		}
+	}()
 
-	// The notice arrives on the ERRORS channel although the loop is parked: the
-	// drain is a goroutine of its own (O-1), and that is what makes the interval
-	// reportable at all.
-	waitFor(t, 5*time.Second, "the overflow to be counted while the loop is parked", func() bool {
-		return cell.counters().OverflowsTotal == 1
+	// The loop is still parked, so no rescan can repair the interval. Wait for
+	// the drain's state publication, not its earlier independent counter update.
+	waitFor(t, 5*time.Second, "the overflow state to be published while the loop is parked", func() bool {
+		st := cell.status()
+		return st.State == WatchStateOverflow && !st.Vouched
 	})
-	if st := cell.status(); st.State != WatchStateOverflow || st.Vouched {
-		t.Fatalf("state/vouched = %q/%v after an overflow, want overflow/false: an unvouched interval was reported as quiet", st.State, st.Vouched)
+	if got := cell.counters().OverflowsTotal; got != 1 {
+		t.Fatalf("overflows_total = %d, want 1", got)
 	}
 	if got := cell.counters().RescansTotal; got != 0 {
 		t.Fatalf("rescans_total = %d before the loop was released: the rescan must be the loop's work, not the drain's", got)
