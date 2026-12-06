@@ -6455,3 +6455,14 @@ tasks:
   status: complete
   created_at: '2026-12-06T06:40:15.588276+00:00'
   completed_at: '2026-12-06T08:22:56.043333+00:00'
+- id: QA-BUNKER-094
+  title: bunker-qa.sh ci-pass act leg captures failing-step stdout for red attribution
+  criteria:
+  - 'PROOF: the tracked .hermes/scripts/bunker-qa.sh ci-pass act invocation no longer
+    swallows step output (no bare -q without a captured log) and the ci-pass cell
+    detail quotes the failing step''s test/package name on a red job; FAILIF a deliberately-red
+    ci-pass run produces a ci.log containing only ''Failure - Main Unit tests'' +
+    ''Error: Job unit-tests failed'' with zero failing-test/package attribution, or
+    the cell detail still reads only ''act rc=1''.'
+  status: in_progress
+  created_at: '2026-12-06T08:54:20.732593+00:00'

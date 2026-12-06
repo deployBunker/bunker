@@ -1,0 +1,50 @@
+{
+  "tick_id": "bunker-foreman-2026-12-06-08-45-16",
+  "block": "QA-BUNKER-129",
+  "block_reason": "RESUME-FIRST: last tick (bunker-foreman-2026-12-06-06-28-59) closed its block (QA-BUNKER-53-R3, judge 930eaeab PASS) and its handoff names the QA-BUNKER-129 family block as next; the 03-50-14 tick's crashed wave (QA-BUNKER-124/125 stranded in_progress at 03:56Z) also lives in this block and was reconciled first.",
+  "wave_id": "wave-bunker-foreman-2026-12-06-08-45-16",
+  "slots": 1,
+  "slots_derivation": "nproc=16, loadavg 19.43 -> 16 - ceil(19.43) = -4 -> max(1, min(6, -4)) = 1; WAVE_BUDGET=12 not binding; loaded box means 1 worker, not idle",
+  "serial_path_reason": "slots=1 (box loaded per formula). QA-BUNKER-129 row itself is owner-gated (deployed-path redeploy: 'operator action, owner: bunker ops') and stays pending; highest-priority READY row in the block is P3 (094).",
+  "worker_seat": {
+    "model": "morph-kimik31",
+    "provider": "morph",
+    "authoritative": true,
+    "source": "scheduler registration bunker-foreman project row"
+  },
+  "base_sha": "6ad1b43e",
+  "created_utc": "2026-12-06T09:00:00Z",
+  "inline_board_closeouts": [
+    {
+      "id": "QA-BUNKER-124",
+      "outcome": "closed",
+      "evidence": "fix harvested as 49f805ce90a1 (ancestor of origin/main); targeted test + full go test ./... -count=1 exit 0 (44 pkgs) on kara @6ad1b43e; ad-hoc verification run 1d786dce bound; judge not-run (INT-CI-093 wall + token-cap precedent), disclosed",
+      "residue": "crashed-wave in_progress since 03:56Z with no completion event"
+    },
+    {
+      "id": "QA-BUNKER-125",
+      "outcome": "closed",
+      "evidence": "fix harvested as 5fc1ce9c8b6e (ancestor of origin/main); targeted test + full suite exit 0; ad-hoc verification run d170a4bd bound; judge not-run (same precedent), disclosed",
+      "residue": "same crashed wave"
+    }
+  ],
+  "rows": [
+    {
+      "id": "QA-BUNKER-094",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-094",
+      "branch": "wt/QA-BUNKER-094",
+      "brief": "/tmp/brief-QA-BUNKER-094-bf202612060845.txt",
+      "seam": ".hermes/scripts/bunker-qa.sh ci-pass act leg (sole owner of the seam this wave)",
+      "gitreins_task": "QA-BUNKER-094 (created + started in canonical checkout)",
+      "merge_order": 1
+    }
+  ],
+  "repopulate_pool": [],
+  "independence_verification": "Single dispatch row (slots=1); no depends_on edges (row deps: []); no other worker holds the qa.sh seam (124/125 closed, 119 landed 81dbabdd).",
+  "excluded_rows": "QA-BUNKER-129 (owner-gated redeploy), QA-BUNKER-42/109/OBS-BUNKER-006/OPS-001 (deferred), QA-BUNKER-128 (same webdav seam as closed 125, P-lower)",
+  "off_by_one": {
+    "discovery_probes": "ci-failure-attribution-log-capture -> not_found; ci-log-capture-failing-step-output -> not_found",
+    "corpus_family_match": "2841-ci-red-triage-jsonl-board-evidence-gate: reproduce the exact red locally BEFORE editing; verify logs whole-file, not tail-only. Folded into worker brief."
+  },
+  "judge_note": "INT-CI-093 (owner-routed 12-14): gitreins tier-1 go_tests wall fixed at 180s vs guards.test_timeout=1200 - Go-diff verdicts expected tier1-only FAIL spuriously; local gates are authoritative per repo precedent (e6879ab). Row 094 diff is shell-only so judge should grade normally if run."
+}
