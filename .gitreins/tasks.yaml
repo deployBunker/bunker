@@ -6441,3 +6441,17 @@ tasks:
     skip firing proven with captured output; no assertion weakened
   status: in_progress
   created_at: '2026-12-05T23:34:25.182927+00:00'
+- id: QA-BUNKER-53-R3
+  title: Deterministic QA36 webdav inside-the-window fallback arm under load
+  criteria:
+  - 'FAILIF the fix commit does not make TestQA36TheFallbackNeverReadsASettledTreeOrAMovedPath
+    (internal/server/webdav/content_identity_fallback_test.go) independent of the
+    50ms wall-clock fixture-age premise: PROOF requires the full package ''go test
+    ./internal/server/webdav -count=1'' exiting 0 under artificial CPU load at the
+    fix commit with the subtest PASSing, the default declared window NOT widened,
+    the content-verification counter assertion NOT weakened, TestBFS046Cell03OverflowIsACountedFullRescanAndNeverQuiet
+    NOT weakened, and a committed under-load evidence log; PASS only when all hold
+    at the graded tip'
+  status: complete
+  created_at: '2026-12-06T06:40:15.588276+00:00'
+  completed_at: '2026-12-06T08:22:56.043333+00:00'
