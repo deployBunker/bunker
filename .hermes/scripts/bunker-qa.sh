@@ -81,6 +81,9 @@
 # NOTE: NO `set -e` on purpose — every cell records its own status via RC echoes.
 set -uo pipefail
 
+# Protect every driver-created evidence, metadata, and spawn transcript.
+umask 077
+
 # ── Docker lifecycle safety gate (QA-HARNESS-DOCKERGATE-001, 2026-11-16) ──────
 # `docker-deploy` and `chaos-shutdown` run `docker compose up -d --build`,
 # `stop`, `start`, `kill` and `down`. Dropped from the QA-BUNKER-REVIEW-3
@@ -424,8 +427,34 @@ verify_evidence() { # <dir|evidence.jsonl> [--expect <hex>] [--event <json-file>
   exit 0
 }
 
+# Tighten only regular bundle files in the QA scratch tree; never follow symlinks.
+qa_sweep_bundles() {
+  local root="$HOME/.hermes/scratch"
+  [ -d "$root" ] || return 0
+  if ! find "$root" -type f -name '*bundle*' -perm -o=r -exec chmod 600 -- {} +; then
+    echo "FAIL: unable to secure scratch evidence bundles under $root" >&2
+    return 1
+  fi
+}
+
+qa_require_private_evidence() {
+  local file="$1" mode
+  [ ! -e "$file" ] && [ ! -L "$file" ] && return 0
+  mode=$(stat -c '%a' -- "$file" 2>/dev/null) || mode=unreadable
+  if [ -L "$file" ] || [ "$mode" != 600 ]; then
+    printf 'FAIL: evidence file %s has unsafe mode %s or is a symlink\n' "$file" "$mode" >&2
+    return 1
+  fi
+}
+
 qa_run_summary() { # <evidence-jsonl> — prints summary; rc 0 = honest PASS verdict
-  local ev="$1" audited=0 findings=0 nv=0 tinvalid=0 line pair cell status
+  local ev="$1" audited=0 findings=0 nv=0 tinvalid=0 line pair cell status mode
+  mode=$(stat -c '%a' -- "$ev" 2>/dev/null) || mode=unreadable
+  if [ -L "$ev" ] || [ "$mode" != 600 ]; then
+    printf 'FAIL: evidence mode file=%s mode=%s\n' "$ev" "$mode"
+    return 1
+  fi
+  printf 'PASS: evidence mode file=%s mode=%s\n' "$ev" "$mode"
   while IFS= read -r line; do
     pair=$(printf '%s\n' "$line" | sed -nE 's/.*"cell"[[:space:]]*:[[:space:]]*"([a-z_-]+)"[^}]*"status"[[:space:]]*:[[:space:]]*"([A-Za-z-]+)".*/\1 \2/p' | head -1)
     [ -n "$pair" ] || continue
@@ -5475,6 +5504,7 @@ run() {
   # (git remote / module path), never from the clone basename. The empty
   # initialiser keeps `set -u` safe on the truncate/trap path that precedes it.
   local PROJ="" QA_PROJ_SLUG=""
+  qa_require_private_evidence "$EVIDENCE" || exit 1
   : > "$EVIDENCE"
 
   # Timeout/empty-evidence traps (2026-09-07, QA-DEXDAT-CORE-1): a tool-level
@@ -5676,6 +5706,7 @@ launch() {
   done
 
   local PROJ="" QA_PROJ_SLUG=""
+  qa_require_private_evidence "$EVIDENCE" || exit 1
   : > "$EVIDENCE"
 
   # TR-085: a launch killed before it finished (tool cap, SIGTERM, crash) used to
@@ -5867,6 +5898,7 @@ collect() {
     esac
   done
   [ -n "$evidence" ] || { echo "usage: bunker-qa.sh collect --evidence <path>" >&2; exit 2; }
+  qa_require_private_evidence "$evidence" || exit 1
   [ -f "$evidence" ] || : > "$evidence"
   local meta="$evidence.meta"
   # QA-HERMES-CANOPY-54: the launch recorded its per-agent spawn transcript at
@@ -6866,6 +6898,11 @@ self_test_chaos_resource_classification() (
     printf 'SELFTEST %s PASS\n' "$fixture"
   done
 )
+
+# Security cleanup runs before any driver writes, including early refusals.
+case "${1:-}" in
+  run|launch|collect) qa_sweep_bundles || exit 1 ;;
+esac
 
 case "${1:-}" in
   --self-test-chaos-resource-classification) self_test_chaos_resource_classification ;;
