@@ -5494,6 +5494,8 @@ qa_repo_sanity() {
 }
 
 run() {
+  # Secure evidence before this driver creates or truncates any output.
+  umask 077
   local repo="${1:?usage: bunker-qa.sh run <repo-dir> [--keep]}"
   shift
   local keep=0
@@ -5566,7 +5568,7 @@ run() {
   # run log). qa_destroy_agent() emits "destroy FAILED"/"STILL PRESENT AFTER
   # DESTROY" on stderr + a FAIL evidence row; the evidence path is the $EVIDENCE
   # global so the EXIT trap needs nothing captured at definition time.
-  cleanup() { log "destroying temp agent $BUNKER_QA_AGENT"; qa_destroy_agent "$BUNKER_QA_AGENT" "$EVIDENCE"; qa_remove_agent_lock "$BUNKER_QA_AGENT" >/dev/null 2>&1 || true; }
+  cleanup() { log "destroying temp agent $BUNKER_QA_AGENT"; qa_destroy_agent "$BUNKER_QA_AGENT" "$EVIDENCE"; qa_remove_agent_lock "$BUNKER_QA_AGENT" >/dev/null 2>&1 || true; qa_sweep_bundles || return 1; }
   [ "$keep" = 1 ] || trap cleanup EXIT
   # The synchronous path owns the whole tick, so its normal EXIT cleanup above
   # also removes the watchdog lock. Detached launch leaves the lock to collect.
