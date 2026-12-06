@@ -6505,8 +6505,9 @@ tasks:
     iterations with the loop output quoted on the row. PROOF: two consecutive full
     go test -count=1 ./... runs exit 0 with commands and rcs quoted. FAILIF: the test
     still asserts on a fixed sleep or wall-clock deadline that can flake under load.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T12:45:03.262672+00:00'
+  completed_at: '2026-12-06T14:58:15.872080+00:00'
 - id: QA-BUNKER-099-R2
   title: 'clean-machine go test red on hosts where /var/lib/bunkerd is traversable:
     pin registry paths into test base dirs'
@@ -6521,3 +6522,31 @@ tasks:
     path.'
   status: in_progress
   created_at: '2026-12-06T12:45:04.153259+00:00'
+- id: QA-BUNKER-108
+  title: Fix two flaky clean-machine tests (internal/cli GroupKillsSIGTERMIgnoringChild,
+    internal/fsmount bfs039 cancel)
+  criteria:
+  - go test ./internal/cli -run TestRunDetachedChildCommand_GroupKillsSIGTERMIgnoringChild
+    -count=5 exits 0 with no FAIL, and go test ./internal/fsmount -run TestBFS039CancelledPublicationDoesNotCloseTheBuffer
+    -count=5 exits 0 with no FAIL, at the wt/QA-BUNKER-108 merged tip
+  status: complete
+  created_at: '2026-12-06T13:23:26.220347+00:00'
+  completed_at: '2026-12-06T14:49:57.382324+00:00'
+- id: QA-BUNKER-112
+  title: QA harness writes live agent API keys into mode-664 evidence bundles - umask
+    before first write + sweep
+  criteria:
+  - grep -n 'umask 077' ~/.hermes/scripts/bunker-qa.sh shows the umask line at a lower
+    line number than the first evidence write in its function, and bash -n ~/.hermes/scripts/bunker-qa.sh
+    exits 0
+  status: in_progress
+  created_at: '2026-12-06T13:23:30.627962+00:00'
+- id: QA-BUNKER-103
+  title: Destroy-refusal gate for partial user deletions (merge ft/mon-userdelhome-001,
+    extend gate to partial homes)
+  criteria:
+  - go test ./internal/agent/ -run 'TestReaper|TestRecordDestroyRefusal|TestIsDestroyRefusalStatus'
+    -count=1 exits 0 at the wt/QA-BUNKER-103 merged tip, and the merge of origin/ft/mon-userdelhome-001
+    is an ancestor of that tip
+  status: in_progress
+  created_at: '2026-12-06T13:23:35.444398+00:00'

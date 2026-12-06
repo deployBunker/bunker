@@ -1,0 +1,51 @@
+{
+  "tick": "bunker-foreman-2026-12-06-13-13-50",
+  "block": "QA-BUNKER-129-family (QA harness)",
+  "resumed": "bunker-foreman-2026-12-06-12-38-54 partial wave: 116 + 099-R2 merged (rows open on out-of-tick live arms), 128 uncommitted diff inherited foreman-direct",
+  "wave_size": 3,
+  "slots_calc": "max(1, min(6, 16 - ceil(12.33))) = 3; WAVE_BUDGET 12 not binding",
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "base_sha": "d5b7b3fd",
+  "rows": [
+    {
+      "id": "QA-BUNKER-108",
+      "seam": "internal/cli/proc_lifecycle_test.go + internal/fsmount/bfs039_cancel_test.go (flaky clean-machine tests)",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-108",
+      "branch": "wt/QA-BUNKER-108",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261206-131350/brief-QA-BUNKER-108.md",
+      "gitreins_task": "create+start this tick"
+    },
+    {
+      "id": "QA-BUNKER-112",
+      "seam": "~/.hermes/scripts/bunker-qa.sh evidence umask/bundle sweep (only harness row this wave)",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-112",
+      "branch": "wt/QA-BUNKER-112",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261206-131350/brief-QA-BUNKER-112.md",
+      "gitreins_task": "create+start this tick"
+    },
+    {
+      "id": "QA-BUNKER-103",
+      "seam": "internal/agent destroy-refusal gate + census (merge origin/ft/mon-userdelhome-001)",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-103",
+      "branch": "wt/QA-BUNKER-103",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261206-131350/brief-QA-BUNKER-103.md",
+      "gitreins_task": "create+start this tick"
+    }
+  ],
+  "foreman_direct": [
+    {
+      "id": "QA-BUNKER-128",
+      "action": "finish inherited worker diff (worker killed with parent tick; uncommitted webdav test fix in worktree, symbols verified in watch.go) - green arms: 20x webdav loop + 2 loaded full runs; RED arm already evidenced by judge run 51972d29"
+    },
+    {
+      "id": "QA-BUNKER-116",
+      "action": "judge-not-complete: code merged aab7412e; bind judge evidence, row stays open on battery-populated-run arm (out of tick)"
+    },
+    {
+      "id": "QA-BUNKER-099-R2",
+      "action": "judge-not-complete: code merged 1ec19905; bind judge evidence, row stays open on traversable-host arm (out of tick)"
+    }
+  ],
+  "path_reason": "108 (cli+fsmount tests) / 112 (bunker-qa.sh, the single harness row) / 103 (internal/agent + ft branch merge) touch disjoint file sets; no depends_on edges (verified from rows); 126 skipped (premise counter-evidence 2026-12-05, pending owner); 129 itself owner-blocked on redeploy; 42 deferred ops; remaining P2/P3 harness rows all ride bunker-qa.sh - same seam as 112, excluded from this wave."
+}
