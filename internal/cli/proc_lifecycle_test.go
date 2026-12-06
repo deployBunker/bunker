@@ -571,18 +571,25 @@ func TestRunDetachedChildCommand_GroupKillsSIGTERMIgnoringChild(t *testing.T) {
 	// `trap '' TERM` makes the shell ignore SIGTERM, and the ignored
 	// disposition is inherited across fork+exec — so the shell AND the `sleep`
 	// it starts both ignore SIGTERM, and only a group SIGKILL can end them.
+	// Publish each PID atomically: a reader of a redirected echo can otherwise
+	// observe a valid-looking prefix and signal an unrelated process.
 	cmd := newLongLivedCommand(ctx, "sh", "-c",
-		fmt.Sprintf("trap '' TERM; sleep 300 & echo $! > '%s'; echo $$ > '%s'; wait", descendantPIDFile, pidFile))
+		fmt.Sprintf("trap '' TERM; sleep 300 & echo $! > '%s.tmp' && mv '%s.tmp' '%s'; echo $$ > '%s.tmp' && mv '%s.tmp' '%s'; wait", descendantPIDFile, descendantPIDFile, descendantPIDFile, pidFile, pidFile, pidFile))
 
 	done := make(chan error, 1)
 	go func() { done <- runDetachedChildCommand(cmd) }()
 
-	pid := waitForPIDFile(t, pidFile, 10*time.Second, "")
-	descendantPID := waitForPIDFile(t, descendantPIDFile, 10*time.Second, "")
+	pid, descendantPID := 0, 0
 	t.Cleanup(func() {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
-		_ = syscall.Kill(descendantPID, syscall.SIGKILL)
+		if pid > 0 {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+		if descendantPID > 0 {
+			_ = syscall.Kill(descendantPID, syscall.SIGKILL)
+		}
 	})
+	pid = waitForPIDFile(t, pidFile, procTestPollBudget(t), "")
+	descendantPID = waitForPIDFile(t, descendantPIDFile, procTestPollBudget(t), "")
 	assertAlive(t, "the SIGTERM-ignoring child", pid)
 	assertAlive(t, "the child's SIGTERM-ignoring descendant", descendantPID)
 
@@ -599,6 +606,10 @@ func TestRunDetachedChildCommand_GroupKillsSIGTERMIgnoringChild(t *testing.T) {
 		t.Logf("no /proc on this platform: the live process-group assertion was skipped")
 	}
 
+	if pgrp, ok := processGroupOf(descendantPID); ok && pgrp != pid {
+		t.Fatalf("the descendant's process group is %d, want %d", pgrp, pid)
+	}
+
 	// Premise: this child really does ignore SIGTERM (so the SIGKILL backstop,
 	// not SIGTERM, is what ends it below).
 	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
@@ -613,8 +624,8 @@ func TestRunDetachedChildCommand_GroupKillsSIGTERMIgnoringChild(t *testing.T) {
 	select {
 	case err := <-done:
 		_ = err // a killed child reports its exit status; the point is that it ended
-	case <-time.After(10 * time.Second):
-		t.Fatalf("runDetachedChildCommand did not return within 10s (log: the group teardown never reaped the child)")
+	case <-time.After(procTestPollBudget(t)):
+		t.Fatal("runDetachedChildCommand did not return within the poll budget (the group teardown never reaped the child)")
 	}
 
 	elapsed := time.Since(start)
@@ -622,8 +633,8 @@ func TestRunDetachedChildCommand_GroupKillsSIGTERMIgnoringChild(t *testing.T) {
 		t.Errorf("the child was reaped in %s, less than the %s grace: SIGTERM cannot have ended a child that ignores it, so the group SIGKILL backstop did not run",
 			elapsed, childShutdownGrace)
 	}
-	waitForGone(t, "the SIGTERM-ignoring child", pid, 5*time.Second)
-	waitForGone(t, "the child's SIGTERM-ignoring descendant", descendantPID, 5*time.Second)
+	waitForGone(t, "the SIGTERM-ignoring child", pid, procTestPollBudget(t))
+	waitForGone(t, "the child's SIGTERM-ignoring descendant", descendantPID, procTestPollBudget(t))
 }
 
 // processGroupOf reads a process's group id out of /proc (the "pgrp" field of
