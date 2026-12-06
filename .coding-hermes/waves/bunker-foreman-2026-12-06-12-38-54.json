@@ -1,0 +1,42 @@
+{
+  "tick": "bunker-foreman-2026-12-06-12-38-54",
+  "block": "QA-BUNKER-129-family (QA harness)",
+  "wave_size": 3,
+  "slots_calc": "max(1, min(6, 16 - ceil(12.52))) = 3",
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "base_sha": "2755216a",
+  "rows": [
+    {
+      "id": "QA-BUNKER-116",
+      "seam": ".hermes/scripts/bunker-qa.sh (run/summary ordering + rc semantics)",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-116",
+      "branch": "wt/QA-BUNKER-116",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261206-123854/brief-QA-BUNKER-116.md",
+      "gitreins_task": "in_progress"
+    },
+    {
+      "id": "QA-BUNKER-128",
+      "seam": "internal/server/webdav test determinism",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-128",
+      "branch": "wt/QA-BUNKER-128",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261206-123854/brief-QA-BUNKER-128.md",
+      "gitreins_task": "in_progress"
+    },
+    {
+      "id": "QA-BUNKER-099-R2",
+      "seam": "internal/server, cmd/bunkerd, internal/agent, internal/egress test host-env independence",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-099-R2",
+      "branch": "wt/QA-BUNKER-099-R2",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261206-123854/brief-QA-BUNKER-099-R2.md",
+      "gitreins_task": "in_progress"
+    }
+  ],
+  "foreman_direct": [
+    {
+      "id": "QA-BUNKER-096",
+      "action": "evidence binding only (judge 63754272 PASS pass_class=judged @ae90b0d6); fresh-agent AC1/AC2 arm stays open, gated on QA-BUNKER-129 owner redeploy"
+    }
+  ],
+  "path_reason": "116/128/099-R2 touch disjoint file sets (qa.sh vs webdav package vs server/agent/egress test files); no depends_on edges between them (verified from rows); QA-BUNKER-126 skipped (premise counter-evidence 2026-12-05: lint cell ran clean, 137 findings, no panic - pending owner confirmation); QA-BUNKER-129 itself owner-blocked on redeploy."
+}
