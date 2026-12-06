@@ -156,12 +156,30 @@ func TestBuildAgentPersistentExecCommand_EnsureThenExecInsideContainer(t *testin
 	// from the same helpers the production path uses.
 	home := t.TempDir()
 	logPath, _ := installPersistentStubDocker(t, home)
+	// QA-BUNKER-107: the payload's `go` resolves on the exec PATH, whose first
+	// element is <home>/bin — the same directory as the stub docker. A stub
+	// `go` insulates the nested build from the ambient toolchain (host `go`
+	// version, leaked GOROOT, GOTOOLCHAIN pin): the test asserts the payload
+	// bytes, not a real compile, and a real nested build reds on any host
+	// whose toolchain differs from go.mod's directive with no defect in the
+	// builder under test. The stub records its argv, so the assertion below
+	// still proves the user command reaches `go build ./...` intact.
+	goLogPath := logPath + ".go"
+	goStub := "#!/bin/sh\nprintf 'GO %s\\n' \"$*\" >> '" + goLogPath + "'\nexit 0\n"
+	if err := os.WriteFile(filepath.Join(home, "bin", "go"), []byte(goStub), 0o755); err != nil {
+		t.Fatalf("write stub go: %v", err)
+	}
 	remoteRun, err := buildAgentPersistentExecCommand(imgTestAgentID, home, "go", []string{"build", "./..."}, false, imgTestRef)
 	if err != nil {
 		t.Fatalf("buildAgentPersistentExecCommand: %v", err)
 	}
 	if out, err := exec.Command("sh", "-c", remoteRun).CombinedOutput(); err != nil {
 		t.Fatalf("built remote command failed: %v\noutput: %s\ncommand: %s", err, out, remoteRun)
+	}
+	if goArgs, err := os.ReadFile(goLogPath); err != nil {
+		t.Fatalf("read stub go log: %v", err)
+	} else if got := strings.TrimSpace(string(goArgs)); got != "GO build ./..." {
+		t.Errorf("nested go argv: got %q, want %q", got, "GO build ./...")
 	}
 	wantPayload := applyAgentDataTmpPin(home, imageInnerSourcePrefix(imgTestAgentID)+buildAgentRemoteCmd("go", []string{"build", "./..."}))
 	if got := readStubPayload(t, logPath); got != wantPayload {
