@@ -1,0 +1,23 @@
+{
+  "tick_id": "bunker-foreman-2026-12-06-09-29-50",
+  "block": "QA-BUNKER-129",
+  "path": "serial",
+  "reason": "slots = max(1, min(6, 16 - ceil(14.23))) = 1; host loaded (loadavg 14.23/16 cores). Serial single-worker dispatch; block QA-BUNKER-129 resumed per resume-first (last tick event closed rows in this block).",
+  "rows": [
+    {
+      "id": "QA-BUNKER-096",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-096",
+      "branch": "wt/QA-BUNKER-096",
+      "base_sha": "2fa95ba0",
+      "brief": "/tmp/brief-QA-BUNKER-096.txt",
+      "worker": {"model": "morph-kimik31", "provider": "morph", "skill": "coding-hermes-worker"},
+      "lifecycle": {"gitreins_task": "QA-BUNKER-096", "status": "in_progress"},
+      "scope": ".hermes/scripts/bunker-qa.sh lint-cell detail: rc + golangci finding count + pinned version (QA_GOLANGCI_V); AC1 already landed via QA-ASCE-11 (verify, do not duplicate)",
+      "selection_note": "QA-BUNKER-42 (P1) excluded: live-host ssh-key rotation across 5 hosts = operator/infrastructure work, not dispatchable to a coding worker. QA-BUNKER-113 excluded: fix surface is the gitreins engine repo, foreign to this repo. QA-BUNKER-115 shares the bunker-qa.sh seam with this row (same file) so it cannot ride the same dispatch; GOTOOLCHAIN=local count is already 0 (AC1 arm pre-satisfied) — re-verify on a later tick."
+    }
+  ],
+  "canonical_residue_preserved": [
+    ".git/ORIG_HEAD (stale bare marker from prior tick's completed merge 90f9f77d at 04:03; content=255794b5; ordinary activity after; left untouched)"
+  ]
+}

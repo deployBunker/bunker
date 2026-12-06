@@ -6467,3 +6467,17 @@ tasks:
   status: complete
   created_at: '2026-12-06T08:54:20.732593+00:00'
   completed_at: '2026-12-06T09:11:35.897239+00:00'
+- id: QA-BUNKER-096
+  title: 'battery lint stage: golangci-lint pin install exists (QA-ASCE-11); lint
+    cell detail must print rc + finding count + pinned version'
+  criteria:
+  - 'PROOF: .hermes/scripts/bunker-qa.sh lint stage cell detail for a golangci-lint
+    run prints the exit rc, a finding count parsed from the golangci-lint output,
+    and the pinned version (QA_GOLANGCI_V, 2.12.2) in both the OK and FAIL gradings;
+    bash -n of the script passes; the declared-gate bootstrap (QA-ASCE-11) and the
+    UNVERIFIED env-gap gradings for a missing runner remain intact. FAILIF: a golangci-lint
+    lint cell omits the finding count or the pinned version, the script fails bash
+    -n, an agent-env lint-runner gap is re-graded as a repo FAIL, or the change removes
+    the existing declared-gate detection.'
+  status: in_progress
+  created_at: '2026-12-06T09:34:33.641046+00:00'
