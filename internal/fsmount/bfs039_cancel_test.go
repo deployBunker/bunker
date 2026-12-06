@@ -391,25 +391,33 @@ func TestBFS039KilledWriterLeavesNoResidueAndThePathUsable(t *testing.T) {
 // attempts (the cancelled one and the retry) — not a truncated second body.
 func TestBFS039CancelledPublicationDoesNotCloseTheBuffer(t *testing.T) {
 	dir := t.TempDir()
-	arrived := make(chan struct{}, 1)
+	arrived := make(chan struct{})
 	release := make(chan struct{})
+	firstFinished := make(chan struct{})
+	var releaseOnce sync.Once
 	var mu sync.Mutex
-	var got []byte
-	puts := 0
+	var bodies [][]byte
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodHead:
 			http.NotFound(w, r) // the path is new: no base to resolve
 		case http.MethodPut:
-			select {
-			case arrived <- struct{}{}:
-			default:
-			}
-			<-release
-			body, _ := io.ReadAll(r.Body)
 			mu.Lock()
-			got, puts = body, puts+1
+			index := len(bodies)
+			bodies = append(bodies, nil)
+			mu.Unlock()
+			if index == 0 {
+				defer close(firstFinished)
+				close(arrived)
+				<-release
+			}
+			body, readErr := io.ReadAll(r.Body)
+			if index != 0 && readErr != nil {
+				t.Errorf("read retry body: %v", readErr)
+			}
+			mu.Lock()
+			bodies[index] = body
 			mu.Unlock()
 			sum := sha256.Sum256(body)
 			w.Header().Set("X-Bunker-Hash", "sha256:"+hex.EncodeToString(sum[:]))
@@ -419,7 +427,10 @@ func TestBFS039CancelledPublicationDoesNotCloseTheBuffer(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	}))
-	defer srv.Close()
+	defer func() {
+		releaseOnce.Do(func() { close(release) })
+		srv.Close()
+	}()
 
 	c, err := fsclient.NewClient(fsclient.Options{
 		BaseURL: srv.URL + "/dav", Concurrency: 4, OpTimeout: 30 * time.Second, BindTimeout: 3 * time.Second,
@@ -454,7 +465,14 @@ func TestBFS039CancelledPublicationDoesNotCloseTheBuffer(t *testing.T) {
 	if errno := <-done; errno != syscall.EINTR {
 		t.Fatalf("a cancel mid-request returned errno=%v (%s), want EINTR", errno, fsclient.ErrnoName(errno))
 	}
-	close(release)
+	releaseOnce.Do(func() { close(release) })
+	// A cancelled client may return before the server finishes its handler.
+	// Join it before retrying, so the two attempts cannot overwrite each other.
+	select {
+	case <-firstFinished:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the cancelled PUT handler did not finish")
+	}
 
 	// THE RETRY. It must land AND carry the caller's bytes.
 	if errno := h.publish(context.Background()); errno != 0 {
@@ -462,7 +480,11 @@ func TestBFS039CancelledPublicationDoesNotCloseTheBuffer(t *testing.T) {
 			errno, fsclient.ErrnoName(errno))
 	}
 	mu.Lock()
-	sent, attempts := append([]byte(nil), got...), puts
+	attempts := len(bodies)
+	var sent []byte
+	if attempts >= 2 {
+		sent = append([]byte(nil), bodies[1]...)
+	}
 	mu.Unlock()
 	if string(sent) != string(body) {
 		t.Fatalf("the retry sent %q (%d bytes), want the caller's buffered bytes %q (%d bytes): a cancelled attempt closed the buffer the retry reads",
