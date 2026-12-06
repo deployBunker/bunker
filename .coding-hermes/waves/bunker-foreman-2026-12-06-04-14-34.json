@@ -1,0 +1,41 @@
+{
+  "tick_id": "bunker-foreman-2026-12-06-04-14-34",
+  "block": "QA-BUNKER-53-R3",
+  "block_reason": "RESUME-FIRST: last tick (bunker-foreman-2026-12-06-03-50-14) drove this block and died mid-wave. Its workers actually committed FOUR rows: QA-BUNKER-100 (4099c1bf) and QA-BUNKER-124 (49f805ce) merged but rows left in_progress unjudged; QA-BUNKER-125 (1c5baaf8) and QA-BUNKER-107 (59b288ef) stranded unmerged on clean branches. QA-BUNKER-119 never produced a branch. This tick resumes the block.",
+  "wave_id": "wave-bunker-foreman-2026-12-06-04-14-34",
+  "slots": 6,
+  "slots_derivation": "nproc=16, loadavg 7.90 -> 16 - ceil(7.90)=8 -> min(6,8)=6; WAVE_BUDGET=12",
+  "serial_path_reason": "At wave-open exactly ONE independent implementation-ready row existed: QA-BUNKER-119 (qa.sh seam). Rows 125/107 were in_progress with landed commits (closeout track, foreman-direct, not worker work); all other webdav-seam rows ride the seam that 125's stranded commit occupied until merged. 1 ready row < 2 -> SERIAL PATH per wave doctrine.",
+  "worker_seat": {
+    "model": "morph-kimik31",
+    "provider": "morph",
+    "authoritative": true,
+    "source": "scheduler registration bunker-foreman project row"
+  },
+  "base_sha": "03d0cf76",
+  "created_utc": "2026-12-06T04:45:00Z",
+  "merges_this_tick": [
+    {"id": "QA-BUNKER-125", "from_sha": "1c5baaf8", "rebased_to": "5fc1ce9c", "verification": "targeted test FAIL->PASS discrimination: old test passes at main too (battery-host-specific red); new test is strictly stricter (asserts counter-before-publication, then overflow/unvouched while parked; 18+/8-, no skip); full webdav package 3/3 PASS ~36s; targeted 3/4 (one load-window timeout on counter wait)"},
+    {"id": "QA-BUNKER-107", "from_sha": "59b288ef", "rebased_to": "888699e1", "verification": "RED proof at main pre-fix: mixed GOROOT (go1.26.9 driver + go1.26.11 GOROOT, GOTOOLCHAIN=local) reproduces 'compile: version go1.26.11 does not match go tool version go1.26.9' [build failed]; fix commit GREEN in both arms: match (go1.26.11 ambient) rc=0 and true mismatch (real go1.26.9 driver, GOTOOLCHAIN=local, GOROOT pinned) rc=0; stub-go records argv 'GO build ./...' so assertion intact; test-only +18/-0"}
+  ],
+  "closeout_track": [
+    {"id": "QA-BUNKER-100", "product_commit": "4099c1bf", "state": "merged into main; row in_progress; lifecycle in_progress; needs judge+close"},
+    {"id": "QA-BUNKER-124", "product_commit": "49f805ce", "state": "merged into main; row in_progress; lifecycle in_progress; needs judge+close"},
+    {"id": "QA-BUNKER-125", "product_commit": "5fc1ce9c", "state": "merged+pushed this tick; row open on battery arm (clean-machine full suite = owning QA lane, bunker-mvp); repo-side arm green"},
+    {"id": "QA-BUNKER-107", "product_commit": "888699e1", "state": "merged+pushed this tick; both toolchain arms green; needs judge+close"}
+  ],
+  "rows": [
+    {
+      "id": "QA-BUNKER-119",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-119",
+      "branch": "wt/QA-BUNKER-119",
+      "brief": "/tmp/brief-QA-BUNKER-119-bf202612060414.txt",
+      "seam": ".hermes/scripts/bunker-qa.sh (tracked copy only; sole owner of the qa.sh seam this wave)",
+      "merge_order": 1
+    }
+  ],
+  "repopulate_pool": [],
+  "excluded_same_seam_rows": "QA-BUNKER-094/095/096/097/098/101/104/105/110-118/121-123/126/127 (bunker-qa.sh seam, behind 119); QA-BUNKER-53-R3 itself (webdav seam, eligible AFTER 119 settles or next tick; its fix must account for 125's merged test change)",
+  "independence_verification": "QA-BUNKER-119 is the only dispatch row; no depends_on edges to rows in this wave (verified from board rows); single seam owner.",
+  "judge_note": "INT-CI-093: tier-1 go_tests wall 180s vs guards.test_timeout=1200 can fail spuriously; local gates authoritative per repo precedent (e6879ab). Tier-2 failover ladder in coding-hermes-foreman-bunker references/judge-lane-failover.md."
+}
