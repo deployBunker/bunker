@@ -1345,6 +1345,9 @@ Defaults, limits and the exact verification steps are in
 
 ## CLI Commands
 
+For the complete flag reference for mount, destroy, exec, run and spawn, see
+[docs/cli-flags.md](docs/cli-flags.md).
+
 Commands in the newest release tag (`git describe --tags --abbrev=0` → **v0.3.0**)
 — these are what `go install github.com/deployBunker/bunker/cmd/bunker@latest`
 gives you:
