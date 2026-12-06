@@ -29,7 +29,27 @@
 #                                               logs BEFORE destroy; an agent reaped
 #                                               before the logs could be pulled is
 #                                               graded agent-gone (rc=0) when its
-#                                               rows were already synced.
+#                                               rows were already synced. The
+#                                               merged ledger + logs are persisted
+#                                               to the DURABLE OUT-OF-TREE root
+#                                               ~/.hermes/qa/evidence/<project>/
+#                                               <tick>/ (BUNKER_QA_EVIDENCE_
+#                                               PERSIST_ROOT overrides; LORE-
+#                                               HYGIENE-20261122: never inside
+#                                               the repo-under-test) with a
+#                                               manifest.json digest of that exact
+#                                               copy and ONE
+#                                               `EVIDENCE-SHA256=<hex> EVIDENCE-ROWS=<n>`
+#                                               line on stdout (QA-CRIER-066).
+#   bunker-qa.sh verify-evidence <dir|evidence.jsonl> [--expect <hex>] [--event <json>]
+#                                             — PURE LOCAL read-back: re-hash the
+#                                               persisted evidence.jsonl, compare it
+#                                               to manifest.json and/or --expect /
+#                                               an audit-event JSON's
+#                                               evidence_sha256, and print ONE
+#                                               EVIDENCE-VERIFY=MATCH|MISMATCH line.
+#                                               No agent, no server, no network —
+#                                               usable long after the run is gone.
 #   bunker-qa.sh resolve <repo-dir>           — SAFE PROBE (QA-BUNKER-REVIEW-3):
 #                                               print the product root run/launch
 #                                               would sync/grade for <repo-dir> —
@@ -38,6 +58,17 @@
 #                                               or the named refusal. NO agent, NO
 #                                               battery, NO network.
 #   bunker-qa.sh status
+#
+# TARGET BINDING (QA-CRIER-62): after host preflight and before spawn or any
+# product cell, run/launch compare four identity claims — scheduler target (CODING_HERMES_QA_TARGET or
+# BUNKER_QA_TARGET), runner label (CODING_HERMES_PROJECT), the RESOLVED
+# repository identity (git remote URL, else go.mod/pyproject/Cargo/package.json
+# name — NEVER the checkout basename) and the evidence project this run stamps.
+# A disagreement marks the battery target-invalid: no product cell is graded, no
+# product finding is filed, the report is retained at $EVIDENCE.target-invalid,
+# and the exit code is 4. BUNKER_QA_PROJECT_IDENTITY=<project> is the documented
+# explicit scope field (it binds an identity-less checkout and must agree with a
+# resolved one); `bunker-qa.sh __target-bind <repo-dir>` prints the verdict.
 #
 # WHY THE SPLIT (QA-HERMES-CANOPY-8, 2026-09-15): a full fresh-system battery
 # (spawn, sync, toolchain bootstrap, act CI, native suite, compose, 4 chaos
@@ -49,6 +80,47 @@
 # collect tool call is designed to finish far under that cap.
 # NOTE: NO `set -e` on purpose — every cell records its own status via RC echoes.
 set -uo pipefail
+
+# ── Docker lifecycle safety gate (QA-HARNESS-DOCKERGATE-001, 2026-11-16) ──────
+# `docker-deploy` and `chaos-shutdown` run `docker compose up -d --build`,
+# `stop`, `start`, `kill` and `down`. Dropped from the QA-BUNKER-REVIEW-3
+# rewrite (2026-11-02) — the cells then fired UNCONDITIONALLY on any target with
+# a compose file (measured: chimera-v2-qa-clone 2026-11-16 06:22 ran
+# `docker compose up -d --build` with no opt-in). Restored here and repeated on
+# the agent: the cells are opt-in for a DISPOSABLE target only.
+#
+# QA-CRIER-075 (criterion 3): capture the RAW operator inputs BEFORE the gate
+# below mutates them, so --self-test-docker-lifecycle can prove the override
+# actually reached the gate (an env var that never arrives is the failure mode
+# this hook exists to catch). unset/auto are preserved verbatim.
+_QA_DOCKER_LIFECYCLE_RAW_ENABLE="${BUNKER_QA_ENABLE_DOCKER_LIFECYCLE-unset}"
+_QA_DOCKER_LIFECYCLE_RAW_HOST_BLOCK="${BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK-auto}"
+BUNKER_QA_ENABLE_DOCKER_LIFECYCLE="${BUNKER_QA_ENABLE_DOCKER_LIFECYCLE:-0}"
+case "$BUNKER_QA_ENABLE_DOCKER_LIFECYCLE" in
+  0|1) ;;
+  *) echo "ERROR: BUNKER_QA_ENABLE_DOCKER_LIFECYCLE must be 0 or 1" >&2; exit 2 ;;
+esac
+
+# A controller on the live Hermes host must never enable Compose lifecycle
+# tests, even if an inherited environment sets the opt-in flag. Auto-detected
+# (cwd under ~/.hermes, or an active hermes-gateway.service); an explicit
+# BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=0|1 overrides the detection — use 0
+# ONLY for batteries whose compose cells target a disposable REMOTE agent.
+if [ "${BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK:-auto}" = "auto" ]; then
+  BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=0
+  if [ -f "$HOME/.hermes/state.db" ]; then
+    _qa_controller_pwd=$(pwd -P)
+    case "$_qa_controller_pwd/" in
+      "$HOME/.hermes/"*) BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=1 ;;
+    esac
+  fi
+  if XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null; then
+    BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=1
+  fi
+fi
+if [ "$BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK" = "1" ]; then
+  BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=0
+fi
 
 # Default server: bunker-las-03 was REMOVED from ~/.bunker/config.yaml
 # (stale default produced 4 consecutive days of P1 "spawn failed" findings,
@@ -167,14 +239,203 @@ qa_preflight_repo_weight() { # <repo-dir> — evidence not yet open here: stderr
 # Per-row cell+status extraction is line-scoped (cell() writes one JSON object
 # per line; the collect merge re-serializes json.dumps → one line per row), so
 # a status string quoted inside a detail of ANOTHER row can never cross rows.
+# DG-005 (2026-11-17): evidence rows come in TWO JSON shapes. This script's own
+# printf rows are compact ({"cell":"x","status":"OK"}), but the agent-side
+# writer builds rows with python3 json.dumps, whose defaults put a space after
+# every colon and comma ({"cell": "x", "status": "OK"}). Any grep/sed over an
+# evidence file that hard-codes the compact shape silently misses every row the
+# agent wrote — the whole battery then reads as "NOTHING AUDITED" and collect()
+# never sees its own OK row. Both helpers below are shape-tolerant.
+EVIDENCE_CELL_RE='[[:space:]]*:[[:space:]]*'
+
+evidence_has_cell() { # <evidence-jsonl> <cell> <status> — 0 when the row exists
+  local ev="$1" cell="$2" status="$3"
+  [ -f "$ev" ] || return 1
+  tr -d '\n' < "$ev" |
+    grep -Eq "\"cell\"${EVIDENCE_CELL_RE}\"${cell}\"[^}]*\"status\"${EVIDENCE_CELL_RE}\"${status}\""
+}
+
+# ─── QA-CRIER-066 (2026-11-18): the evidence DIGEST + read-back path ─────────
+# collect() persists the merged ledger INSIDE the repo under test, but nothing
+# recorded a digest OF THAT COPY: the only sha256 surfaces were the two
+# `EVIDENCE_SHA256=` lines (run/launch) which hash $EVIDENCE BEFORE the final
+# rows are appended and name no persisted path. Field incident 2026-11-14: the
+# audit event pinned evidence_sha256=b2f33303…, the surviving file hashed
+# 7f1884da… at 26 rows, its mtime predated the event, and no 24/25-row prefix
+# nor any canonicalization reproduced b2f33303 — so a foreman, judge or releng
+# sweep could not verify the QA evidence it was told to trust.
+# Three surfaces close that: a manifest written next to the persisted copy
+# (persist_evidence), exactly ONE `EVIDENCE-SHA256=<hex> EVIDENCE-ROWS=<n>`
+# stdout line, and `verify-evidence` — pure local file work, so it still works
+# after the JIT agent (and its home directory) is long destroyed.
+qa_sha256() { # <file> -> stdout: lowercase hex sha256; rc 1 = no hasher on PATH
+  local f="$1"
+  [ -f "$f" ] || return 1
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$f" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$f" | awk '{print $1}'
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$f" | awk '{print $NF}'
+  else return 1
+  fi
+}
+
+qa_evidence_rows() { # <file> -> COMPLETE JSON records (one object per line)
+  awk '/^[[:space:]]*\{/ && /\}[[:space:]]*$/{n++} END{print n+0}' "$1" 2>/dev/null || echo 0
+}
+
+qa_json_str() { # <json-file> <key> -> first string value, "" when absent
+  [ -f "$1" ] || return 0
+  grep -o "\"$2\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$1" 2>/dev/null | head -1 |
+    sed -e "s/^\"$2\"[[:space:]]*:[[:space:]]*\"//" -e 's/"$//'
+}
+
+qa_json_num() { # <json-file> <key> -> first numeric value, "" when absent
+  [ -f "$1" ] || return 0
+  grep -oE "\"$2\"[[:space:]]*:[[:space:]]*[0-9]+" "$1" 2>/dev/null | head -1 |
+    grep -oE '[0-9]+$'
+}
+
+# LORE-HYGIENE-20261122: the durable OUT-OF-TREE persist root for a battery's
+# evidence. persist_evidence() used to copy the merged ledger + per-cell logs
+# into <repo-under-test>/.coding-hermes/evidence/<tick>/ — 100-500K of untracked
+# residue per battery that tripped every repo's release clean-tree precheck
+# (lore measured it 3 runs in a row). Evidence is durable here, outside every
+# checkout. Root override: BUNKER_QA_EVIDENCE_PERSIST_ROOT. Project segment
+# mirrors write_evidence_manifest's proj resolution: the launch record's
+# project= line, else BUNKER_QA_PROJECT_IDENTITY, else the repo basename.
+qa_evidence_persist_root() { # <repo_root> <meta_file> -> stdout: <root>/<project>
+  local proj
+  proj=$(sed -n 's/^project=//p' "$2" 2>/dev/null | head -1)
+  [ -n "$proj" ] || proj="${BUNKER_QA_PROJECT_IDENTITY:-}"
+  [ -n "$proj" ] || proj=$(basename -- "$1" 2>/dev/null)
+  [ -n "$proj" ] || proj="unknown-target"
+  printf '%s/%s\n' "${BUNKER_QA_EVIDENCE_PERSIST_ROOT:-${HOME}/.hermes/qa/evidence}" "$proj"
+}
+
+# QA-CRIER-066 (4): the verifier a closeout runs instead of trusting the ledger.
+# Accepts the tick DIRECTORY collect() printed as EVIDENCE-DIR= or the ledger
+# file itself (manifest.json is read from its directory). The expectation comes
+# from --expect (a hex digest a board row/audit event quotes), --event (any
+# JSON/JSONL carrying "evidence_sha256" — first match wins), else the manifest.
+# A MISSING MANIFEST IS A NAMED FAILURE when it is the only available
+# expectation — never a silent pass. Exit 0 only on a full match; 1 mismatch;
+# 2 usage. One line, always, so a caller can record it verbatim:
+#   EVIDENCE-VERIFY=MATCH|MISMATCH expected=<hex|none> actual=<hex> rows=<n> …
+verify_evidence() { # <dir|evidence.jsonl> [--expect <hex>] [--event <json-file>]
+  local target="" expect="" event="" ev="" mf="" sha="" rows="" bytes="" want=""
+  local want_src="" want_lc="" reasons="" msha="" mrows="" mbytes=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --expect)
+        [ $# -ge 2 ] || { echo "ERROR: --expect requires a hex digest" >&2; exit 2; }
+        expect="$2"; shift 2 ;;
+      --expect=*) expect="${1#--expect=}"; shift ;;
+      --event)
+        [ $# -ge 2 ] || { echo "ERROR: --event requires a JSON file" >&2; exit 2; }
+        event="$2"; shift 2 ;;
+      --event=*) event="${1#--event=}"; shift ;;
+      -h|--help)
+        echo "usage: bunker-qa.sh verify-evidence <dir|evidence.jsonl> [--expect <hex>] [--event <json-file>]"
+        exit 0 ;;
+      -*) echo "ERROR: unknown verify-evidence flag: $1" >&2; exit 2 ;;
+      *)
+        if [ -n "$target" ]; then
+          echo "ERROR: verify-evidence takes ONE path (got '$target' and '$1')" >&2
+          exit 2
+        fi
+        target="$1"; shift ;;
+    esac
+  done
+  if [ -z "$target" ]; then
+    echo "usage: bunker-qa.sh verify-evidence <dir|evidence.jsonl> [--expect <hex>] [--event <json-file>]" >&2
+    exit 2
+  fi
+  if [ -d "$target" ]; then
+    ev="$target/evidence.jsonl"
+    mf="$target/manifest.json"
+  else
+    ev="$target"
+    mf="$(dirname -- "$target")/manifest.json"
+  fi
+  if [ ! -f "$ev" ]; then
+    printf 'EVIDENCE-VERIFY=MISMATCH expected=%s actual=none rows=0 reason="no evidence file at %s"\n' \
+      "${expect:-none}" "$ev"
+    exit 1
+  fi
+  if ! sha=$(qa_sha256 "$ev"); then
+    printf 'EVIDENCE-VERIFY=MISMATCH expected=%s actual=none rows=%s reason="no sha256 tool on PATH (sha256sum/shasum/openssl)"\n' \
+      "${expect:-none}" "$(qa_evidence_rows "$ev")"
+    exit 1
+  fi
+  rows=$(qa_evidence_rows "$ev")
+  bytes=$(wc -c < "$ev" 2>/dev/null | tr -d '[:space:]')
+  if [ -n "$expect" ]; then
+    want="$expect"; want_src="--expect"
+  fi
+  if [ -z "$want" ] && [ -n "$event" ]; then
+    if [ ! -f "$event" ]; then
+      printf 'EVIDENCE-VERIFY=MISMATCH expected=none actual=%s rows=%s reason="event file not found: %s"\n' \
+        "$sha" "$rows" "$event"
+      exit 1
+    fi
+    want=$(grep -oE '"evidence_sha256"[[:space:]]*:[[:space:]]*"[0-9A-Fa-f]{64}"' "$event" 2>/dev/null |
+      head -1 | grep -oE '[0-9A-Fa-f]{64}')
+    want_src="--event $event"
+    if [ -z "$want" ]; then
+      printf 'EVIDENCE-VERIFY=MISMATCH expected=none actual=%s rows=%s reason="the given event JSON carries no evidence_sha256"\n' \
+        "$sha" "$rows"
+      exit 1
+    fi
+  fi
+  if [ -z "$want" ]; then
+    if [ ! -f "$mf" ]; then
+      printf 'EVIDENCE-VERIFY=MISMATCH expected=none actual=%s rows=%s reason="no manifest"\n' "$sha" "$rows"
+      exit 1
+    fi
+    want=$(qa_json_str "$mf" evidence_sha256)
+    want_src="manifest"
+    if [ -z "$want" ]; then
+      printf 'EVIDENCE-VERIFY=MISMATCH expected=none actual=%s rows=%s reason="manifest has no evidence_sha256"\n' \
+        "$sha" "$rows"
+      exit 1
+    fi
+  fi
+  want_lc=$(printf '%s' "$want" | tr 'A-F' 'a-f')
+  if [ "$want_lc" != "$sha" ]; then
+    reasons="digest expected=$want_lc ($want_src) actual=$sha"
+  fi
+  # Cross-check everything the manifest claims, even when the caller supplied an
+  # expectation: a manifest that disagrees with its own copy is exactly the
+  # unverifiable-closeout shape, whatever a board row quotes.
+  if [ -f "$mf" ]; then
+    msha=$(qa_json_str "$mf" evidence_sha256 | tr 'A-F' 'a-f')
+    [ -n "$msha" ] && [ "$msha" != "$sha" ] && reasons="${reasons:+$reasons; }manifest digest $msha != actual $sha"
+    mrows=$(qa_json_num "$mf" evidence_rows)
+    [ -n "$mrows" ] && [ "$mrows" != "$rows" ] && reasons="${reasons:+$reasons; }manifest rows $mrows != actual $rows"
+    mbytes=$(qa_json_num "$mf" evidence_bytes)
+    [ -n "$mbytes" ] && [ "$mbytes" != "$bytes" ] && reasons="${reasons:+$reasons; }manifest bytes $mbytes != actual $bytes"
+  fi
+  if [ -n "$reasons" ]; then
+    printf 'EVIDENCE-VERIFY=MISMATCH expected=%s actual=%s rows=%s reason="%s"\n' \
+      "$want_lc" "$sha" "$rows" "$reasons"
+    exit 1
+  fi
+  printf 'EVIDENCE-VERIFY=MATCH expected=%s actual=%s rows=%s source=%s\n' \
+    "$want_lc" "$sha" "$rows" "$want_src"
+  exit 0
+}
+
 qa_run_summary() { # <evidence-jsonl> — prints summary; rc 0 = honest PASS verdict
-  local ev="$1" audited=0 findings=0 nv=0 line pair cell status
+  local ev="$1" audited=0 findings=0 nv=0 tinvalid=0 line pair cell status
   while IFS= read -r line; do
-    pair=$(printf '%s\n' "$line" | sed -nE 's/.*"cell":"([a-z_-]+)".*"status":"([A-Za-z-]+)".*/\1 \2/p' | head -1)
+    pair=$(printf '%s\n' "$line" | sed -nE 's/.*"cell"[[:space:]]*:[[:space:]]*"([a-z_-]+)"[^}]*"status"[[:space:]]*:[[:space:]]*"([A-Za-z-]+)".*/\1 \2/p' | head -1)
     [ -n "$pair" ] || continue
     cell="${pair%% *}"; status="${pair#* }"
+    # QA-CRIER-62: a target-invalid battery never reads as a verdict — it is
+    # flagged on the summary line and forces a nonzero rc so no consumer can
+    # mistake "graded the wrong project" for a clean pass.
+    [ "$status" = target-invalid ] && tinvalid=1
     case "$cell" in
-      run_battery|launch|launch-note|collect|destroy-verify) continue ;;
+      run_battery|launch|launch-note|collect|destroy-verify|target-binding) continue ;;
     esac
     case "$status" in
       FAIL) findings=$((findings+1)); audited=$((audited+1)) ;;
@@ -184,6 +445,10 @@ qa_run_summary() { # <evidence-jsonl> — prints summary; rc 0 = honest PASS ver
   done < "$ev" 2>/dev/null
   printf 'Total time: ? | Passed: %d | Failed: %d | Audited: %d | Findings: %d | NotVerified: %d' \
     "$((audited - findings))" "$findings" "$audited" "$findings" "$nv"
+  if [ "$tinvalid" -eq 1 ]; then
+    printf ' — TARGET-INVALID (the battery is not bound to the project it claims; no product finding is filed)\n'
+    return 1
+  fi
   if [ "$audited" -eq 0 ]; then
     printf ' — NOTHING AUDITED (0 cells with a verdict; wrapper steps do not count)\n'
     return 1
@@ -300,6 +565,26 @@ qa_remove_agent_lock() {
   rm -f "$path"
 }
 
+# QA-CRIER-REVIEW-4 (2026-11-04): take ownership of a lock left by a dead tick.
+# The atomic rewrite keeps every other field (server/evidence/created) so the
+# collector inherits the launch handle; only tick_pid changes and the adoption
+# is stamped. Returns the lock path on success, non-zero if any step fails.
+qa_adopt_agent_lock() { # <agent-id> <new-tick-pid> -> path
+  local id="$1" tick_pid="${2:-$$}" path tmp
+  [[ "$id" =~ ^[a-z0-9-]{1,64}$ ]] || return 1
+  [[ "$tick_pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  path=$(qa_agent_lock_path "$id") || return 1
+  [ -f "$path" ] || return 1
+  tmp=$(mktemp "${path}.tmp.XXXXXX") || return 1
+  umask 077
+  sed "s/^tick_pid=[0-9][0-9]*\$/tick_pid=$tick_pid/" "$path" > "$tmp" || { rm -f "$tmp"; return 1; }
+  grep -q '^tick_pid=' "$tmp" 2>/dev/null || printf 'tick_pid=%s\n' "$tick_pid" >> "$tmp"
+  printf 'adopted=%s\n' "$(date -u +%FT%TZ)" >> "$tmp" || { rm -f "$tmp"; return 1; }
+  chmod 600 "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+  mv -f "$tmp" "$path" || return 1
+  printf '%s\n' "$path"
+}
+
 qa_tick_pid_alive() {
   local pid="$1"
   [[ "$pid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null
@@ -352,24 +637,47 @@ qa_lock_age_seconds() { # <lock> <now-epoch> -> age; invalid timestamps fail clo
 # watchdog testable without a live bunker; production copies the agent's logs
 # into the quarantine directory over SSH. A local evidence file is copied first
 # because it survives even when the agent's SSH endpoint died with the tick.
+# QA-CRIER-REVIEW-4 (2026-11-04): a bare rc=1 was indistinguishable from a dead
+# SSH endpoint, so callers escalated an undiagnosable failure into "keep the
+# lock and refuse". Every failure now names the step, the command and its rc.
+# QA-HERMES-CANOPY-56: the root default lives in ONE constant so the pre-spawn
+# writability preflight (qa_quarantine_prespawn_preflight) and the reap cannot
+# drift apart on default or override precedence.
+QA_QUARANTINE_ROOT_DEFAULT="/var/lib/bunker-qa/quarantine"
 qa_quarantine_orphan_evidence() { # <agent-id> <server> <evidence> -> destination
-  local id="$1" server="$2" evidence="${3:-}" root stamp destination
-  root="${BUNKER_QA_QUARANTINE_DIR:-/var/lib/bunker-qa/quarantine}"
+  local id="$1" server="$2" evidence="${3:-}" root stamp destination port rc
+  root="${BUNKER_QA_QUARANTINE_DIR:-$QA_QUARANTINE_ROOT_DEFAULT}"
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   destination="$root/${id}-${stamp}"
-  mkdir -p "$destination" 2>/dev/null || return 1
+  mkdir -p "$destination" 2>/dev/null; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "QUARANTINE-FAIL agent=$id step=mkdir cmd=\"mkdir -p $destination\" rc=$rc" >&2
+    return 1
+  fi
   if [ -n "$evidence" ] && [ -f "$evidence" ]; then
-    cp -p "$evidence" "$destination/evidence.jsonl" 2>/dev/null || return 1
+    cp -p "$evidence" "$destination/evidence.jsonl" 2>/dev/null; rc=$?
+    if [ "$rc" -ne 0 ]; then
+      echo "QUARANTINE-FAIL agent=$id step=cp cmd=\"cp -p $evidence $destination/evidence.jsonl\" rc=$rc" >&2
+      return 1
+    fi
   fi
   if [ -n "${BUNKER_QA_QUARANTINE_CMD:-}" ]; then
-    "$BUNKER_QA_QUARANTINE_CMD" "$id" "$server" "$destination" "$evidence" || return 1
+    "$BUNKER_QA_QUARANTINE_CMD" "$id" "$server" "$destination" "$evidence"; rc=$?
+    if [ "$rc" -ne 0 ]; then
+      echo "QUARANTINE-FAIL agent=$id step=quarantine-cmd cmd=\"$BUNKER_QA_QUARANTINE_CMD $id $server $destination\" rc=$rc" >&2
+      return 1
+    fi
   else
-    local port="${BUNKER_QA_SSH_PORT:-2223}"
+    port="${BUNKER_QA_SSH_PORT:-2223}"
     timeout "${BUNKER_QA_QUARANTINE_TIMEOUT:-30}" ssh -p "$port" \
       -i "$BUNKER_QA_HOST_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
       -o BatchMode=yes "bunker-$id@$server" \
       "set -eu; d=$(printf '%q' "$destination"); s=$(printf '%q' "/var/log/bunker-qa/$id"); mkdir -p \"\$d\"; found=0; for f in \"\$s\"/*.log; do [ -f \"\$f\" ] || continue; cp -p \"\$f\" \"\$d/\"; found=1; done; [ \"\$found\" -eq 1 ]" \
-      >/dev/null 2>&1 || return 1
+      >/dev/null 2>&1; rc=$?
+    if [ "$rc" -ne 0 ]; then
+      echo "QUARANTINE-FAIL agent=$id step=ssh cmd=\"ssh -p $port bunker-$id@$server (copy /var/log/bunker-qa/$id/*.log to $destination)\" timeout=${BUNKER_QA_QUARANTINE_TIMEOUT:-30}s rc=$rc" >&2
+      return 1
+    fi
   fi
   printf '%s\n' "$destination"
 }
@@ -509,7 +817,7 @@ spawn_agent() {
   # fails), DESTROY that id before retrying or failing.
   # stdout contract unchanged: success prints ONLY the agent id, rc 0;
   # total failure prints nothing on stdout, rc 1.
-  local out id drc slice_args
+  local out id drc slice_args spawn_file resolved_port alt_port
   # QA-BUNKER-60 (2026-10-07): a cargo/go workspace builds on 4 CPUs by default
   # (BUNKER_QA_CPUS/BUNKER_QA_MEM override; empty = the 2-CPU/4G host default,
   # flags omitted — see qa_slice_args()). stdout contract unchanged: success
@@ -521,6 +829,19 @@ spawn_agent() {
     if [ "$spawn_rc" -eq 124 ]; then
       echo "spawn attempt $attempt timed out after ${BUNKER_QA_SPAWN_TIMEOUT:-45}s on $SERVER" >&2
     fi
+    # QA-CRIER-065 (2026-11-17): the bunker bundle can carry the agent API key
+    # in cleartext. Redact at CAPTURE so every sink of $out is covered at once:
+    # the .spawn transcript (written below — used to land mode 0664 with the
+    # key in cleartext; 160 world-readable .spawn files were found in /tmp) and
+    # the retry-ladder failure echo, whose tail -3 reaches launch()'s
+    # err_detail and from there the evidence jsonl. The whole key line is
+    # relabelled "api_key=[REDACTED]" — the greppable "API Key" label itself
+    # must never reach disk (the board criterion greps the label). Id
+    # extraction and port discovery are unaffected: the SSH Key / Agent
+    # created / SSH Port / SSHFS Mount lines pass through verbatim and
+    # agent_ssh_port() still parses them.
+    out=$(printf '%s\n' "$out" \
+      | sed -E 's/[Aa][Pp][Ii][-_ ]*[Kk]ey:.*/api_key=[REDACTED]/')
     # PERF-002 (2026-10-25): id extraction must survive CLI output changes.
     # Primary: the bundle's key-path line ("SSH Key: (saved to ~/.bunker/keys/<id> ...").
     # Charset widened from hex-only [a-f0-9]+ to the CLI's documented agent-id
@@ -547,9 +868,15 @@ spawn_agent() {
     # Keep the spawn transcript as local spawn metadata. Newer daemon/CLI
     # versions may include the agent's SSH port there; agent_ssh_port() prefers
     # that per-agent value and keeps the environment/default fallback for older
-    # output shapes.
+    # output shapes. QA-CRIER-065: the file is created under umask 077 (mode
+    # 0600 from the first byte — no world-readable window); the key material
+    # was already relabelled at capture above.
     if [ -n "${EVIDENCE:-}" ]; then
-      printf '%s\n' "$out" > "${EVIDENCE}.agent-${id}.spawn"
+      spawn_file="${EVIDENCE}.agent-${id}.spawn"
+      ( umask 077 && printf '%s\n' "$out" > "$spawn_file" )
+      # A stale transcript on the same (e.g. fixed-default) evidence path keeps
+      # its old mode through a truncating redirect — repair it explicitly.
+      chmod 600 "$spawn_file" 2>/dev/null || true
     fi
     # Reachability gate: the agent must answer ssh BEFORE it is handed off,
     # so an unreachable spawn never leaks to the caller as a "success".
@@ -569,12 +896,30 @@ spawn_agent() {
     # that entire ceiling inside one attempt, before LAUNCHED or ERROR was
     # emitted. Operators can raise it explicitly when diagnosing slow hosts.
     probe_rc=0
-    if timeout "${BUNKER_QA_PROBE_TIMEOUT:-30}" ssh -p "$(agent_ssh_port "$id")" -i "$BUNKER_QA_HOST_KEY" -i "$HOME/.bunker/keys/$id" -o IdentitiesOnly=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o BatchMode=yes "bunker-$id@$SERVER" true 2>/dev/null; then
+    resolved_port=$(agent_ssh_port "$id")
+    if timeout "${BUNKER_QA_PROBE_TIMEOUT:-30}" ssh -p "$resolved_port" -i "$BUNKER_QA_HOST_KEY" -i "$HOME/.bunker/keys/$id" -o IdentitiesOnly=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o BatchMode=yes "bunker-$id@$SERVER" true 2>/dev/null; then
       echo "$id"
       return 0
     else
       probe_rc=$?
       echo "spawn attempt $attempt produced agent $id but ssh reachability probe failed (rc=$probe_rc; timeout=${BUNKER_QA_PROBE_TIMEOUT:-30}s) — destroying before retry" >&2
+    fi
+    # CHT-176 rework: the RESOLVED port can be wrong for a healthy agent (a
+    # normal bundle that omits the port resolves 22 while the daemon publishes
+    # the agent sshd on the alternate port, or the reverse). Probe the other
+    # candidate ONCE before destroying — a wrong port guess must never kill a
+    # live agent, which is the whole class this resolver exists to prevent.
+    # An explicit BUNKER_QA_SSH_PORT is the operator's assertion, not a guess:
+    # honor it verbatim and do not second-guess it with a fallback probe.
+    if [ -z "${BUNKER_QA_SSH_PORT:-}" ]; then
+      alt_port=22
+      [ "$resolved_port" = "22" ] && alt_port=2223
+      if timeout "${BUNKER_QA_PROBE_TIMEOUT:-30}" ssh -p "$alt_port" -i "$BUNKER_QA_HOST_KEY" -i "$HOME/.bunker/keys/$id" -o IdentitiesOnly=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o BatchMode=yes "bunker-$id@$SERVER" true 2>/dev/null; then
+        echo "spawn attempt $attempt agent $id answered on alternate ssh port $alt_port (resolved $resolved_port) — handing off" >&2
+        echo "$id"
+        return 0
+      fi
+      echo "spawn attempt $attempt agent $id unreachable on both ports ($resolved_port, $alt_port) — destroying before retry" >&2
     fi
     qa_remove_agent_lock "$id" >/dev/null 2>&1 || true
     # QA-BUNKER-19 b+c: surfaced, not swallowed — stderr only (no evidence file
@@ -586,6 +931,9 @@ spawn_agent() {
     [ "$drc" -ne 0 ] && echo "destroy FAILED: agent $id rc=$drc server=$SERVER (pre-retry cleanup)" >&2
     [ $attempt -lt 3 ] && sleep "${BUNKER_QA_RETRY_SLEEP:-5}"
   done
+  # $out was API-key-redacted at capture (QA-CRIER-065): this tail is what
+  # launch() folds into err_detail and from there into the evidence jsonl,
+  # so it must stay clean.
   echo "$out" | tail -3 >&2
   return 1
 }
@@ -596,15 +944,32 @@ spawn_agent() {
 # the port because it is the normal SSH port (22); recognize that shape too.
 # BUNKER_QA_SSH_PORT is an explicit operator override and therefore wins over
 # discovered metadata; the historical 2223 fallback remains for no metadata.
+#
+# QA-HERMES-CANOPY-54: the transcript path is <base>.agent-<id>.spawn, where
+# <base> was the LAUNCH process's evidence path. collect() runs in a SEPARATE
+# process whose $EVIDENCE defaults to a fresh per-run path (see line ~134) that
+# the launch never wrote — so an adopted agent probed with the launch's real
+# bundle present resolved 2223 and the collect died on a live agent answering
+# on 22. QA_SPAWN_BASE is "the same spawn-file base the launch wrote" when the
+# collector knows it (from --evidence / the launch record); launch-time callers
+# fall back to $EVIDENCE unchanged.
 agent_ssh_port() {
-  local id="$1" spawn_file="${EVIDENCE:-}.agent-${1}.spawn" port=""
+  local id="$1" base spawn_file port=""
+  base="${QA_SPAWN_BASE:-${EVIDENCE:-}}"
+  spawn_file="${base}.agent-${id}.spawn"
   if [ -n "${BUNKER_QA_SSH_PORT:-}" ]; then
     printf '%s\n' "$BUNKER_QA_SSH_PORT"
     return 0
   fi
-  if [ -n "${EVIDENCE:-}" ] && [ -f "$spawn_file" ]; then
+  if [ -n "$base" ] && [ -f "$spawn_file" ]; then
     port=$(grep -ioE '(ssh[-_ ]*port|--ssh-port)[=: ]+[0-9]{1,5}' "$spawn_file" 2>/dev/null \
       | grep -oE '[0-9]{1,5}$' | head -1)
+    # CHT-176: a port outside the TCP range (0, 65536+) is noise, not a port.
+    # Drop it so the bundle grades as "omitted" — never hand it to ssh -p.
+    case "$port" in
+      ''|*[!0-9]*) port="" ;;
+      *) if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then port=""; fi ;;
+    esac
     # A normal spawn bundle is itself the per-agent transport record. Its
     # omitted port means the agent sshd is on the standard SSH port, 22 — not
     # the daemon's unrelated 2223 service port.
@@ -742,7 +1107,15 @@ qa_target_preflight() { # [server] — 0 = reachable; nonzero = refusal (cause o
   # PERF-002 (2026-10-25): accept ANY leading indent on the YAML server key,
   # not the rigid 4-space form — a 2-space-indented ~/.bunker/config.yaml is
   # valid YAML and must not read as "not configured" (repro 2026-09-25).
-  if ! grep -qE "^ +$SERVER:" "$HOME/.bunker/config.yaml" 2>/dev/null; then
+  # The CLI's own registry, in ITS precedence order: XDG config first
+  # (${XDG_CONFIG_HOME:-~/.config}/bunker/config.yaml), then the legacy
+  # ~/.bunker read-alias (see `bunker paths`). Grepping the legacy file ALONE
+  # refused a server the CLI can spawn on whenever a newer host was registered
+  # only in the XDG file (bunker-drs-01, 2026-11-29: CLI status ONLINE, 0/20
+  # agents, disk 1%, yet launch died here as "not configured").
+  _qa_cli_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/bunker/config.yaml"
+  if ! grep -qE "^ +$SERVER:" "$_qa_cli_cfg" 2>/dev/null \
+     && ! grep -qE "^ +$SERVER:" "$HOME/.bunker/config.yaml" 2>/dev/null; then
     echo "target host $SERVER not configured in ~/.bunker/config.yaml"
     return 1
   fi
@@ -793,6 +1166,26 @@ qa_disk_preflight() { # 0 = <=94%; nonzero = named refusal on stdout
   return 0
 }
 
+# QA-HERMES-CANOPY-56: the orphan reap (qa_quarantine_orphan_evidence) copies
+# evidence under the quarantine root; when the controller user cannot create or
+# write that root, EVERY reap prints "QUARANTINE-FAIL ... step=mkdir ... rc=1"
+# and the agent is destroyed with evidence=none. A launch must therefore refuse
+# BEFORE any spawn, not fail at reap time with the agent's logs already gone.
+# Pure function (qa_target_preflight convention): prints the NAMED cause and
+# returns nonzero on refusal; silent on success (preflights stay quiet unless
+# failing). Same root as the reap: BUNKER_QA_QUARANTINE_DIR override, else the
+# shared QA_QUARANTINE_ROOT_DEFAULT above.
+qa_quarantine_prespawn_preflight() { # 0 = root usable; nonzero = refusal
+  local root rc
+  root="${BUNKER_QA_QUARANTINE_DIR:-$QA_QUARANTINE_ROOT_DEFAULT}"
+  mkdir -p "$root" 2>/dev/null; rc=$?
+  if [ "$rc" -ne 0 ] || ! [ -w "$root" ] || ! [ -x "$root" ]; then
+    echo "QUARANTINE-DIR-UNWRITABLE root=$root rc=$rc — refusing pre-spawn: orphan evidence would be destroyed at reap time (QA-HERMES-CANOPY-56)" >&2
+    return 1
+  fi
+  return 0
+}
+
 preflights() {
   # QA-BUNKER-B20: prove the target host exists AND answers BEFORE any step
   # runs — a dropped/stale default must be a NAMED refusal, never a silent
@@ -811,6 +1204,17 @@ preflights() {
     printf '{"cell":"launch","status":"FAIL","detail":"%s — no spawn attempted","ts":"%s"}\n' \
       "$disk_err" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
     echo "PREFLIGHT FAIL: $disk_err" >&2
+    exit 2
+  fi
+  # QA-HERMES-CANOPY-56: refuse pre-spawn when the quarantine root is absent or
+  # unwritable — the reap would otherwise destroy the agent's orphan evidence
+  # with QUARANTINE-FAIL step=mkdir. Cause is captured 2>&1 so the named
+  # QUARANTINE-DIR-UNWRITABLE line lands in the FAIL row and the stderr echo.
+  local q_err
+  if ! q_err=$(qa_quarantine_prespawn_preflight 2>&1); then
+    printf '{"cell":"launch","status":"FAIL","detail":"%s — no spawn attempted","ts":"%s"}\n' \
+      "$q_err" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
+    echo "PREFLIGHT FAIL: $q_err" >&2
     exit 2
   fi
   # Capacity preflight: a FULL pool is a deterministic spawn failure, so the
@@ -899,25 +1303,10 @@ detect_cmds() {
   # verify cells still run; repo with make targets but agent lacking make AND
   # bootstrap failed ⇒ graded ENV-BLOCKED, never a repo defect.
   elif [ -f "$repo/Makefile" ]; then
+    # Preserve the tracked install contract; native suite selection is separate.
     if grep -qE '^build:' "$repo/Makefile"; then DETECT_INSTALL="make build"
     else DETECT_INSTALL="make verify"; fi
-  # QA-BUNKER-117 (2026-11-18): a requirements.txt-only Python repo (no
-  # pyproject.toml / setup.py / setup.cfg / package.json / Cargo.toml / Makefile)
-  # matched NO arm and fell through to the no-op `echo no-standard-install-path`,
-  # so fresh-install graded OK while the agent installed ZERO deps and every
-  # suite leg then died 'No module named pytest' (or a bare ImportError) against
-  # the system interpreter — the dependencies the repo declares were never
-  # provisioned, and a cd into the synced tree cannot conjure them.
-  # The arm sits LAST in the ladder on purpose: any repo that already owns an
-  # install story (go / pnpm / npm / pyproject / cargo / make) keeps it
-  # byte-for-byte, so only repos that previously hit the no-op fallback change.
-  # It targets the SAME ~/tools/venv the toolchain-bootstrap cell and the pytest
-  # runner arms use, and mirrors that cell's idempotency: create the venv only
-  # when the interpreter is absent, then run `pip install -r` on EVERY call. `&&`
-  # chains the two steps, so a pip that exits non-zero IS the fresh-install rc —
-  # fail-closed, never a silent OK (no `|| true`, no fallback installer).
-  # ~/tools (not $HOME/tools) is deliberate: this string is baked host-side and
-  # executed on the AGENT, whose home is the bunker agent's, not this host's.
+  # QA-BUNKER-117: provision requirements-only repos in the agent's venv.
   elif [ -f "$repo/requirements.txt" ]; then
     DETECT_INSTALL="{ [ -x ~/tools/venv/bin/python ] || python3 -m venv ~/tools/venv; } && ~/tools/venv/bin/python -m pip install -r requirements.txt"
   else DETECT_INSTALL="echo no-standard-install-path"
@@ -968,37 +1357,12 @@ detect_cmds() {
     else
       native_cmd="pytest -x -q"
     fi
-  # Mirror the pyproject arm (QA-BUNKER-24, 2026-10-07): the venv-pytest guard
-  # must apply here too — a toolchain-bootstrap'd agent whose PATH lacks pytest
-  # but has ~/tools/venv/bin/pytest otherwise gets no pytest at all, and the
-  # cell grades FAIL/native-runner-missing for an environment gap the harness
-  # already solved for pyproject repos.
-  # QA-FOREMAN-2026-09-26 (auger): pytest.ini/conftest.py-only repos matched NO
-  # shape and got the vacuous `echo no-test-path` — the battery graded
-  # ci-pass OK in 57ms with zero tests run while the repo carries 210 tests.
-  # If pytest itself is absent (both PATH and venv) the suite NEVER RAN
-  # and native_runner_missing grades UNVERIFIED (honest), never OK.
-  # QA-BUNKER-117 (2026-11-18): a requirements.txt repo carrying a pytest marker
-  # must run its suite through the venv the install arm just provisioned. The two
-  # generic pytest arms below bake "$HOME/tools/venv/bin/pytest" — THIS HOST's
-  # path — into a script that executes on the AGENT (whose home is the bunker
-  # agent's), so on the agent that path does not exist and the only pytest ever
-  # resolved was the system interpreter's: 'No module named pytest' on a fresh
-  # agent, every suite leg dead for an environment gap. Emit the agent-relative
-  # venv interpreter (bash expands ~ on the agent) and let the repo's own deps —
-  # installed by the QA-BUNKER-117 install arm into the same venv — be importable.
-  # A repo WITHOUT requirements.txt never reaches this arm, so the existing
-  # pyproject / pytest.ini selection is untouched.
-  elif [ -f "$repo/requirements.txt" ] && { [ -f "$repo/pytest.ini" ] || [ -f "$repo/conftest.py" ]; }; then
-    # shellcheck disable=SC2088  # intentional: the literal ~ expands on the AGENT
-    native_cmd='~/tools/venv/bin/python -m pytest -q'
-  elif [ -f "$repo/pytest.ini" ] || [ -f "$repo/conftest.py" ]; then
-    if ! command -v pytest >/dev/null 2>&1 && [ -x "$HOME/tools/venv/bin/pytest" ]; then
-      native_cmd="$HOME/tools/venv/bin/pytest -x -q"
-    else
-      native_cmd="python3 -m pytest -q"
-    fi
-  elif [ -f "$repo/Cargo.toml" ]; then native_cmd="cargo test --workspace"
+  # QA-HERMES4FRIENDS-INFRA-009 (2026-11-25): the Makefile arm previously sat
+  # BELOW the pytest.ini/conftest.py arm, so a repo with a Makefile (test:/lint:)
+  # that also carries pytest.ini never reached it — hermes4friends-infra
+  # detected the bare `python3 -m pytest -q` (no pytest on a JIT agent) instead
+  # of its self-provisioning `make test`. Makefile-first; pytest.ini arm is
+  # untouched for pytest-ini-ONLY repos.
   elif [ -f "$repo/Makefile" ]; then
     # QA-H3-14: native leg mirrors the install-leg target probe — a Makefile
     # with no `test:` target (h3: verify-* only) gets `make verify` instead of
@@ -1020,6 +1384,26 @@ detect_cmds() {
     elif grep -qE '^check:' "$repo/Makefile"; then native_cmd="make check"
     elif grep -qE '^verify-roundtrip:' "$repo/Makefile"; then native_cmd="make verify-roundtrip"
     else native_cmd="make verify"; fi
+  # Mirror the pyproject arm (QA-BUNKER-24, 2026-10-07): the venv-pytest guard
+  # must apply here too — a toolchain-bootstrap'd agent whose PATH lacks pytest
+  # but has ~/tools/venv/bin/pytest otherwise gets no pytest at all, and the
+  # cell grades FAIL/native-runner-missing for an environment gap the harness
+  # already solved for pyproject repos.
+  # QA-FOREMAN-2026-09-26 (auger): pytest.ini/conftest.py-only repos matched NO
+  # shape and got the vacuous `echo no-test-path` — the battery graded
+  # ci-pass OK in 57ms with zero tests run while the repo carries 210 tests.
+  # If pytest itself is absent (both PATH and venv) the suite NEVER RAN
+  # and native_runner_missing grades UNVERIFIED (honest), never OK.
+  # QA-BUNKER-117: run requirements-backed pytest in the agent's venv.
+  elif [ -f "$repo/requirements.txt" ] && { [ -f "$repo/pytest.ini" ] || [ -f "$repo/conftest.py" ]; }; then
+    native_cmd='~/tools/venv/bin/python -m pytest -q'
+  elif [ -f "$repo/pytest.ini" ] || [ -f "$repo/conftest.py" ]; then
+    if ! command -v pytest >/dev/null 2>&1 && [ -x "$HOME/tools/venv/bin/pytest" ]; then
+      native_cmd="$HOME/tools/venv/bin/pytest -x -q"
+    else
+      native_cmd="python3 -m pytest -q"
+    fi
+  elif [ -f "$repo/Cargo.toml" ]; then native_cmd="cargo test --workspace"
   else native_cmd="echo no-test-path"
   fi
   fi
@@ -1074,27 +1458,22 @@ detect_cmds() {
   # the event the cell simulates, so a workflow gated on other branches is not
   # a product failure.
   if ls "$repo"/.github/workflows/*.yml >/dev/null 2>&1; then
-    if [ -f "$repo/.github/workflows/ci.yml" ]; then
-      # FIX (QA-9ROUTER-28 follow-up, 2026-09-22): the -W path must be the AGENT's
-      # checkout (~/qa-$proj), not the host repo path — $repo does not exist on the
-      # agent, so act died rc=1 "stat /home/kara/<repo>/.github/workflows/ci.yml:
-      # permission denied" (the same harness artifact recorded in the 09-20/09-21
-      # dagger QA ledgers). The remote script cd's to ~/qa-$proj before the ci-pass
-      # cell, so a RELATIVE workflow path resolves inside the agent's checkout.
-      # FIX (QA foreman 2026-09-24, live-proven on pulse): the ci.yml fast-path
-      # previously baked the -W path INTO ci_cmd and left DETECT_CI_FILES empty —
-      # but the generated remote script stages workflows ONLY from QA_CI_SELECT
-      # (ACT_WF_COUNT gate), so act was NEVER RUN for ci.yml repos: the cell took
-      # the skip branch and reported "no triggerable workflow" (or failed over to
-      # native as the grade) while a triggerable ci.yml sat in the synced tree.
-      # Measured twice on pulse 2026-09-24 (agents 882dc470 / 2a8a8dbd): cell said
-      # "no triggerable workflow" while `act -W .github/workflows/ci.yml` run by
-      # hand on the same agent, same tree, completed the job. The -W now comes
-      # from the shared staging block like every other workflow: select ci.yml,
-      # keep ci_cmd bare, let ACT_WF_DIR staging supply the single -W target.
-      ci_cmd="DOCKER_HOST=unix:///run/bunker/$agent/docker.sock ~/bin/act -q --pull"
-      DETECT_CI_FILES=" .github/workflows/ci.yml"
-    else
+    # QA-BOARDCTL-011 (2026-12-02): NO ci.yml-only fast-path. It used to stage
+    # exactly .github/workflows/ci.yml whenever that file existed, so a repo
+    # carrying ci.yml AND another push-triggered workflow (boardctl: multiarch.yml
+    # on push[main]+pull_request, i.e. the release path) ran only ci.yml under act
+    # for its whole battery life: the count read "1 triggerable workflow" while 2
+    # could fire, and the release path was never exercised.
+    # The predicate scan below now runs for EVERY repo and ci.yml is force-
+    # included afterwards (fail-closed: a parse miss can never drop the primary
+    # gate).
+    # History kept: the -W path must stay RELATIVE because it resolves inside the
+    # AGENT's ~/qa-<proj> checkout, never the host $repo path (QA-9ROUTER-28
+    # follow-up, 2026-09-22); staging happens only through QA_CI_SELECT, because
+    # the pre-09-24 fast-path baked -W into ci_cmd and left QA_CI_SELECT empty so
+    # act NEVER ran for ci.yml repos (QA foreman 2026-09-24, measured twice on
+    # pulse: agents 882dc470 / 2a8a8dbd); and step stdout must reach ci.log so an
+    # act-red names the failing test (QA-GUARD-008, 2026-11-22).
       # Select the workflows whose `on:` can fire for a push to the branch the
       # agent will have checked out. Parsing happens HOST-side (the agent needs
       # no YAML parser) but the SELECTION is baked as repo-relative paths and
@@ -1173,9 +1552,18 @@ detect_cmds() {
         [ "$keep" = 1 ] || continue
         ci_select="$ci_select $rel"
       done
+      # QA-BOARDCTL-011: ci.yml is the primary gate -- never drop it on a parse
+      # miss (unquoted `on:` variants, flow sequences, comments inside the
+      # trigger block). Idempotent: added only when the scan did not keep it.
+      if [ -f "$repo/.github/workflows/ci.yml" ]; then
+        case " $ci_select " in
+          *" .github/workflows/ci.yml "*) : ;;
+          *) ci_select=" .github/workflows/ci.yml$ci_select" ;;
+        esac
+      fi
       if [ -n "$ci_select" ]; then
         DETECT_CI_FILES="$ci_select"           # baked, leading space, repo-relative
-        ci_cmd="DOCKER_HOST=unix:///run/bunker/$agent/docker.sock ~/bin/act -q --pull"
+        ci_cmd="DOCKER_HOST=unix:///run/bunker/$agent/docker.sock ~/bin/act --pull"
       else
         # No workflow can fire on a push to this branch ⇒ act has nothing that
         # says anything about the repo, and its unfiltered run grades the
@@ -1186,7 +1574,6 @@ detect_cmds() {
         ci_cmd="$native_cmd"
         DETECT_ACT_NOTE=" no workflow in .github/workflows can fire on a push to '$branch_name' (all are tag-only / other-branch / workflow_dispatch-only) — act skipped, the native suite is the authoritative grade"
       fi
-    fi
   else
     ci_cmd="$native_cmd"  # no workflow → native IS the CI pass
   fi
@@ -1338,6 +1725,19 @@ detect_upgrade_inputs() {
     DETECT_PKG_ECOSYSTEM="pip"
     DETECT_PKG_NAME=$(sed -n 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$repo/pyproject.toml" | head -1)
     [ -z "$DETECT_PKG_NAME" ] && DETECT_PKG_NAME=$(sed -n "s/^[[:space:]]*name[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$repo/pyproject.toml" | head -1)
+    # QA-TERMINAL-JAIL-19 (2026-10-12): a pip repo that is NOT published to PyPI
+    # has NO registry artifact — the pip arm's `pip install <name>==<prev>` can
+    # only ever die "No matching distribution found", a harness premise failure
+    # graded as a product verdict (terminal-jail: versions: none, upgrade cell
+    # FAIL with the tag v1.0.0 present). Mirror the QA-HEADING-009 npm shape:
+    # mark the repo for the tree-upgrade arm; ship_prev_tag_tree streams the
+    # previous tag's tree and the cell upgrades the checked-out tree.
+    DETECT_UP_PREV_DIR=""
+    if [ -n "$DETECT_PREV_TAG" ] && [ -n "$DETECT_PKG_NAME" ]; then
+      if ! curl -fsS --max-time 10 "https://pypi.org/pypi/${DETECT_PKG_NAME}/json" >/dev/null 2>&1; then
+        DETECT_UP_PREV_DIR="~/qa-up-prev-pip"
+      fi
+    fi
   elif [ -f "$repo/package.json" ]; then
     # QA-9ROUTER-20: publishable name, not the private root name.
     DETECT_PKG_ECOSYSTEM="npm"
@@ -1404,6 +1804,11 @@ ship_prev_tag_tree() {
     # foreign repo's leftovers.
     agent_ssh "rm -rf ~/qa-up-prev-npm ~/qa-up-prev-npm.absent" >/dev/null 2>&1 || true
     agent_dir="$DETECT_UP_PREV_DIR"; verify_path="package.json"
+  elif [ "$DETECT_PKG_ECOSYSTEM" = "pip" ] && [ -n "$DETECT_UP_PREV_DIR" ] && [ -n "$DETECT_PREV_TAG" ]; then
+    # QA-TERMINAL-JAIL-19: previous tag's tree for the pip arm when the package
+    # is NOT on PyPI — verified by pyproject.toml. Same shared-agent hygiene.
+    agent_ssh "rm -rf ~/qa-up-prev-pip ~/qa-up-prev-pip.absent" >/dev/null 2>&1 || true
+    agent_dir="$DETECT_UP_PREV_DIR"; verify_path="pyproject.toml"
   else
     return 0
   fi
@@ -1414,37 +1819,6 @@ ship_prev_tag_tree() {
   else
     agent_ssh "rm -rf $agent_dir; touch ${agent_dir}.absent" >/dev/null 2>&1 || true
   fi
-}
-
-# ─── sync_readd_list <repo> <outfile> — tracked-but-ignored re-add list ───
-# QA-BUNKER-63-R2 (2026-11-29): tracked-but-ignored files (tracked at HEAD,
-# matching the repo's own .gitignore) ship in BOTH sync_repo payloads, but the
-# agent-side snapshot's `git add -A` re-applies .gitignore and drops them from
-# the snapshot index (QA-DIGEST-20260933 class: files tracked since before the
-# ignore rule vanish from `git ls-files` on the agent, and every cell that
-# asserts the tracked archive false-reds together). This helper builds the
-# re-add list CONTROLLER-SIDE: NUL-delimited, existence-filtered (index
-# entries whose worktree copy is gone would break the agent-side force-add,
-# same class as the sync_list filter below). The CALLER owns transport: ship
-# <outfile> over ssh STDIN — the list NEVER travels inside an ssh command
-# argument. The live home harness base64-encoded this list and inserted it
-# TWICE into one argv word; past the kernel MAX_ARG_STRLEN (131072) the exec
-# died E2BIG ("Argument list too long", asce-qa-2026-11-26-19-12-49) before
-# any product cell ran. stdin is quoting-safe AND argv-unbounded
-# (QA-BUNKER-40 precedent). rc 0 = <outfile> written (possibly empty);
-# rc 1 = git failure, reason printed on stdout for SYNC_ERR.
-sync_readd_list() {
-  local repo="$1" out="$2" tmp f
-  if ! git -C "$repo" ls-files -z --cached --ignored --exclude-standard > "$out" 2>/dev/null; then
-    printf 'git ls-files --ignored failed for %s' "$repo"
-    return 1
-  fi
-  tmp=$(mktemp) || { printf 'could not create filtered tracked-ignored list'; return 1; }
-  while IFS= read -r -d '' f; do
-    [ -e "$repo/$f" ] && printf '%s\0' "$f"
-  done < "$out" > "$tmp"
-  mv -f "$tmp" "$out"
-  return 0
 }
 
 # sync_repo <repo> <proj> — sync the repo to ~/qa-<proj> over SSH
@@ -1467,6 +1841,19 @@ sync_readd_list() {
 # 6.4G repo / 845M projects/ + 482M packages/backend/projects at ~600KB/s).
 # BUNKER_QA_SYNC_MAX_BYTES: payload byte guard, default 300 MB.
 # Returns 1 on failure with the remote's last 2 lines in SYNC_ERR.
+sync_readd_list() {
+  local repo="$1" out="$2" tmp f
+  if ! git -C "$repo" ls-files -z --cached --ignored --exclude-standard > "$out" 2>/dev/null; then
+    printf 'git ls-files --ignored failed for %s' "$repo"
+    return 1
+  fi
+  tmp=$(mktemp) || { printf 'could not create filtered tracked-ignored list'; return 1; }
+  while IFS= read -r -d '' f; do
+    [ -e "$repo/$f" ] && printf '%s\0' "$f"
+  done < "$out" > "$tmp"
+  mv -f "$tmp" "$out"
+}
+
 sync_repo() {
   local repo="$1" proj="$2"
   local sync_excludes="${BUNKER_QA_SYNC_EXCLUDES:-}"
@@ -1492,29 +1879,23 @@ sync_repo() {
       SYNC_ERR="$sync_oversize"
       return 1
     fi
-    # QA-BUNKER-63-R2: build + ship the tracked-ignored re-add list over ssh
-    # STDIN (argv-unbounded), then force-add it agent-side before the qa-sync
-    # commit so tracked-but-ignored files survive `git add -A`.
+    # Send tracked-ignored paths separately over stdin, never as an argv payload.
     sync_readd=$(mktemp) || { SYNC_ERR='SYNC-READD-ERROR: could not create tracked-ignored list'; return 1; }
     if ! sync_readd_err=$(sync_readd_list "$repo" "$sync_readd"); then
-      SYNC_ERR="SYNC-READD-ERROR: $sync_readd_err"
-      rm -f "$sync_readd"
-      return 1
+      SYNC_ERR="SYNC-READD-ERROR: $sync_readd_err"; rm -f "$sync_readd"; return 1
     fi
     if ! sync_out=$(agent_ssh "cat > ~/qa-$proj.readd-paths" < "$sync_readd" 2>&1); then
       SYNC_ERR="SYNC-READD-ERROR: could not ship tracked-ignored list ($(printf '%s' "$sync_out" | tail -1))"
-      rm -f "$sync_readd"
-      return 1
+      rm -f "$sync_readd"; return 1
     fi
+    rm -f "$sync_readd"
     sync_out=$(git -C "$repo" archive HEAD |
-      agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && if [ -s ~/qa-$proj.readd-paths ]; then while IFS= read -r -d '' f; do [ -e \"\$f\" ] && printf '%s\0' \"\$f\"; done < ~/qa-$proj.readd-paths | xargs -0 -r git add -f --; rm -f ~/qa-$proj.readd-paths; fi && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
+      agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && if [ -s ~/qa-$proj.readd-paths ]; then while IFS= read -r -d '' f; do [ -e \"\$f\" ] && printf '%s\0' \"\$f\"; done < ~/qa-$proj.readd-paths | xargs -0 -r git add -f --; fi && rm -f ~/qa-$proj.readd-paths && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
     sync_ok=$(printf '%s' "$sync_out" | grep -c 'SYNC-OK')
     if [ "$sync_ok" -eq 0 ]; then
       SYNC_ERR=$(printf '%s' "$sync_out" | tail -2)
-      rm -f "$sync_readd"
       return 1
     fi
-    rm -f "$sync_readd"
     return 0
   fi
 
@@ -1554,31 +1935,24 @@ sync_repo() {
     return 1
   fi
 
-  # QA-BUNKER-63-R2: same re-add contract as the DEFAULT path — build the
-  # tracked-ignored list controller-side, ship it over ssh STDIN (never an
-  # encoded argv word), force-add agent-side before the qa-sync commit.
-  sync_readd=$(mktemp) || { SYNC_ERR='SYNC-READD-ERROR: could not create tracked-ignored list'; return 1; }
+  sync_readd=$(mktemp) || { rm -f "$sync_list"; SYNC_ERR='SYNC-READD-ERROR: could not create tracked-ignored list'; return 1; }
   if ! sync_readd_err=$(sync_readd_list "$repo" "$sync_readd"); then
-    SYNC_ERR="SYNC-READD-ERROR: $sync_readd_err"
-    rm -f "$sync_readd"
-    return 1
+    SYNC_ERR="SYNC-READD-ERROR: $sync_readd_err"; rm -f "$sync_readd" "$sync_list"; return 1
   fi
   if ! sync_out=$(agent_ssh "cat > ~/qa-$proj.readd-paths" < "$sync_readd" 2>&1); then
     SYNC_ERR="SYNC-READD-ERROR: could not ship tracked-ignored list ($(printf '%s' "$sync_out" | tail -1))"
-    rm -f "$sync_readd"
-    return 1
+    rm -f "$sync_readd" "$sync_list"; return 1
   fi
+  rm -f "$sync_readd"
   sync_out=$(tar --warning=no-file-changed --null --verbatim-files-from -C "$repo" \
       "${sync_excl[@]}" -T "$sync_list" -cf - |
-    agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && if [ -s ~/qa-$proj.readd-paths ]; then while IFS= read -r -d '' f; do [ -e \"\$f\" ] && printf '%s\0' \"\$f\"; done < ~/qa-$proj.readd-paths | xargs -0 -r git add -f --; rm -f ~/qa-$proj.readd-paths; fi && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
+    agent_ssh "mkdir -p ~/qa-$proj && tar -C ~/qa-$proj -xf - && cd ~/qa-$proj && git init -q && git -c user.name='qa-bot' -c user.email='qa@bunker' add -A && if [ -s ~/qa-$proj.readd-paths ]; then while IFS= read -r -d '' f; do [ -e \"\$f\" ] && printf '%s\0' \"\$f\"; done < ~/qa-$proj.readd-paths | xargs -0 -r git add -f --; fi && rm -f ~/qa-$proj.readd-paths && git -c user.name='qa-bot' -c user.email='qa@bunker' commit -q -m 'qa-sync' && echo SYNC-OK" 2>&1)
   rm -f "$sync_list"
   sync_ok=$(printf '%s' "$sync_out" | grep -c 'SYNC-OK')
   if [ "$sync_ok" -eq 0 ]; then
     SYNC_ERR=$(printf '%s' "$sync_out" | tail -2)
-    rm -f "$sync_readd"
     return 1
   fi
-  rm -f "$sync_readd"
   return 0
 }
 
@@ -1624,10 +1998,25 @@ build_remote_script() { # args: proj install_cmd ci_cmd native_cmd
   # into a single-quoted assignment below) and truncated — it is a label, never
   # something the generated script executes.
   artifact_cmd="$(printf '%s' "$install_cmd" | tr -d "'" | cut -c1-160)"
+  # QA-HARNESS-DOCKERGATE-001: the compose lifecycle opt-in and the controller's
+  # host veto are resolved HERE (controller scope) and baked into the body below.
+  local qa_docker_lifecycle_enabled="${BUNKER_QA_ENABLE_DOCKER_LIFECYCLE:-0}"
+  local qa_docker_lifecycle_host_block="${BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK:-0}"
   cat <<EOF
 #!/usr/bin/env bash
 # qa-run.sh — generated by bunker-qa.sh for $proj (do not edit)
 PROJ='$proj'
+# Hard fence (restored 2026-12-02; originally added post-incident 2026-10-12,
+# silently lost in the 2026-11-01..04 rewrite): the test battery runs ONLY
+# inside a per-run Bunker JIT agent. If a cwd/config mistake starts this
+# generated script on the controller, fail before installing tools, tests,
+# or touching Docker/Compose.
+QA_RUN_USER=\$(id -un 2>/dev/null || true)
+case "\$QA_RUN_USER" in
+  bunker-*) ;;
+  *) printf 'FATAL: QA battery must run on a remote Bunker JIT agent; got local user %s (host=%s cwd=%s)\\n' "\$QA_RUN_USER" "\$(hostname)" "\$(pwd -P)" >&2; exit 90 ;;
+esac
+QAREPO="\$HOME/qa-\$PROJ"
 # QA-BUNKER-078: the install command and its DERIVED artifact expectation are
 # baked here by the generator.  The previous form read them from a shell
 # variable the generated script never defines, so the check was inert.
@@ -1646,17 +2035,260 @@ mkdir -p \$LOGD
 # ⇒ the agent/process is gone. The EXIT trap guarantees the marker even on the
 # early "no repo dir" bail; the explicit touch after CELLS-DONE is the normal path.
 trap 'touch ~/qa-run.finished' EXIT
-cell() {
+cell() { # <cell> <status> <detail> [<extra-json-object>]
+  # QA-CRIER-59: the optional 4th argument is a compact JSON object of extra
+  # machine-readable fields (chaos-resource passes its failing_packages /
+  # failing_tests attribution here). It is merged into the row so a verdict
+  # NAMES what died instead of hiding it in prose; every 3-arg caller keeps the
+  # pre-change row shape byte-for-byte.
+  local extra="\${4:-}"
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import json,sys,datetime; print(json.dumps({"project":"'\$PROJ'","cell":sys.argv[1],"status":sys.argv[2],"detail":sys.argv[3],"ts":datetime.datetime.now(datetime.timezone.utc).isoformat()}))' "\$1" "\$2" "\$3" >> \$EVID
+    python3 -c 'import json,sys,datetime
+row={"project":"'\$PROJ'","cell":sys.argv[1],"status":sys.argv[2],"detail":sys.argv[3],"ts":datetime.datetime.now(datetime.timezone.utc).isoformat()}
+if len(sys.argv) > 4 and sys.argv[4]:
+    try:
+        extra=json.loads(sys.argv[4])
+        if isinstance(extra, dict):
+            row.update(extra)
+    except Exception:
+        row["extra_raw"]=sys.argv[4]
+print(json.dumps(row))' "\$1" "\$2" "\$3" "\$extra" >> \$EVID
   else
-    local d; d=\$(printf '%s' "\$3" | tr '\n\t\r' '   ' | sed 's/"/'"'"'/g'); echo "{\"project\":\"\$PROJ\",\"cell\":\"\$1\",\"status\":\"\$2\",\"detail\":\"\$d\",\"ts\":\"\$(date -u +%FT%TZ)\"}" >> \$EVID
+    local d extra_frag extra_body; d=\$(printf '%s' "\$3" | tr '\n\t\r' '   ' | sed 's/"/'"'"'/g')
+    # splice the extra object's CONTENT by dropping exactly ONE outer brace pair
+    # (never all braces: the payload may nest, e.g. "cap":{...}) so both writers
+    # emit the same top-level fields.
+    extra_frag=""
+    if [ -n "\$extra" ]; then
+      extra_body="\${extra#\{}"; extra_body="\${extra_body%\}}"
+      extra_frag=",\${extra_body}"
+    fi
+    # QA-CRIER-62: the fallback row is written through an UNQUOTED heredoc so
+    # the shipped script carries the bound identity as plain double-quoted JSON
+    # around the \$PROJ expansion — no backslash-hidden quotes, so any grep of
+    # qa-run.sh can prove which project the battery stamps.
+    cat >>\$EVID <<QAROWJSON
+{"project":"\$PROJ","cell":"\$1","status":"\$2","detail":"\$d"\$extra_frag,"ts":"\$(date -u +%FT%TZ)"}
+QAROWJSON
   fi
 }
 fail_detail() { # <rc> <logfile> <cmd...> — ACTIONABLE-FAILURE CONTRACT
   local frc="\$1" flog="\$2"; shift 2
   printf 'rc=%s cmd=[%s] — %s' "\$frc" "\$*" "\$(grep -v '^[[:space:]]*\$' "\$flog" 2>/dev/null | head -40 | tr '\n' '|' | cut -c1-1500)"
 }
+tests_fail_detail() { # <rc> <logfile> <cmd...> — QA-H3-031: tests-cell FAIL excerpt
+  # A real suite log carries its failure at the END (make prints the failing
+  # recipe + rc right after the runner's own failure summary) and run() collects
+  # ONLY qa-evidence.jsonl, so the excerpt is the only trace of the failing
+  # command's own output. fail_detail's head-anchored 40-line/1500-char window
+  # drops that failure from any log longer than the window (reproduced: a
+  # 62-line forced-fail log graded a detail cut mid-preamble with the failing
+  # recipe's own output + make's Error 2 both absent). The tests-cell excerpt is
+  # END-anchored (tail -c) with a raised char budget, so the failure summary
+  # always survives a long preamble; short logs still land in full. Only the
+  # tests cell uses this helper — lint/inst/docker/upgrade keep fail_detail's
+  # original budget and anchors.
+  local trc="\$1" tlog="\$2"; shift 2
+  local texc="\${BUNKER_QA_TESTS_EXCERPT_CHARS:-12000}"
+  local tjoin texc_text tlead
+  tjoin="\$(grep -v '^[[:space:]]*\$' "\$tlog" 2>/dev/null | tr '\n' '|')"
+  texc_text="\$(printf '%s' "\$tjoin" | tail -c "\$texc")"
+  tlead=""
+  [ "\${#tjoin}" -gt "\$texc" ] && tlead="…"
+  printf 'rc=%s cmd=[%s] — %s%s' "\$trc" "\$*" "\$tlead" "\$texc_text"
+}
+qa_lint_skipped_declared_golangci() { # <lint command> <repo tree> <log>
+  local qa_lcmd="\$1" qa_tree="\$2" qa_log="\$3"
+  case "\$qa_lcmd" in *golangci-lint*|*make\ lint*) ;; *) return 1 ;; esac
+  # QA-ASCE-11: also catch the make-level missing-binary shape — "make:
+  # golangci-lint: No such file or directory" / ": command not found" — which
+  # previously slipped past the Makefile-echo-only pattern and graded the repo
+  # FAIL on an agent env gap.
+  grep -qiE 'golangci-lint.*(not installed|not found).*skipping|golangci-lint not installed|golangci-lint: *(command not found|no such file or directory)' "\$qa_log" 2>/dev/null || return 1
+  [ -f "\$qa_tree/.golangci.yml" ] || [ -f "\$qa_tree/.golangci.yaml" ] && return 0
+  if [ -f "\$qa_tree/Makefile" ] && awk '/^lint[[:space:]]*:/ { in_lint=1; next } in_lint && /^[^[:space:]#][^:]*:/ { exit } in_lint && /golangci-lint/ && ! /^[[:space:]]*@?(echo|printf)[[:space:]]/ && ! /^[[:space:]]*#/ { found=1 } END { exit !found }' "\$qa_tree/Makefile"; then return 0; fi
+  if find "\$qa_tree/.github/workflows" -maxdepth 1 -type f -exec grep -E '^[[:space:]]*(run:[[:space:]].*golangci-lint|uses:[[:space:]]*golangci/golangci-lint-action)' {} + 2>/dev/null | grep -q .; then return 0; fi
+  return 1
+}
+# DF-CRIER-498 (2026-11-03 bunker-las-03 evidence): on a fresh agent the docker
+# cells raced the rootless daemon — bare \`docker build\` fell back to the
+# /run/user/<uid>/docker.sock guess ("no such file or directory") and docker_build
+# graded FAIL as a closed-pipe tar abort before any daemon was up.
+# qa_docker_endpoint_wait resolves + WAITS for an ANSWERING endpoint (pre-set
+# DOCKER_HOST -> bunker agent socket -> /run/user/<uid> -> /var/run/docker.sock)
+# BEFORE the first daemon contact; qa_resolve_port_expr resolves compose
+# \${VAR:-default} port interpolations for the docker-deploy probe loop
+# (environment first, then the repo .env, then the :- default).
+qa_docker_endpoint_wait() { # -> 0 iff DOCKER_HOST ends up pointing at an ANSWERING daemon
+  qa_docker_endpoint_note=""
+  if [ -n "\${DOCKER_HOST:-}" ]; then
+    if docker version --format '{{.Server.Version}}' >/dev/null 2>&1; then
+      qa_docker_endpoint_note="DOCKER_HOST preset and answering (\$DOCKER_HOST)"
+      return 0
+    fi
+    qa_docker_endpoint_note="DOCKER_HOST preset (\$DOCKER_HOST) but daemon silent"
+    return 1
+  fi
+  local qa_w=0 qa_wmax=\$(( \${BUNKER_QA_DOCKER_WAIT_SECS:-60} / 3 ))
+  [ "\$qa_wmax" -lt 1 ] && qa_wmax=1
+  while [ "\$qa_w" -lt "\$qa_wmax" ]; do
+    for qa_cand in "/run/bunker/$agent/docker.sock" "/run/user/\$(id -u)/docker.sock" "/var/run/docker.sock"; do
+      [ -S "\$qa_cand" ] || continue
+      if DOCKER_HOST="unix://\$qa_cand" docker version --format '{{.Server.Version}}' >/dev/null 2>&1; then
+        export DOCKER_HOST="unix://\$qa_cand"
+        qa_docker_endpoint_note="endpoint \$qa_cand answering after ~\$(( qa_w * 3 ))s"
+        return 0
+      fi
+      qa_docker_endpoint_note="\$qa_docker_endpoint_note \$qa_cand(socket-present-daemon-silent)"
+    done
+    sleep 3
+    qa_w=\$(( qa_w + 1 ))
+  done
+  qa_docker_endpoint_note="no answering docker socket at /run/bunker/$agent/docker.sock, /run/user/\$(id -u)/docker.sock or /var/run/docker.sock within \${BUNKER_QA_DOCKER_WAIT_SECS:-60}s"
+  return 1
+}
+qa_resolve_port_expr() { # <expr like \${VAR:-8767} or \$VAR> -> resolved port on stdout
+  local qa_e="\$1" qa_inner="" qa_var="" qa_def="" qa_val=""
+  case "\$qa_e" in
+    '\${'*) qa_inner="\${qa_e:2}"; qa_inner="\${qa_inner%\}}" ;;
+    '$'*)   qa_inner="\${qa_e:1}" ;;
+    *)      printf '%s' "\$qa_e"; return 0 ;;
+  esac
+  case "\$qa_inner" in
+    *':-'*) qa_var="\${qa_inner%%:-*}"; qa_def="\${qa_inner#*:-}" ;;
+    *)      qa_var="\$qa_inner"; qa_def="" ;;
+  esac
+  qa_val="\$(printenv "\$qa_var" 2>/dev/null || true)"
+  if [ -z "\$qa_val" ] && [ -f .env ]; then
+    qa_val="\$(grep -E "^\${qa_var}=" .env 2>/dev/null | head -1 | cut -d= -f2-)"
+  fi
+  [ -n "\$qa_val" ] || qa_val="\$qa_def"
+  printf '%s' "\$qa_val"
+}
+# QA-CRIER-REVIEW-7-R4 (2026-11-16) — docker-deploy ATTRIBUTION helpers.
+# A host:container mapping in a compose YAML is a CLAIM about the port the
+# deploy will publish. The probe loop trusted that claim and credited ANY
+# answer on the port to the deploy, so a leftover native binary or a previous
+# container answering it turned a dead stack into an OK cell. These helpers
+# make the claim checkable and name the process that actually answered:
+#   qa_compose_service_for_mapping — best-effort service name for a mapping
+#                                    token, so \`docker compose port <svc>
+#                                    <cport>\` can resolve the CONTAINER-owned
+#                                    host port instead of the YAML's guess
+#   qa_port_owner                  — pid + cmdline of the listening socket
+#   qa_compose_published_ports     — host ports this compose project publishes
+#                                    (the same container-owned bindings
+#                                    \`docker compose port\` reports per service)
+#   qa_compose_container_pids      — State.Pid of this project's containers
+#   qa_deploy_attribution          — owned | stranger | unknown + who answered
+# The YAML service lookup is a deliberately narrow block/flow reader for the
+# ONE shape that matters (\`<svc>:\` under top-level \`services:\`, mapping tokens
+# on the service line or in its \`ports:\` list). An undeterminable service is
+# NOT an error: the caller keeps the YAML host port and the attribution verdict
+# below still decides whether a pass may be awarded.
+qa_compose_service_for_mapping() { # <mapping token> -> service name ('' when undeterminable)
+  local qs_m="\$1" qs_f qs_svc
+  # Fail closed on an empty token: \`index(\$0, "")\` is 1 on EVERY line, so an
+  # empty token would "match" the first service in the file and hand the caller
+  # a WRONG service — whose container port may map to a different host port than
+  # the mapping the cell is probing.
+  [ -n "\$qs_m" ] || return 0
+  for qs_f in \$COMPOSE_FILES; do
+    [ -f "\$qs_f" ] || continue
+    qs_svc="\$(awk -v tok="\$qs_m" '
+      /^services:[[:space:]]*$/ { insvc=1; next }
+      insvc && /^[^[:space:]#]/ { insvc=0 }
+      insvc && /^  [A-Za-z0-9_.-]+:/ {
+        s=\$1; sub(/:.*/, "", s)
+        if (index(\$0, tok) > 0) { print s; exit }
+        svc=s; next
+      }
+      insvc && svc != "" && index(\$0, tok) > 0 { print svc; exit }
+    ' "\$qs_f" 2>/dev/null | head -1)"
+    [ -n "\$qs_svc" ] && { printf '%s' "\$qs_svc"; return 0; }
+  done
+  return 0
+}
+qa_port_owner() { # <port> -> "pid=<pid> cmd=<cmdline>" | "pid=hidden" | "pid=none"
+  # Three outcomes matter, and collapsing them would be a lie: a listening
+  # socket whose OWNER this (usually non-root) user may not see is NOT the same
+  # as no listener at all. Measured on a real compose publish (docker 29,
+  # hermes-canopy 2026-11-16): \`ss -ltnpH "sport = :5437"\` prints the LISTEN
+  # line with NO users:(...) field for uid 1000, while \`ss -ltnH\` shows it.
+  local qo_p="\$1" qo_pid="" qo_cmd="" qo_line=""
+  if command -v ss >/dev/null 2>&1; then
+    qo_line="\$(ss -ltnH "sport = :\$qo_p" 2>/dev/null | head -1)"
+    qo_pid="\$(ss -ltnpH "sport = :\$qo_p" 2>/dev/null | grep -o 'pid=[0-9][0-9]*' | head -1 | cut -d= -f2)"
+  fi
+  if [ -z "\$qo_pid" ] && command -v lsof >/dev/null 2>&1; then
+    qo_pid="\$(lsof -ti "tcp:\$qo_p" -sTCP:LISTEN 2>/dev/null | head -1)"
+    [ -z "\$qo_line" ] && [ -n "\$qo_pid" ] && qo_line="lsof"
+  fi
+  if [ -z "\$qo_pid" ]; then
+    if [ -n "\$qo_line" ]; then printf 'pid=hidden'; else printf 'pid=none'; fi
+    return 0
+  fi
+  qo_cmd="\$(tr '\000' ' ' 2>/dev/null < "/proc/\$qo_pid/cmdline" | tr '\n\t' ' ' | tr '"' "'" | sed 's/ *\$//' | cut -c1-80)"
+  [ -n "\$qo_cmd" ] || qo_cmd="unreadable"
+  printf 'pid=%s cmd=%s' "\$qo_pid" "\$qo_cmd"
+}
+qa_compose_published_ports() { # -> "5437 8767" host ports this compose project publishes ('' when unreadable)
+  local qp_ports
+  qp_ports="\$(docker compose ps --format json 2>/dev/null | grep -o '"PublishedPort":[[:space:]]*[0-9][0-9]*' | grep -o '[0-9][0-9]*\$' | sort -un | tr '\n' ' ')"
+  printf '%s' "\${qp_ports% }"
+}
+qa_compose_container_pids() { # -> "123 456" State.Pid of this compose project's containers
+  local qc_ids qc_pids
+  qc_ids="\$(docker compose ps -q 2>/dev/null | tr -d '\r')"
+  [ -n "\$qc_ids" ] || return 0
+  qc_pids="\$(printf '%s\n' "\$qc_ids" | xargs docker inspect -f '{{.State.Pid}}' 2>/dev/null | sort -un | tr '\n' ' ')"
+  printf '%s' "\${qc_pids% }"
+}
+qa_deploy_attribution() { # <port> -> "<owned|stranger|unknown>|<who answered, and why>"
+  local qa_p="\$1" qa_who qa_pubs qa_pids qa_pid qa_hint
+  qa_who="\$(qa_port_owner "\$qa_p")"
+  qa_pid="\${qa_who#pid=}"; qa_pid="\${qa_pid%% *}"
+  case "\$qa_pid" in
+    hidden) qa_hint="; owner pid not visible to this user (non-root) — the LISTEN socket exists" ;;
+    none)   qa_hint="; no local LISTEN socket visible on that port" ;;
+    *)      qa_hint="" ;;
+  esac
+  qa_pubs="\$(qa_compose_published_ports)"; qa_pubs="\${qa_pubs# }"
+  if [ -z "\$qa_pubs" ]; then
+    printf 'unknown|%s%s; compose published-port set unreadable — port %s ownership UNVERIFIED' "\$qa_who" "\$qa_hint" "\$qa_p"
+    return 0
+  fi
+  case " \$qa_pubs " in
+    *" \$qa_p "*)
+      qa_pids="\$(qa_compose_container_pids)"; qa_pids="\${qa_pids# }"
+      case " \$qa_pids " in
+        *" \$qa_pid "*) printf 'owned|%s — the compose container process itself answers host port %s (published by this compose project)' "\$qa_who" "\$qa_p" ;;
+        *) printf 'owned|%s%s — host port %s is published by this compose project (answer arrives through docker published-port forwarding)' "\$qa_who" "\$qa_hint" "\$qa_p" ;;
+      esac ;;
+    *) printf 'stranger|%s%s — host port %s is NOT published by this compose project (published: %s)' "\$qa_who" "\$qa_hint" "\$qa_p" "\$qa_pubs" ;;
+  esac
+}
+# QA-OFF-BY-ONE-15-R2: snapshot state candidates before any app-start cell.
+( cd "\$QAREPO" || exit 1
+find . -maxdepth 3 \\( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \\) \\
+  -not -path './.git/*' -not -path './node_modules/*' -not -path './.mypy_cache/*' \\
+  -not -path './.pytest_cache/*' -not -path './.ruff_cache/*' -not -path './.vfs/*' \\
+  -not -path './.venv/*' -not -path './venv/*' -not -path './qa-logs-*/*' 2>/dev/null | sort > "\$LOGD/state-snapshot.txt"
+# QA-CRIER-8-R2: same snapshot for text/append-log state surfaces. Repos whose
+# durable state is JSONL/directory-shaped (append logs, *.json under obvious
+# state dirs) got a false chaos-corruption N/A because only *.db/*.sqlite was
+# scanned. Same depth bound + tool-cache exclusions; its own snapshot file
+# keeps the pre-existing vs created-mid-run symmetry per surface.
+find . -maxdepth 3 \\( -name '*.jsonl' -o -name '*.ndjson' \\
+  -o \\( -name '*.json' \\( -path './data/*' -o -path './state/*' \\
+       -o -path './store/*' -o -path './db/*' -o -path './ledger/*' \\
+       -o -path './sessions/*' -o -path './groups/*' -o -path './evidence/*' \\) \\) \\) \\
+  -not -path './.git/*' -not -path './node_modules/*' -not -path './.mypy_cache/*' \\
+  -not -path './.pytest_cache/*' -not -path './.ruff_cache/*' -not -path './.vfs/*' \\
+  -not -path './.venv/*' -not -path './venv/*' \\
+  -not -path './.coding-hermes/*' -not -path './.gitreins/*' \\
+  -not -name 'qa-evidence.jsonl' -not -path './qa-logs-*/*' 2>/dev/null | sort > "\$LOGD/state-snapshot-text.txt"
+)
 # qa_have_pip — QA-BUNKER-57 (2026-10-04): a fresh JIT agent's ensurepip can
 # fail (no sudo, broken venv), leaving NO pip anywhere; the old harness then
 # cascaded rc=127 'pip: command not found' through fresh-install, upgrade and
@@ -1670,12 +2302,20 @@ qa_have_pip() { # 0 when pip is usable (PATH pip, python3 -m pip, or the venv in
 }
 # act_failure_context — act's '❌ Failure - Main <step> [Xs]' line names the step
 # but never the cause; the step's own output is printed ABOVE the marker, so
-# return the 18 lines preceding the first ❌ plus the marker itself.
+# return the 18 lines preceding the first ❌ plus the marker itself, followed by test identities.
 act_failure_context() { # <act log>
-  local lf="\$1" n
+  local lf="\$1" n tests
   n=\$(grep -n '❌' "\$lf" 2>/dev/null | head -1 | cut -d: -f1)
   if [ -n "\$n" ]; then sed -n "\$(( n > 18 ? n - 18 : 1 )),\${n}p" "\$lf" | tr '\n' '|' | cut -c1-1400
   else tail -8 "\$lf" 2>/dev/null | tr '\n' '|' | cut -c1-1400; fi
+  # QA-GUARD-008 leg-2 (2026-11-22): non-quiet act prefixes every step-output
+  # line with "[<workflow>/<job>] " (measured live this tick), so test
+  # identities are NOT at line start. Match them anywhere in the line instead:
+  # the '--- FAIL:' go-test marker, and a package summary 'FAIL <module>' where
+  # FAIL is a standalone token. Cap the appended segment so the detail stays
+  # within the cell-detail budget.
+  tests=\$( { grep -E -- '--- FAIL:' "\$lf" 2>/dev/null | head -8; grep -E -- '(^|[^A-Za-z])FAIL[[:space:]]' "\$lf" 2>/dev/null | head -8; } | tr '\n' '|' | cut -c1-600)
+  [ -z "\$tests" ] || printf ' failing-tests: %s' "\$tests"
 }
 # build_env_failure — is this failure the AGENT's missing C toolchain instead of a
 # repo defect? (QA-WARPFS-9, 2026-09-19.) rust links EVERY crate build script
@@ -1751,7 +2391,7 @@ build_incomplete() { # <logfile> — 0 when the log shows the build never comple
 # stamps the symbols the binary reads" shells to \`make -n build\`, the JIT
 # agent's PATH has no make, and the suite dies with
 #   --- FAIL: TestServerVersionCLIFlags ...
-#   main_test.go:1358: make -n build: exec: "make": executable file not found in $PATH
+#   main_test.go:1358: make -n build: exec: "make": executable file not found in \$PATH
 # while hosted CI is GREEN at that exact HEAD and the same test PASSES on any
 # host with make. A tool-less host says NOTHING about the code, so the two
 # chaos cells must not grade this shape and ci-pass must NAME what failed.)
@@ -1791,6 +2431,116 @@ capped_fail_summary() { # <logfile> - FAIL/panic lines, else tail -3
   local s
   s=\$(grep -E -- '--- FAIL|^FAIL|panic: test timed out' "\$1" 2>/dev/null | head -5 | tr '\n' ' ' | cut -c1-500)
   if [ -n "\$s" ]; then printf '%s' "\$s"; else tail -3 "\$1" | tr '\n' ' ' | cut -c1-300; fi
+}
+# ── QA-CRIER-59 (2026-11-18) — chaos-resource ATTRIBUTION + EXEMPTION FLOOR ──
+# Defect: the 3G cap can kill PART of the suite, and the cell used to collapse
+# the whole run into one INFO line ("OOM under cap", heavy-suite wording) with
+# no package and no test name, so a cap artifact and a real regression were
+# indistinguishable (four cmd/server chat-truth tests dying under the cap were
+# reported as "expected"). These helpers read the SAME
+# \$LOGD/res.log the cell already captures and name WHAT failed: failing
+# packages (go \`FAIL\t<pkg>\`, pytest \`FAILED <path>::<test>\`) and failing test
+# ids (go \`--- FAIL: TestX\`, pytest \`FAILED path::test\`). The cell prints them
+# in its reason AND writes them into the evidence row as machine-readable
+# fields, so no verdict can be a bare tail again.
+# They are pure log readers: nothing is re-run unless an operator explicitly
+# declares a package exempt (cap_exempt_* below, default EMPTY).
+cap_kill_cause() { # <logfile> - the line proving the suite died on memory
+  grep -m1 -iE 'signal: killed|out of memory|memoryerror|cannot allocate memory' "\$1" 2>/dev/null | cut -c1-200
+}
+cap_kill_signal() { [ -n "\$(cap_kill_cause "\$1")" ]; }
+# Go's cgo runtime aborts at thread creation when the address-space cap
+# prevents pthread_create; require both the precise error and its SIGABRT.
+cap_thread_exhaustion_cause() {
+  grep -qE '^SIGABRT: abort' "\$1" 2>/dev/null || return 1
+  grep -m1 -E '^runtime/cgo: pthread_create failed: Resource temporarily unavailable$' "\$1" 2>/dev/null
+}
+cap_fail_packages() { # <logfile> - unique failing package/module names
+  {
+    grep -hoE '^FAIL[[:space:]]+[^[:space:]]+' "\$1" 2>/dev/null | awk '{print \$2}'
+    grep -hoE '^FAILED[[:space:]]+[^:[:space:]]+' "\$1" 2>/dev/null | awk '{print \$2}'
+  } | sed 's/[[:space:]]*\$//' | grep -v '^$' | awk '!seen[\$0]++'
+}
+cap_fail_tests() { # <logfile> - unique failing test ids (go and pytest)
+  {
+    grep -hoE -- '--- FAIL: [^[:space:]]+' "\$1" 2>/dev/null | sed 's/^--- FAIL: //'
+    grep -hoE '^FAILED[[:space:]]+[^[:space:]]+' "\$1" 2>/dev/null | awk '{print \$2}'
+  } | grep -v '^$' | awk '!seen[\$0]++'
+}
+cap_attr_note() { # <logfile> - one-line "what failed under the cap", never empty
+  local pkgs tests
+  pkgs=\$(cap_fail_packages "\$1" | head -8 | tr '\n' ',' | sed 's/,\$//; s/,/, /g' | cut -c1-300)
+  tests=\$(cap_fail_tests "\$1" | head -8 | tr '\n' ',' | sed 's/,\$//; s/,/, /g' | cut -c1-300)
+  if [ -n "\$pkgs" ] || [ -n "\$tests" ]; then
+    printf 'what failed under the cap: packages=[%s] tests=[%s]' "\${pkgs:-none}" "\${tests:-none}"
+  else
+    printf 'no failing package/test name recoverable from the capped log (the cap killed the runner before it printed one)'
+  fi
+}
+cap_attr_json() { # <logfile> - compact JSON row field: packages, tests, cap instrument
+  local pkgs tests
+  pkgs=\$(cap_fail_packages "\$1" | head -8 | tr -d '"' | awk 'BEGIN{printf "["} NR>1{printf ","} {printf "\"%s\"", \$0} END{printf "]"}')
+  tests=\$(cap_fail_tests "\$1" | head -8 | tr -d '"' | awk 'BEGIN{printf "["} NR>1{printf ","} {printf "\"%s\"", \$0} END{printf "]"}')
+  printf '{"failing_packages":%s,"failing_tests":%s,"cap":{"mechanism":"ulimit -v","requested_kb":%s,"effective_kb":"%s"}}' \
+    "\$pkgs" "\$tests" "\${CAP_KB:-0}" "\${cap_seen:-NONE}"
+}
+# EXEMPTION FLOOR (QA-CRIER-59). BUNKER_QA_CAP_EXEMPT_PKGS takes `name=reason`
+# entries SEPARATED BY ';' (so a reason may contain commas and spaces) and
+# DEFAULTS TO EMPTY, so the live battery behaves exactly as before unless an
+# operator opts in for this run. Two rules make an exemption honest: (a) an
+# entry WITHOUT a reason is REFUSED — an unauditable exemption is just a way to
+# hide a regression; (b) an exempt package is re-run UNCAPPED, and passing means
+# the capped failure was a cap artifact while failing means a REAL defect that
+# the exemption cannot save. The exemption gates the CAP, never the verdict.
+CAP_EXEMPT_PKGS="\${BUNKER_QA_CAP_EXEMPT_PKGS:-\${CAP_EXEMPT_PKGS:-}}"
+CAP_EXEMPT_TIMEOUT="\${BUNKER_QA_CAP_EXEMPT_TIMEOUT:-300}"
+cap_exempt_lookup() { # <pkg> - prints "exempt:<reason>", "reasonless" or "none"
+  local want="\$1" ent name reason
+  while IFS= read -r ent; do
+    ent=\$(printf '%s' "\$ent" | sed 's/^[[:space:]]*//; s/[[:space:]]*\$//')
+    [ -n "\$ent" ] || continue
+    case "\$ent" in
+      *=*)
+        name="\${ent%%=*}"; reason="\${ent#*=}"
+        [ -n "\$name" ] || continue
+        case "\$want" in
+          "\$name"|"\$name"/*)
+            if [ -n "\$reason" ]; then printf 'exempt:%s' "\$reason"; else printf 'reasonless'; fi
+            return 0 ;;
+        esac
+        ;;
+      *)
+        case "\$want" in
+          "\$ent"|"\$ent"/*) printf 'reasonless'; return 0 ;;
+        esac
+        ;;
+    esac
+  done <<CAPEXEMPTLIST
+\$(printf '%s' "\${CAP_EXEMPT_PKGS:-}" | tr ';' '\\n')
+CAPEXEMPTLIST
+  printf 'none'
+}
+cap_exempt_rerun_cmd() { # <pkg> - the uncapped re-check command, if the runner is known
+  local want="\$1"
+  case "\${QA_NATIVE_CMD:-}" in
+    *pytest*) printf 'python3 -m pytest %s -q' "\$want" ;;
+    "go test"*|*" go test "*) printf 'go test -count=1 %s' "\$want" ;;
+    *) return 1 ;;
+  esac
+}
+cap_exempt_recheck() { # <pkg> - 0 passes uncapped, 1 fails uncapped, 2 not re-checkable
+  local want="\$1" cmd rc
+  cmd=\$(cap_exempt_rerun_cmd "\$want") || return 2
+  [ -n "\$cmd" ] || return 2
+  mkdir -p "\$LOGD" 2>/dev/null || true
+  if command -v timeout >/dev/null 2>&1; then
+    timeout -k 15 "\$CAP_EXEMPT_TIMEOUT" bash -c "\$cmd" >>"\$LOGD/cap-exempt.log" 2>&1
+  else
+    bash -c "\$cmd" >>"\$LOGD/cap-exempt.log" 2>&1
+  fi
+  rc=\$?
+  [ "\$rc" -eq 0 ] && return 0
+  return 1
 }
 # native_runner_missing_cause - did the suite fail to start because the TEST
 # RUNNER ITSELF is absent? (QA-TERMINAL-JAIL-9, 2026-09-25.) The harness picks
@@ -1852,22 +2602,50 @@ vacuous_native_suite() { # <logfile> -> 0 when the log proves no suite ran
   rest=\$(grep -vE '^[[:space:]]*\$|^(PARENT_CAP|SUBSHELL_CAP|CAP_EFFECTIVE)=' "\$f")
   [ -z "\$rest" ]
 }
+# ep_banner_only — true only when every non-blank line is CLI help text.
+ep_banner_only() { # <logfile>
+  local logfile="\$1" line seen=no
+  [ -s "\$logfile" ] || return 1
+  while IFS= read -r line || [ -n "\$line" ]; do
+    [ -n "\$(printf '%s' "\$line" | tr -d '[:space:]')" ] || continue
+    seen=yes
+    if printf '%s\\n' "\$line" | grep -qiE '^[[:space:]]*(usage:|usge:)|^[[:space:]]*-{1,2}[[:alnum:]]|^[[:space:]]{2,}[^[:space:]-].*'; then
+      continue
+    fi
+    case "\$line" in "\$(printf '\\t')"*) continue ;; esac
+    return 1
+  done < "\$logfile"
+  [ "\$seen" = yes ]
+}
 # corr_grade — pure chaos-corruption decision. The caller owns truncation,
 # restart, and restoration; this function only grades the observed evidence.
-corr_grade() { # <rc> <logfile> <state_file> <ref_note> <tracked_yes_no>
+corr_grade() { # <rc> <logfile> <state_file> <ref_note> <tracked_yes_no> [<verb_ing> [<verb_ed> [<silent_ok_is_fail>]]]
   local rc="\$1" logfile="\$2" state_file="\$3" ref_note="\$4" tracked_yes_no="\$5" crash refusal
+  # QA-CRIER-8-R2: optional damage phrasing for non-truncation controls
+  # (the chaos-corruption torn-line/malformed-line arms). Defaults keep
+  # the *.db path output byte-identical.
+  local v_ing="\${6:-truncating}" v_ed="\${7:-truncated}"
+  # QA-CRIER-8-R2 rework: the text/append-log caller passes silent_ok_is_fail=yes
+  # — rc=0 there means the product STARTED on damaged durable state and accepted
+  # it (a silent wrong-success), which grades FAIL. Without the flag (the *.db
+  # truncation path) rc=0 keeps its pre-existing OK behavior.
+  local silent_ok_is_fail="\${8:-no}"
   if [ "\$tracked_yes_no" != yes ] && printf '%s' "\$ref_note" | grep -qF 'not referenced by any source file'; then
     printf '%s\t%s\n' INFO "candidate \$state_file is untracked and referenced by no source file — not identifiable as a state store; state-restart behavior UNVERIFIED"
   elif grep -qiE 'panic|traceback \\(most recent|segmentation fault|core dumped|fatal error' "\$logfile"; then
-    printf '%s\t%s\n' FAIL "crash on the next start after truncating \$state_file (\$ref_note): \$(grep -m1 -iE 'panic|traceback|segmentation fault|core dumped|fatal error' "\$logfile")"
+    printf '%s\t%s\n' FAIL "crash on the next start after \$v_ing \$state_file (\$ref_note): \$(grep -m1 -iE 'panic|traceback|segmentation fault|core dumped|fatal error' "\$logfile")"
   elif [ "\$rc" -eq 124 ]; then
-    printf '%s\t%s\n' FAIL "next start HANGS (>20s) after truncating \$state_file (\$ref_note): \$(head -2 "\$logfile" | tr '\\n' ' ')"
+    printf '%s\\t%s\\n' FAIL "next start HANGS (>20s) after \$v_ing \$state_file (\$ref_note): \$(head -2 "\$logfile" | tr '\\n' ' ')"
+  elif ep_banner_only "\$logfile"; then
+    printf '%s\\t%s\\n' INFO "probe invoked CLI-help arm; output did not exercise the product: \$(awk 'NF { print; n++; if (n==2) exit }' "\$logfile" | tr '\\n' ' ') — restart behavior UNVERIFIED"
+  elif [ "\$rc" -eq 0 ] && [ "\$silent_ok_is_fail" = yes ]; then
+    printf '%s\\t%s\\n' FAIL "next start silently accepted damaged state after \$v_ing \$state_file (rc=0, \$ref_note) — corrupted durable state went undetected (silent wrong-success)"
   elif [ "\$rc" -eq 0 ]; then
-    printf '%s\t%s\n' OK "next start unaffected by a truncated \$state_file (rc=0, \$ref_note) — state restored"
+    printf '%s\\t%s\\n' OK "next start unaffected by a \$v_ed \$state_file (rc=0, \$ref_note) — state restored"
   elif grep -qiE 'corrupt|truncat|checksum|malformed|not a valid|unexpected (EOF|end of)' "\$logfile"; then
-    printf '%s\t%s\n' OK "clean error on the next start after truncating \$state_file (rc=\$rc, \$ref_note): \$(head -2 "\$logfile" | tr '\\n' ' ')"
+    printf '%s\\t%s\\n' OK "clean error on the next start after \$v_ing \$state_file (rc=\$rc, \$ref_note): \$(head -2 "\$logfile" | tr '\\n' ' ')"
   else
-    printf '%s\t%s\n' INFO "truncated \$state_file (\$ref_note): next start exited rc=\$rc but the log never mentions corruption — restart behavior UNVERIFIED, likely an unrelated failure: \$(head -2 "\$logfile" | tr '\\n' ' ')"
+    printf '%s\\t%s\\n' INFO "\$v_ed \$state_file (\$ref_note): next start exited rc=\$rc but the log never mentions corruption — restart behavior UNVERIFIED, likely an unrelated failure: \$(head -2 "\$logfile" | tr '\\n' ' ')"
   fi
 }
 # ep_grade — pure chaos-errorpath decision. probe_started=yes is required for
@@ -1883,43 +2661,45 @@ ep_grade() { # <rc> <logfile> <probe_started_yes_no>
   elif [ "\$rc" -eq 124 ]; then
     printf '%s\t%s\n' INFO "missing-config start probe timed out (rc=124) — error-path behavior UNVERIFIED: \$(head -2 "\$logfile" | tr '\\n' ' ')"
   elif [ "\$probe_started_yes_no" != yes ]; then
-    printf '%s\t%s\n' INFO "start probe did not run the application (probe_started=\$probe_started_yes_no) — missing-config behavior UNVERIFIED: \$(head -2 "\$logfile" | tr '\\n' ' ')"
+    printf '%s\\t%s\\n' INFO "start probe did not run the application (probe_started=\$probe_started_yes_no) — missing-config behavior UNVERIFIED: \$(head -2 "\$logfile" | tr '\\n' ' ')"
+  elif ep_banner_only "\$logfile"; then
+    printf '%s\\t%s\\n' INFO "probe invoked CLI-help arm; output did not exercise the product: \$(awk 'NF { print; n++; if (n==2) exit }' "\$logfile" | tr '\\n' ' ') — missing-config behavior UNVERIFIED"
   elif [ "\$rc" -gt 0 ]; then
     printf '%s\t%s\n' OK "clean error on missing config (rc=\$rc)"
   else
     printf '%s\t%s\n' INFO "unexpected: application started but exited cleanly on missing config (rc=\$rc)"
   fi
 }
-# ep_probe — run the errorpath probe and report whether the application itself ran.
-ep_probe() { # <bin> <ep_dir> <logdir> -> <started>\t<rc>
-  local bin="\$1" ep_dir="\$2" logdir="\$3" ep_rc ep_started=no ep_pkg
-  mkdir -p "\$ep_dir"
+# qa_start_in_dir — shared build/run mechanics for start probes.
+qa_start_in_dir() { # <bin> <run_dir> <logfile> <build_log> <timeout>
+  local bin="\$1" run_dir="\$2" logfile="\$3" build_log="\$4" run_timeout="\$5" rc started=no pkg
+  mkdir -p "\$run_dir"
   case "\$bin" in
     "go run "*)
-      # The package path is module-relative, so build while cwd is still the repo.
-      ep_pkg="\${bin#go run }"
-      ( go build -o "\$ep_dir/app" "\$ep_pkg" ) >"\$logdir/ep-build.log" 2>&1; ep_rc=\$?
-      if [ \$ep_rc -eq 0 ] && [ -x "\$ep_dir/app" ]; then
-        ( cd "\$ep_dir" && timeout 15 "\$ep_dir/app" ) >"\$logdir/ep.log" 2>&1
-        ep_rc=\$?
-        ep_started=yes
-      else
-        cp "\$logdir/ep-build.log" "\$logdir/ep.log" 2>/dev/null || :
-      fi
+      pkg="\${bin#go run }"
+      ( go build -o "\$run_dir/app" "\$pkg" ) >"\$build_log" 2>&1; rc=\$?
+      if [ \$rc -eq 0 ] && [ -x "\$run_dir/app" ]; then
+        ( cd "\$run_dir" && timeout "\$run_timeout" "\$run_dir/app" ) >"\$logfile" 2>&1
+        rc=\$?; started=yes
+      else cp "\$build_log" "\$logfile" 2>/dev/null || :; fi
       ;;
     *)
-      if [ "\$bin" = "npm start" ] && [ -f package.json ]; then
-        printf '%s\\n' '{"name":"bunker-ep-probe","scripts":{"start":"node server.js"}}' > "\$ep_dir/package.json"
-        printf '%s\\n' 'require("http").createServer((_, res) => res.end("ok")).listen(0)' > "\$ep_dir/server.js"
-      fi
-      ( cd "\$ep_dir" && timeout 15 \$bin ) >"\$logdir/ep.log" 2>&1
-      ep_rc=\$?
-      if [ \$ep_rc -ne 127 ] && ! grep -qiE 'go\\.mod file not found|cannot find main module|no Go files|not a valid module|build constraints exclude|cannot find package|build failed|fatal error|cannot find module|module not found|no such file or directory' "\$logdir/ep.log"; then
-        ep_started=yes
-      fi
+      ( cd "\$run_dir" && timeout "\$run_timeout" \$bin ) >"\$logfile" 2>&1
+      rc=\$?
+      if [ \$rc -ne 127 ] && ! grep -qiE 'go\\.mod file not found|cannot find main module|no Go files|not a valid module|build constraints exclude|cannot find package|build failed|fatal error|cannot find module|module not found|no such file or directory' "\$logfile"; then started=yes; fi
       ;;
   esac
-  printf '%s\\t%s\\n' "\$ep_started" "\$ep_rc"
+  printf '%s\\t%s\\n' "\$started" "\$rc"
+}
+# ep_probe — run the errorpath probe and report whether the application itself ran.
+ep_probe() { # <bin> <ep_dir> <logdir> -> <started>\t<rc>
+  local bin="\$1" ep_dir="\$2" logdir="\$3" result
+  if [ "\$bin" = "npm start" ] && [ -f package.json ]; then
+    printf '%s\\n' '{"name":"bunker-ep-probe","scripts":{"start":"node server.js"}}' > "\$ep_dir/package.json"
+    printf '%s\\n' 'require("http").createServer((_, res) => res.end("ok")).listen(0)' > "\$ep_dir/server.js"
+  fi
+  result=\$(qa_start_in_dir "\$bin" "\$ep_dir" "\$logdir/ep.log" "\$logdir/ep-build.log" 15)
+  printf '%s\\n' "\$result"
 }
 cd ~/qa-$proj || { echo "no repo dir"; exit 1; }
 
@@ -1929,10 +2709,90 @@ cd ~/qa-$proj || { echo "no repo dir"; exit 1; }
 #    (user-space tarballs) BEFORE the cells, so fresh-install tests the
 #    project's own install step on a genuinely fresh system.
 mkdir -p ~/tools
-if [ -f go.mod ] && ! command -v go >/dev/null 2>&1 && [ ! -x ~/tools/go/bin/go ]; then
-  ( curl -sL -o ~/tools/go.tgz https://go.dev/dl/go1.26.5.linux-amd64.tar.gz && tar -C ~/tools -xzf ~/tools/go.tgz && rm ~/tools/go.tgz ) >\$LOGD/toolchain.log 2>&1 \
-    && cell toolchain-bootstrap OK "go 1.26.5 installed (~/tools/go)" \
-    || cell toolchain-bootstrap FAIL "\$(tail -2 \$LOGD/toolchain.log)"
+# QA-MISCHIEF-003 (2026-10-15): the old gate installed ~/tools/go ONLY when the
+# agent had NO go on PATH. An agent with a distro go BELOW the repo's go.mod
+# floor (e.g. /usr/bin/go 1.22.2 vs 'go 1.24') kept that go for every leg —
+# the upgrade cell's streamed-tree build died 'go1.24: toolchain not
+# available' and the agent has no GOTOOLCHAIN=auto net path. New gate: install
+# (or refresh) the user-space toolchain whenever ~/tools/go is missing OR its
+# version is below the go.mod floor; the unconditional PATH prepend below then
+# shadows the distro go for all cells.
+# QA-GUARD-005 (2026-10-20): the pinned go1.26.5 tarball sits BELOW current
+# go.mod floors already shipping in fleet repos (go 1.26.9), so an
+# above-floor repo got a provisioned toolchain that its own go.mod refuses
+# — every GOTOOLCHAIN=auto leg (chaos-disconnect is offline by design)
+# died before a single test. The bootstrap now tracks the FLOOR: resolve the
+# newest patch of the requested minor (go.dev/dl/?mode=json), prefer it, and
+# fall back when discovery fails.
+# DF-CRIER-499 (2026-11-05): the fallback itself was still a hard-coded pin
+# (go1.26.5) — BELOW crier's go 1.26.10 floor — so QA-GUARD-005's exact
+# failure came back whenever the discovery call failed or the image's distro
+# go was simply below floor: measured on bunker-las-03 (2026-11-03 battery),
+# the fresh agent provisioned go1.26.5 against go.mod 'go 1.26.10' and the
+# offline cut died before a single test with
+#   go: go.mod requires go >= 1.26.10 (running go 1.26.5; GOTOOLCHAIN=auto)
+# Now the install target is DERIVED from go.mod: a discovered version below
+# the floor is demoted to the floor version; discovery failure falls back to
+# the floor version itself (a full x.y.z floor IS a published release, at or
+# above the floor by construction); the legacy pin survives only with no
+# usable floor. And the gate no longer trusts PRESENCE: ver_ge is
+# patch-padded ("1.26" no longer counts as >= "1.26.10"), the ambient distro
+# go is captured BEFORE any install (evidence), and the preflight further
+# down judges the first go on PATH with GOTOOLCHAIN=auto — the honest
+# installed answer — failing THIS bootstrap loudly when it is below floor.
+ver_pad3() { # <v> — print v with missing trailing dot-components filled with 0 ("1.26" -> "1.26.0")
+  local old=\$IFS
+  IFS=.
+  set -- \$1
+  IFS=\$old
+  printf '%s.%s.%s' "\${1:-0}" "\${2:-0}" "\${3:-0}"
+}
+ver_ge() { # <a> <b> — rc 0 when numeric-dotted version a >= b (patch-padded; malformed -> not >=)
+  [ "\$1" = "\$2" ] && return 0
+  case "\${1}\${2}" in *[!0-9.]*) return 1 ;; esac
+  local a b mn
+  a=\$(ver_pad3 "\$1")
+  b=\$(ver_pad3 "\$2")
+  mn="\$(printf '%s\n%s\n' "\$a" "\$b" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
+  [ "\$mn" != "\$a" ] || [ "\$mn" = "\$b" ]
+}
+GO_FLOOR=""
+[ -f go.mod ] && GO_FLOOR="\$(sed -n 's/^go \\([0-9][0-9.]*\\).*/\\1/p' go.mod | head -1)"
+GO_AMBIENT_PATH=""; GO_AMBIENT_V=""
+if command -v go >/dev/null 2>&1; then
+  GO_AMBIENT_PATH="\$(command -v go)"
+  GO_AMBIENT_V="\$( GOTOOLCHAIN=auto "\$GO_AMBIENT_PATH" version 2>/dev/null | sed 's/.*go\\([0-9][0-9.]*\\).*/\\1/' )"
+fi
+TOOLS_GO_V=""
+[ -x ~/tools/go/bin/go ] && TOOLS_GO_V="\$( ~/tools/go/bin/go version 2>/dev/null | sed 's/.*go\\([0-9][0-9.]*\\).*/\\1/' )"
+GO_NEED_INSTALL=0
+if [ ! -x ~/tools/go/bin/go ]; then
+  GO_NEED_INSTALL=1
+elif [ -n "\$GO_FLOOR" ] && ! ver_ge "\$TOOLS_GO_V" "\$GO_FLOOR"; then
+  GO_NEED_INSTALL=1
+fi
+if [ "\$GO_NEED_INSTALL" = "1" ]; then
+  printf 'go bootstrap: floor=%s ambient(before)=%s at %s tools(before)=%s\n' "\${GO_FLOOR:-none}" "\${GO_AMBIENT_V:-absent}" "\${GO_AMBIENT_PATH:-none}" "\${TOOLS_GO_V:-absent}" >\$LOGD/toolchain-before.log
+  GO_BOOT_V="\$(curl -s --max-time 15 'https://go.dev/dl/?mode=json' 2>/dev/null | grep -oE 'go[0-9]+\\.[0-9]+(\\.[0-9]+)?' | head -1 | sed 's/^go//')"
+  case "\$GO_BOOT_V" in *[!0-9.]*|"") GO_BOOT_V="" ;; esac
+  case "\$GO_BOOT_V" in *.*.*) ;; *) GO_BOOT_V="" ;; esac
+  GO_BOOT_SRC=discovered
+  if [ -z "\$GO_BOOT_V" ] || { [ -n "\$GO_FLOOR" ] && ! ver_ge "\$GO_BOOT_V" "\$GO_FLOOR"; }; then
+    case "\$GO_FLOOR" in
+      *.*.*) GO_BOOT_V="\$GO_FLOOR"; GO_BOOT_SRC=floor-derived ;;
+      *)     GO_BOOT_V="1.26.5"; GO_BOOT_SRC=legacy-pin ;;
+    esac
+  fi
+  if ( curl -sL -o ~/tools/go.tgz "https://go.dev/dl/go\${GO_BOOT_V}.linux-amd64.tar.gz" && rm -rf ~/tools/go && tar -C ~/tools -xzf ~/tools/go.tgz && rm ~/tools/go.tgz ) >\$LOGD/toolchain.log 2>&1; then
+    TOOLS_GO_V="\$( ~/tools/go/bin/go version 2>/dev/null | sed 's/.*go\\([0-9][0-9.]*\\).*/\\1/' )"
+    if [ -n "\$GO_FLOOR" ] && ! ver_ge "\$TOOLS_GO_V" "\$GO_FLOOR"; then
+      cell toolchain-bootstrap FAIL "installed go\${TOOLS_GO_V:-unknown} (target \$GO_BOOT_V/\$GO_BOOT_SRC) is BELOW the go.mod floor \$GO_FLOOR — the offline cut will refuse: go: go.mod requires go >= \$GO_FLOOR (DF-CRIER-499 preflight)"
+    else
+      cell toolchain-bootstrap OK "go \$GO_BOOT_V installed (\$GO_BOOT_SRC; ~/tools/go; floor=\${GO_FLOOR:-none} ambient=\${GO_AMBIENT_V:-absent} installed=\${TOOLS_GO_V:-absent})"
+    fi
+  else
+    cell toolchain-bootstrap FAIL "\$(tail -2 \$LOGD/toolchain.log 2>/dev/null) — go \$GO_BOOT_V (\$GO_BOOT_SRC) install failed; floor=\${GO_FLOOR:-none} ambient=\${GO_AMBIENT_V:-absent}"
+  fi
 fi
 if [ -f package.json ] && ! command -v node >/dev/null 2>&1 && [ ! -x ~/tools/node/bin/node ]; then
   ( curl -sL -o ~/tools/node.tar.xz https://nodejs.org/dist/v22.22.3/node-v22.22.3-linux-x64.tar.xz && tar -C ~/tools -xf ~/tools/node.tar.xz && mv ~/tools/node-v22.22.3-linux-x64 ~/tools/node && rm ~/tools/node.tar.xz ) >\$LOGD/toolchain.log 2>&1 \
@@ -1940,12 +2800,6 @@ if [ -f package.json ] && ! command -v node >/dev/null 2>&1 && [ ! -x ~/tools/no
     || cell toolchain-bootstrap FAIL "\$(tail -2 \$LOGD/toolchain.log)"
 fi
 if { [ -f pyproject.toml ] || [ -f requirements.txt ]; } && [ ! -x ~/tools/venv/bin/python ]; then
-  # QA-BUNKER-117 (2026-11-18): the gate also arms for a requirements.txt-only
-  # repo. Without it such a repo got NO venv at all (the install arm is the only
-  # other creator) and the suite-adjacent cells ran against the system
-  # interpreter, where the harness runner (pytest) and the repo's declared deps
-  # are absent — 'No module named pytest' on every leg. Creating it here, with
-  # pytest, is the same model the pyproject arm already relies on.
   # QA-BUNKER-57 (2026-10-04): a fresh JIT agent's ensurepip can fail (broken
   # venv, no sudo to fix it), leaving NO pip in the venv — the old chain then
   # died at the first \`pip install\` and four battery cells cascaded rc=127
@@ -2055,7 +2909,7 @@ fi
         ld)
           # QA-H3-14 v3 (2026-09-21, battery 23ae94ab): bare agents lack binutils
           # entirely and GNU make's ./configure aborts with "no acceptable ld
-          # found in $PATH" — ld is NOT a zig subcommand, so it cannot ride the
+          # found in \$PATH" — ld is NOT a zig subcommand, so it cannot ride the
           # plain-forward *) branch. zig serves lld as \`zig ld.lld\`. Live-proven
           # on the kept battery agent: with this wrapper configure passes,
           # build.sh produces GNU Make 4.4.1, and a toy target runs (TOY_OK).
@@ -2075,11 +2929,11 @@ fi
     cell toolchain-bootstrap INFO "no C toolchain on agent (no sudo) and zig install failed - C-toolchain-dependent cells (make bootstrap, rust build scripts) grade ENV-BLOCKED (\$(tail -2 \$LOGD/zig.log))"
   fi
 # QA-H3-14 v2 (2026-09-21, tick h3-2026-09-21-11-07-15): battery 8ff078b2 re-run FALSIFIED v1 — the make
-# bootstrap ran BEFORE the zig C-toolchain leg and defaulted CC=${CC:-cc}; on an agent with NEITHER make NOR cc
+# bootstrap ran BEFORE the zig C-toolchain leg and defaulted CC=\${CC:-cc}; on an agent with NEITHER make NOR cc
 # configure died instantly and make.log stayed EMPTY (silent). v2: the zig leg moves ABOVE the make bootstrap
 # and becomes UNCONDITIONAL (a user-space C toolchain serves make configure AND rust build scripts; re-verified
 # locally with cc masked: zig 0.15.2 bootstraps, make 4.4.1 builds a toy target). The make subshell drops its
-# CC=${CC:-cc} default — CC arrives from the zig export or the cell grades ENV-BLOCKED with the real cause.
+# CC=\${CC:-cc} default — CC arrives from the zig export or the cell grades ENV-BLOCKED with the real cause.
 # v3 (same tick, battery 23ae94ab kept-agent autopsy): configure failed on bare agents with "no acceptable ld
 # found in \$PATH" (no binutils) — the zig loop now also emits an ld wrapper (zig ld.lld), and configure/build.sh
 # output is captured into make.log (the inner >/dev/null redirects made every failure an EMPTY, undiagnosable log).
@@ -2102,6 +2956,236 @@ if command -v make >/dev/null 2>&1; then
   cell toolchain-bootstrap OK "make available (\${MAKE_BIN:+bootstrapped GNU make}\${MAKE_BIN:-preinstalled}) — \$(make --version 2>/dev/null | head -1)"
 elif [ -f Makefile ]; then
   cell toolchain-bootstrap INFO "no make on agent and user-space bootstrap failed — make-based cells will grade ENV-BLOCKED (\$(tail -2 \$LOGD/make.log 2>/dev/null | tr '\n' ' '))"
+fi
+# ─── QA-ASCE-11 (2026-11-25): golangci-lint bootstrap for the declared lint gate ──
+# The mandatory lint cell selects \`make lint\` for repos whose Makefile declares
+# a lint target, and many such targets invoke golangci-lint directly. A fresh
+# JIT agent ships neither golangci-lint nor a way to get it, so the cell died
+#   make: golangci-lint: No such file or directory
+# and graded the REPO FAIL on an environment gap (the declared-skip classifier
+# qa_lint_skipped_declared_golangci keyed on the Makefile's own "not installed,
+# skipping" echo — the make-level missing-binary shape slipped past it).
+# Provision the pinned binary BEFORE the cells, only when the repo actually
+# declares a golangci gate (.golangci.yml/.yaml present, a Makefile lint target
+# invoking golangci-lint, or a workflow referencing golangci/golangci-lint):
+# the version pins the QA CI image (golangci/golangci-lint:v2.12.2-alpine),
+# and a repo that never mentions golangci pays nothing. A failed install
+# grades the bootstrap cell FAIL with the env-gap detail and leaves the lint
+# cell to grade UNVERIFIED via the classifier — env gap, never a repo defect.
+QA_GOLANGCI_V="2.12.2"
+qa_declares_golangci_gate() { # 0 = the repo under test declares a golangci lint gate
+  if [ -f .golangci.yml ] || [ -f .golangci.yaml ]; then return 0; fi
+  if [ -f Makefile ] && grep -qE '^lint:' Makefile 2>/dev/null && grep -q 'golangci-lint' Makefile 2>/dev/null; then return 0; fi
+  if find .github/workflows -maxdepth 1 -type f -exec grep -lE 'golangci-lint|golangci/golangci-lint-action' {} + 2>/dev/null | grep -q .; then return 0; fi
+  return 1
+}
+if qa_declares_golangci_gate && ! command -v golangci-lint >/dev/null 2>&1; then
+  mkdir -p ~/tools/bin
+  if [ -x ~/tools/bin/golangci-lint ]; then
+    export PATH="\$HOME/tools/bin:\$PATH"
+    cell toolchain-bootstrap INFO "golangci-lint v\${QA_GOLANGCI_V} reused from an earlier battery (~/tools/bin; QA-ASCE-11)"
+  elif ( curl -sL -o ~/tools/golangci-lint.tar.gz "https://github.com/golangci/golangci-lint/releases/download/v\${QA_GOLANGCI_V}/golangci-lint-\${QA_GOLANGCI_V}-linux-amd64.tar.gz" && tar -C ~/tools -xzf ~/tools/golangci-lint.tar.gz && mv ~/tools/golangci-lint-\${QA_GOLANGCI_V}-linux-amd64/golangci-lint ~/tools/bin/golangci-lint && rm -rf ~/tools/golangci-lint.tar.gz ~/tools/golangci-lint-\${QA_GOLANGCI_V}-linux-amd64 && chmod +x ~/tools/bin/golangci-lint ) >\$LOGD/golangci.log 2>&1; then
+    export PATH="\$HOME/tools/bin:\$PATH"
+    cell toolchain-bootstrap OK "golangci-lint v\${QA_GOLANGCI_V} installed (~/tools/bin; CI image pin golangci/golangci-lint:v\${QA_GOLANGCI_V}-alpine) — the declared lint gate runs the real binary (QA-ASCE-11)"
+  else
+    cell toolchain-bootstrap FAIL "golangci-lint v\${QA_GOLANGCI_V} install failed (agent env gap, not a repo defect) — declared lint gate grades UNVERIFIED: \$(tail -2 \$LOGD/golangci.log 2>/dev/null)"
+  fi
+fi
+# ─── QA-MUSTER-13-R2 (2026-11-21): native build prerequisites for trees that
+# link libseccomp ────────────────────────────────────────────────────────────
+# WHY: the fresh-install and upgrade cells compile the repo's cgo dependency
+# github.com/seccomp/libseccomp-golang (its cgo line is \`pkg-config: libseccomp\`).
+# A clean JIT agent ships NO libseccomp development files, so those builds died on
+# a HARNESS-ENV gap and graded the repo FAIL:
+#   upgrade FAIL "previous release v0.1.0 would not build (streamed tree):
+#     ... exec: \"pkg-config\": executable file not found in \$PATH"
+#   upgrade FAIL "... Package libseccomp was not found in the pkg-config search path"
+# (muster QA-MUSTER-13 + this recurrence; controller repro: with pkg-config and
+# libseccomp.pc present the SAME streamed tree builds rc=0, so the whole mechanism
+# is battery-side provisioning and no product file changes). Provision BEFORE any
+# build cell — and derive the need from the trees about to be built (this tree's
+# go.mod/go.sum and the host-streamed previous-release tree), so a repo that does
+# not link libseccomp pays nothing and installs nothing:
+#   1 already present   -> one INFO line, no install attempt (idempotent)
+#   2 root              -> distro package manager installs pkg-config + libseccomp-dev
+#   3 no root (agents)  -> user-space sysroot in ~/tools/sysroot: \`apt-get download\`
+#                          or \`apk fetch\` unprivileged, \`dpkg-deb -x\`/\`tar\` extract,
+#                          rewrite each .pc prefix onto the sysroot, export
+#                          PKG_CONFIG_PATH/CGO_CFLAGS/CGO_LDFLAGS/LIBRARY_PATH so
+#                          pkg-config AND the C linker resolve the library there.
+#                          A sysroot left by an earlier battery on a kept agent is
+#                          reused instead of re-downloaded.
+#   4 cannot provision  -> QA_NATIVE_SYSDEPS_BLOCKED=<reason>, and the build cells
+#                          grade ENV-BLOCKED naming it instead of grading the repo
+#                          FAIL on a prerequisite the agent never had.
+QA_NATIVE_SYSDEPS_BLOCKED=""
+qa_needs_seccomp_dev() { # 0 = a tree we are about to build links libseccomp
+  local f
+  for f in go.mod go.sum "\$HOME/qa-up-prev/go.mod" "\$HOME/qa-up-prev/go.sum"; do
+    [ -f "\$f" ] && grep -qi 'libseccomp' "\$f" 2>/dev/null && return 0
+  done
+  return 1
+}
+qa_seccomp_dev_ready() { # 0 = pkg-config answers for libseccomp
+  command -v pkg-config >/dev/null 2>&1 || return 1
+  pkg-config --exists libseccomp >/dev/null 2>&1
+}
+qa_native_prereq_failure() { # <log> — 0 = log carries a native-prereq signature
+  grep -qiE 'exec: "pkg-config"|pkg-config: (executable file )?not found|pkg-config search path|Package libseccomp was not found|seccomp\.h: (No such file|not found)|fatal error: seccomp\.h' "\$1" 2>/dev/null
+}
+qa_seccomp_sysroot_export() { # <sysroot> — export the sysroot into pkg-config + cgo
+  local sr="\$1" pcdir libdir
+  pcdir="\$(find "\$sr" -name 'libseccomp.pc' -exec dirname {} \; 2>/dev/null | head -1)"
+  libdir="\$(find "\$sr" -name 'libseccomp.so' -exec dirname {} \; 2>/dev/null | head -1)"
+  [ -z "\$libdir" ] && libdir="\$(find "\$sr" -name 'libseccomp.so.*' -exec dirname {} \; 2>/dev/null | head -1)"
+  [ -n "\$pcdir" ] && export PKG_CONFIG_PATH="\$pcdir\${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}"
+  [ -n "\$libdir" ] && export LIBRARY_PATH="\$libdir\${LIBRARY_PATH:+:\$LIBRARY_PATH}"
+  [ -n "\$libdir" ] && export LD_LIBRARY_PATH="\$libdir\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+  [ -d "\$sr/usr/include" ] && export CGO_CFLAGS="\${CGO_CFLAGS:-} -I\$sr/usr/include"
+  [ -n "\$libdir" ] && export CGO_LDFLAGS="\${CGO_LDFLAGS:-} -L\$libdir"
+  return 0
+}
+if qa_needs_seccomp_dev; then
+  if qa_seccomp_dev_ready; then
+    cell toolchain-bootstrap INFO "native build prereq already present: pkg-config + libseccomp.pc \$(pkg-config --modversion libseccomp 2>/dev/null) — nothing installed (QA-MUSTER-13-R2)"
+  else
+    QA_SYSROOT="\$HOME/tools/sysroot"
+    QA_PM=""
+    for qa_c in apt-get dnf yum apk; do command -v "\$qa_c" >/dev/null 2>&1 && { QA_PM="\$qa_c"; break; }; done
+    mkdir -p "\$LOGD" 2>/dev/null || true
+    [ -f "\$LOGD/native-sysdeps.log" ] || : >"\$LOGD/native-sysdeps.log" 2>/dev/null || true
+    if [ "\$(id -u)" = "0" ] && [ -n "\$QA_PM" ]; then
+      case "\$QA_PM" in
+        apt-get) apt-get install -y --no-install-recommends pkg-config libseccomp-dev >>"\$LOGD/native-sysdeps.log" 2>&1 || true ;;
+        dnf|yum) "\$QA_PM" install -y pkgconf-pkg-config libseccomp-devel >>"\$LOGD/native-sysdeps.log" 2>&1 || true ;;
+        apk) apk add --no-cache pkgconf libseccomp-dev >>"\$LOGD/native-sysdeps.log" 2>&1 || true ;;
+      esac
+    fi
+    if ! qa_seccomp_dev_ready; then
+      # No sudo on bunker agents (\`sudo -n\` is password-gated), and apt-get download
+      # needs no privilege off the image's own apt lists.
+      mkdir -p "\$QA_SYSROOT" "\$HOME/tools/bin" 2>/dev/null || true
+      qa_reused=""
+      if [ -n "\$(find "\$QA_SYSROOT" -name 'libseccomp.pc' 2>/dev/null | head -1)" ]; then
+        qa_reused="reused sysroot from an earlier battery"
+      else
+        qa_dl="\$(mktemp -d "\$HOME/tools/native-dl.XXXXXX" 2>/dev/null || true)"
+        if [ -n "\$qa_dl" ]; then
+          if [ "\$QA_PM" = "apt-get" ] && command -v dpkg-deb >/dev/null 2>&1; then
+            for qa_pkg in libseccomp-dev libseccomp2 pkgconf-bin pkgconf pkg-config; do
+              ( cd "\$qa_dl" && apt-get download "\$qa_pkg" ) >>"\$LOGD/native-sysdeps.log" 2>&1 || true
+            done
+            for qa_deb in "\$qa_dl"/*.deb; do
+              [ -f "\$qa_deb" ] && { dpkg-deb -x "\$qa_deb" "\$QA_SYSROOT" >>"\$LOGD/native-sysdeps.log" 2>&1 || true; }
+            done
+          elif [ "\$QA_PM" = "apk" ]; then
+            for qa_pkg in libseccomp-dev libseccomp pkgconf; do
+              ( cd "\$qa_dl" && apk fetch --allow-untrusted -o . "\$qa_pkg" ) >>"\$LOGD/native-sysdeps.log" 2>&1 || true
+            done
+            for qa_apk in "\$qa_dl"/*.apk; do
+              [ -f "\$qa_apk" ] && { tar -xzf "\$qa_apk" -C "\$QA_SYSROOT" >>"\$LOGD/native-sysdeps.log" 2>&1 || true; }
+            done
+          fi
+          # Distro .pc files hard-code prefix=/usr, which points the compiler at the
+          # agent's REAL /usr (no dev files there) — relocate each onto the sysroot.
+          find "\$QA_SYSROOT" -name '*.pc' -print 2>/dev/null | while IFS= read -r qa_pc; do
+            sed -i "s|^prefix=.*|prefix=\$QA_SYSROOT/usr|" "\$qa_pc" 2>/dev/null || true
+          done
+          qa_seccomp_sysroot_export "\$QA_SYSROOT"
+          # The thinnest agents have no pkg-config at all: expose the extracted
+          # pkgconf under that name on the qa bin dir.
+          if ! command -v pkg-config >/dev/null 2>&1; then
+            for qa_pcbin in "\$QA_SYSROOT/usr/bin/pkg-config" "\$QA_SYSROOT/usr/bin/pkgconf"; do
+              [ -x "\$qa_pcbin" ] && { ln -sf "\$qa_pcbin" "\$HOME/tools/bin/pkg-config" 2>/dev/null || true; break; }
+            done
+            command -v pkg-config >/dev/null 2>&1 || export PATH="\$HOME/tools/bin:\$PATH"
+          fi
+        fi
+      fi
+      qa_seccomp_sysroot_export "\$QA_SYSROOT"
+      if [ -n "\$qa_reused" ]; then
+        cell toolchain-bootstrap INFO "\$qa_reused: pkg-config + libseccomp.pc from \$QA_SYSROOT (no download needed) — QA-MUSTER-13-R2"
+      fi
+    fi
+    if qa_seccomp_dev_ready; then
+      cell toolchain-bootstrap OK "native build prereq provisioned for libseccomp-linked trees: pkg-config=\$(command -v pkg-config), libseccomp \$(pkg-config --modversion libseccomp 2>/dev/null) from user-space sysroot \$QA_SYSROOT (no sudo) — QA-MUSTER-13-R2"
+    else
+      QA_NATIVE_SYSDEPS_BLOCKED="pkg-config/libseccomp-dev unavailable on this agent (pm=\${QA_PM:-none}, uid=\$(id -u), sysroot=\$QA_SYSROOT) — see \$LOGD/native-sysdeps.log"
+      cell toolchain-bootstrap INFO "ENV-BLOCKED: \$QA_NATIVE_SYSDEPS_BLOCKED — libseccomp-linked trees cannot compile here; build cells grade ENV-BLOCKED instead of FAIL"
+    fi
+  fi
+fi
+# ─── QA-MUSTER-13-R2 (2026-11-21): honor the toolchain the module documents when
+# the agent's newest go refuses a PREBUILT archive ─────────────────────────────
+# WHY: go1.26.11/1.27.4+ implement the CVE-2026-97038 cgo hardening — the go
+# command scans the -L dirs of #cgo LDFLAGS and rejects archives carrying LTO
+# bitcode (isDisallowedLTOSection / .llvmbc in cmd/go/internal/work/security.go).
+# muster v0.1.0 vendors wasmtime-go v8's prebuilt libwasmtime.a, which carries
+# .llvmbc, so on a newest-go agent the streamed previous tree died with
+#   github.com/bytecodealliance/wasmtime-go/v8: disallowed LTO section ".llvmbc"
+#   in #cgo LDFLAGS: .../libwasmtime.a
+# even with libseccomp.pc provisioned — a second missing native-build
+# prerequisite, and NOT a repo defect (the module documents its own floor:
+# \`go 1.26.1\`, a toolchain that predates the check). The agent's newest-go
+# selection is QA-MUSTER-051's business and is untouched here; this is a single,
+# bounded retry that fires ONLY on that exact signature, uses the toolchain the
+# module documents, and writes both attempts into the same cell log.
+QA_TOOLCHAIN_FALLBACK=""
+qa_go_module_floor() { # <dir> -> the \`go\` directive of that dir's go.mod
+  sed -n 's/^go[[:space:]]\{1,\}\([0-9][0-9.]*\).*/\1/p' "\$1/go.mod" 2>/dev/null | head -1
+}
+qa_toolchain_lto_rejection() { # <log> — 0 = the go command refused a prebuilt LTO archive
+  grep -qiE 'disallowed LTO (section|segment)|disallowed LLVM LTO section' "\$1" 2>/dev/null
+}
+qa_retry_with_documented_go() { # <log> <dir> <cmd> [timeout-s] — one bounded retry
+  local log="\$1" dir="\$2" cmd="\$3" tmo="\${4:-}" floor gov rc
+  floor="\$(qa_go_module_floor "\$dir")"
+  [ -n "\$floor" ] || return 1
+  gov="\$(go version 2>/dev/null | sed 's/^go version go\([^ ]*\).*/\1/')"
+  {
+    printf '\n=== QA-MUSTER-13-R2: this agent go (%s) rejects a prebuilt archive that carries LLVM bitcode (CVE-2026-97038 cgo LTO check) — not a repo defect.\n' "\${gov:-unknown}"
+    printf '=== retrying ONCE with the toolchain the module documents (go.mod: go %s) via GOTOOLCHAIN=go%s\n' "\$floor" "\$floor"
+  } >> "\$log"
+  if [ -n "\$tmo" ]; then
+    ( cd "\$dir" && GOTOOLCHAIN="go\$floor" timeout "\$tmo" bash -c "\$cmd" ) >> "\$log" 2>&1
+  else
+    ( cd "\$dir" && GOTOOLCHAIN="go\$floor" bash -c "\$cmd" ) >> "\$log" 2>&1
+  fi
+  rc=\$?
+  printf 'TOOLCHAIN-FALLBACK GOTOOLCHAIN=go%s rc=%s\n' "\$floor" "\$rc" >> "\$log"
+  [ "\$rc" -eq 0 ] && QA_TOOLCHAIN_FALLBACK="go\$floor"
+  return "\$rc"
+}
+# QA-CODING-HERMES-TOOLS-6 (2026-10-24): jq is a hard prerequisite of the
+# target repos' own documented batteries (README "jq without root", Makefile
+# verify jq guard, probe scripts asserting through jq -e), but the bootstrap
+# below provisioned go/make/gcc/node and NOT jq — so on a fresh agent every
+# probe leg died "jq: command not found" (bash 127) and ci-pass graded a bare
+# native rc=1 with seven red tests that are green on a box with jq (agent
+# 1d4fd817/bunker-mvp, 2026-10-23). Install a STATIC jq user-space (no sudo)
+# when none is on PATH, into the existing ~/tools/bin qa bin dir. QA_JQ_PATH
+# feeds the ci-pass cell's detail so a jq-less red is attributable at the cell.
+# NOTE: the curl carries -L on purpose — releases/latest/download is a 302
+# redirect and -o WITHOUT -L writes the empty redirect body rc=0, which then
+# passes [ -x ] as a 0-byte "jq" (false-OK install). The OK grade requires a
+# real --version string from the binary itself, never mere file presence.
+export QA_JQ_PATH=""
+if ! command -v jq >/dev/null 2>&1; then
+  if ! { [ -x ~/tools/bin/jq ] && [ -n "\$( ~/tools/bin/jq --version 2>/dev/null | head -1 )" ]; }; then
+    mkdir -p ~/tools/bin
+    ( curl -fsSLo ~/tools/bin/jq https://github.com/stedolan/jq/releases/latest/download/jq-linux64 && chmod +x ~/tools/bin/jq ) >\$LOGD/jq.log 2>&1
+  fi
+  JQV="\$( ~/tools/bin/jq --version 2>/dev/null | head -1 )"
+  if [ -n "\$JQV" ]; then
+    export PATH="\$HOME/tools/bin:\$PATH"
+    export QA_JQ_PATH="\$HOME/tools/bin/jq"
+    cell toolchain-bootstrap OK "jq installed (static jq-linux64 -> \$JQV at \$QA_JQ_PATH)"
+  else
+    cell toolchain-bootstrap FAIL "\$(tail -2 \$LOGD/jq.log 2>/dev/null) — jq absent and static install failed; probe legs will die jq: command not found (QA-CODING-HERMES-TOOLS-6)"
+  fi
+else
+  export QA_JQ_PATH="\$(command -v jq)"
+  cell toolchain-bootstrap OK "jq present (\$QA_JQ_PATH)"
 fi
 # FIX 1 · system-dep probe (QA-WARPFS-9 rework 3, 2026-09-19): the zig leg above
 # supplies a C toolchain, but a rust repo ALSO links against system libraries
@@ -2138,7 +3222,29 @@ if [ -f Cargo.toml ]; then
   fi
 fi
 export RUST_MISSING_SYS_DEPS
-command -v go >/dev/null 2>&1 && command -v node >/dev/null 2>&1 && cell toolchain-bootstrap OK "go+node ready"
+# DF-CRIER-499 preflight (2026-11-05): judge the toolchain the legs will
+# ACTUALLY run — the first go on PATH after bootstrap, probed with
+# GOTOOLCHAIN=auto (under auto, 'go version' can report a toolchain Go just
+# downloaded, masking the shortfall) — never mere presence. A bootstrap that
+# leaves a below-floor or absent go first on PATH fails HERE, naming the
+# floor, the found version and the exact refusal the offline legs would hit,
+# instead of leaving chaos-disconnect to discover it (and grade UNVERIFIED).
+GO_EFFECTIVE_PATH=""; GO_EFFECTIVE_V=""
+if command -v go >/dev/null 2>&1; then
+  GO_EFFECTIVE_PATH="\$(command -v go)"
+  GO_EFFECTIVE_V="\$( GOTOOLCHAIN=auto "\$GO_EFFECTIVE_PATH" version 2>/dev/null | sed 's/.*go\\([0-9][0-9.]*\\).*/\\1/' )"
+fi
+if [ -f go.mod ]; then
+  if [ -z "\$GO_EFFECTIVE_V" ]; then
+    cell toolchain-bootstrap FAIL "no runnable go first on PATH after bootstrap (ambient(before)=\${GO_AMBIENT_V:-absent} at \${GO_AMBIENT_PATH:-none}; ~/tools/go=\${TOOLS_GO_V:-absent}) and go.mod declares floor \${GO_FLOOR:-unknown} — go legs die 127 and GOTOOLCHAIN=auto legs cannot download a toolchain (DF-CRIER-499 preflight)"
+  elif [ -n "\$GO_FLOOR" ] && ! ver_ge "\$GO_EFFECTIVE_V" "\$GO_FLOOR"; then
+    cell toolchain-bootstrap FAIL "go \$GO_EFFECTIVE_V first on PATH (\$GO_EFFECTIVE_PATH) is BELOW the go.mod floor \$GO_FLOOR — offline legs will refuse: go: go.mod requires go >= \$GO_FLOOR (running go \$GO_EFFECTIVE_V; GOTOOLCHAIN=auto) (DF-CRIER-499 preflight)"
+  elif command -v node >/dev/null 2>&1; then
+    cell toolchain-bootstrap OK "go+node ready (go \$GO_EFFECTIVE_V at \$GO_EFFECTIVE_PATH, probed GOTOOLCHAIN=auto; floor=\${GO_FLOOR:-none} ambient(before)=\${GO_AMBIENT_V:-absent})"
+  fi
+else
+  command -v go >/dev/null 2>&1 && command -v node >/dev/null 2>&1 && cell toolchain-bootstrap OK "go+node ready"
+fi
 
 # QA-BUNKER-078 (2026-10-30): the fresh-install artifact expectation is DERIVED
 # from the install leg, never from a literal tool name.  Three couplings to
@@ -2217,11 +3323,6 @@ install_artifact_snapshot | LC_ALL=C sort -u > "\$INSTALL_ARTIFACT_BEFORE"
 # rc=127 as a false repo FAIL. Grade UNVERIFIED before running anything.
 # (QA_ECOSYSTEM is only assigned later, in the upgrade block — test the
 # ecosystem here the same way the installer is picked, from $install_cmd.)
-# QA-BUNKER-117 (2026-11-18): an install command that CREATES its own venv gets
-# pip from the venv itself (ensurepip), so the pip-absent gate must not preempt
-# it — otherwise a requirements.txt repo on an agent whose system pip is missing
-# grades UNVERIFIED with its install never attempted (the very "graded OK/UNVERIFIED
-# having installed ZERO deps" class this row closes).
 if printf '%s' "$install_cmd" | grep -q pip && ! printf '%s' "$install_cmd" | grep -q 'python3 -m venv' && ! qa_have_pip; then
   cell fresh-install UNVERIFIED "pip absent on agent (ensurepip failed; no sudo) — the install step was never run, so the repo is untested by this cell"
 else
@@ -2235,8 +3336,13 @@ else
 # compound installer a single killable child; the agent has bash by definition
 # (qa-run.sh itself runs under it), and coreutils timeout is already a
 # dependency of the chaos cells below.
-INST_TIMEOUT_S="\${BUNKER_QA_INSTALL_TIMEOUT_S:-${BUNKER_QA_INSTALL_TIMEOUT_S:-3600}}"
+INST_TIMEOUT_S="\${BUNKER_QA_INSTALL_TIMEOUT_S:-3600}"
 ( timeout "\$INST_TIMEOUT_S" bash -c '$install_cmd' ) >\$LOGD/inst.log 2>&1; inst_rc=\$?
+# QA-MUSTER-13-R2: a newest-go agent rejects the module's prebuilt LTO archives
+# (CVE-2026-97038 cgo check) — retry once with the toolchain go.mod documents.
+if [ \$inst_rc -ne 0 ] && qa_toolchain_lto_rejection \$LOGD/inst.log; then
+  qa_retry_with_documented_go \$LOGD/inst.log . '$install_cmd' "\$INST_TIMEOUT_S" && inst_rc=0 || inst_rc=\$?
+fi
 # FIX 2 / QA-WARPFS-9 rework 3 (2026-09-19): the condition above catches the bare
 # C toolchain. The OTHER environment failure the live agent produced is a rust
 # repo whose crates link a system library (openssl via git2, fuse3 via hilo-fuse):
@@ -2258,6 +3364,8 @@ elif [ \$inst_rc -eq 0 ]; then
 elif [ \$inst_rc -eq 127 ] || grep -qi 'command not found' \$LOGD/inst.log; then cell fresh-install INFO "ENV-BLOCKED: the agent lacks a build tool the install step calls (\$(grep -m1 -oE '[a-zA-Z0-9_.-]+: command not found' \$LOGD/inst.log || echo rc=\$inst_rc)) and has no sudo to install it — harness env, not a repo defect: \$(tail -1 \$LOGD/inst.log)"
 elif build_env_failure \$LOGD/inst.log; then cell fresh-install INFO "ENV-BLOCKED: agent has no C toolchain (build-script link failure) — not a repo defect; README documents build-essential"
 elif [ -n "\$RUST_MISSING_SYS_DEPS" ] && build_sys_dep_failure \$LOGD/inst.log; then cell fresh-install INFO "ENV-BLOCKED: agent is missing system deps [\$RUST_MISSING_SYS_DEPS] and the build died in a *-sys build script — no sudo to apt install, not a repo defect; README documents the full dependency set: \$( { grep -m1 -E 'failed to run custom build command' \$LOGD/inst.log 2>/dev/null || grep -m1 'development packages' \$LOGD/inst.log 2>/dev/null; } | cut -c1-200 )"
+elif qa_toolchain_lto_rejection \$LOGD/inst.log; then cell fresh-install INFO "ENV-BLOCKED: the agent's go rejected the module's prebuilt LLVM-bitcode archive (CVE-2026-97038 cgo check) and the go.mod-documented-toolchain retry did not recover — agent toolchain selection, not a repo defect: \$(fail_detail \$inst_rc \$LOGD/inst.log $install_cmd)"
+elif qa_native_prereq_failure \$LOGD/inst.log; then cell fresh-install INFO "ENV-BLOCKED: install died on a missing native build prerequisite (pkg-config / libseccomp.pc) — agent env, not a repo defect\${QA_NATIVE_SYSDEPS_BLOCKED:+ [\$QA_NATIVE_SYSDEPS_BLOCKED]}: \$(fail_detail \$inst_rc \$LOGD/inst.log $install_cmd)"
 else cell fresh-install FAIL "rc=\$inst_rc: \$(tail -2 \$LOGD/inst.log)"; fi
 fi # QA-BUNKER-57 pip-absent gate
 
@@ -2314,10 +3422,16 @@ elif [ -f go.mod ]; then
   # root .go files can exist yet be build-tag-excluded (release-engineer
   # 2026-09-20: "build constraints exclude all Go files" for a root go run).
   gofirst=""
+  gomod_base=\$(awk '/^module[[:space:]]+/ {print \$2; exit}' go.mod 2>/dev/null | awk -F/ '{print \$NF}')
   if [ -d cmd ]; then
-    gofirst=\$(grep -rlsE '^package main' cmd --include='*.go' 2>/dev/null | sort | head -1)
+    # QA-OFF-BY-ONE-15-R2 (2026-11-03): prefer the module-named product main.
+    goqueue=\$(grep -rlsE '^package main' cmd --include='*.go' 2>/dev/null | xargs -r -n1 dirname 2>/dev/null | sort -u)
+    for godir in \$goqueue; do
+      if [ "\$(basename "\$godir")" = "\$gomod_base" ]; then gofirst="\$godir"; break; fi
+    done
+    [ -n "\$gofirst" ] || gofirst=\$(printf '%s\\n' "\$goqueue" | sed -n '1p')
   fi
-  if [ -n "\$gofirst" ]; then BIN="go run ./\$(dirname "\$gofirst")"
+  if [ -n "\$gofirst" ]; then BIN="go run ./\$gofirst"
   elif ls ./*.go >/dev/null 2>&1 && grep -qsE '^package main' ./*.go; then BIN="go run ."
   fi
 elif [ -f pyproject.toml ]; then
@@ -2346,7 +3460,13 @@ if [ -n "\$LINT_CMD" ]; then
     cell lint INFO "lint runner unavailable on agent: \${LINT_CMD%% *} — lint was not run"
   else
     ( \$LINT_CMD ) >\$LOGD/lint.log 2>&1; lint_rc=\$?
-    if [ \$lint_rc -eq 0 ]; then cell lint OK "\$LINT_CMD (rc=0)"
+    if qa_lint_skipped_declared_golangci "\$LINT_CMD" "\$PWD" "\$LOGD/lint.log"; then
+      cell lint UNVERIFIED "golangci-lint not installed on agent — the repo's declared lint gate did not run"
+    elif [ \$lint_rc -eq 127 ]; then
+      # QA-ASCE-11 backstop: rc=127 is shell "command not found" — an agent env
+      # gap, never a repo lint result; grade it UNVERIFIED (declared-skip).
+      cell lint UNVERIFIED "lint runner missing on agent (rc=127): \$LINT_CMD — the lint gate did not run"
+    elif [ \$lint_rc -eq 0 ]; then cell lint OK "\$LINT_CMD (rc=0)"
     else cell lint FAIL "\$(fail_detail \$lint_rc \$LOGD/lint.log \$LINT_CMD)"; fi
   fi
 else
@@ -2362,52 +3482,138 @@ if [ "\$native_cmd" = "echo no-test-path" ]; then
 elif printf '%s' "\$native_cmd" | grep -q pytest && ! qa_have_pip; then
   cell tests UNVERIFIED "pip absent on agent — the detected pytest suite was not run"
 else
-  ( $native_cmd ) >\$LOGD/tests.log 2>&1; TEST_RC=\$?
+  # QA-WARPFS-040 (2026-11-11): this cell had NO deadline — a suite that hangs
+  # (warpfs: cargo test past 3h on a fresh JIT agent) ran until the agent TTL and
+  # took the whole battery with it, so the tick produced zero product coverage.
+  # term+kill enforcement, ported from the tracked mirror's ci-pass native leg
+  # (QA-HIVEMIND-WORK-18(c)): TERM at BUNKER_QA_NATIVE_TEST_TIMEOUT (default
+  # 5400s), KILL 30s later. rc=124 grades UNVERIFIED below — a battery deadline
+  # is a harness limit, never a product verdict.
+  QA_TESTS_CMD="$native_cmd"
+  tests_start=\$(date +%s)
+  ( timeout -k 30 \${BUNKER_QA_NATIVE_TEST_TIMEOUT:-5400} bash -c "\$QA_TESTS_CMD" ) >\$LOGD/tests.log 2>&1; TEST_RC=\$?
+  tests_end=\$(date +%s)
+  tests_dur=\$(( tests_end - tests_start ))
+  [ \$TEST_RC -eq 0 ] && ! vacuous_native_suite \$LOGD/tests.log || tests_dur=0
   if [ \$TEST_RC -eq 0 ] && ! vacuous_native_suite \$LOGD/tests.log; then
-    cell tests OK "\$native_cmd (rc=0)"
+    cell tests OK "\$QA_TESTS_CMD (rc=0, completed in \${tests_dur}s — chaos-disconnect baseline)"
   elif [ \$TEST_RC -eq 0 ]; then
     cell tests UNVERIFIED "detected native command produced no test result (vacuous suite)"
+  elif [ \$TEST_RC -eq 124 ]; then
+    cell tests UNVERIFIED "native suite exceeded the battery deadline (\${BUNKER_QA_NATIVE_TEST_TIMEOUT:-5400}s TERM, +30s KILL) — the suite did NOT finish, so this is a harness time-budget limit and NOT a product verdict (QA-WARPFS-040); last output: \$(tail -3 \$LOGD/tests.log 2>/dev/null | tr '\n' '|')"
   elif native_runner_missing \$LOGD/tests.log; then
     cell tests UNVERIFIED "native test runner unavailable — suite never ran: \$(native_runner_missing_cause \$LOGD/tests.log)"
   else
-    cell tests FAIL "\$(fail_detail \$TEST_RC \$LOGD/tests.log \$native_cmd)"
+    cell tests FAIL "\$(tests_fail_detail \$TEST_RC \$LOGD/tests.log \$QA_TESTS_CMD)"
   fi
 fi
 
 # 3 · docker_build — build the first repository Dockerfile when one exists.
+# DF-CRIER-498 (2026-11-03 bunker-las-03 evidence): this cell raced the rootless
+# daemon on fresh agents — bare \`docker build\` fell back to the
+# /run/user/<uid>/docker.sock guess and graded FAIL as a closed-pipe tar abort
+# before any daemon was up. Now: resolve + WAIT for an answering docker endpoint
+# (DOCKER_HOST -> bunker agent socket -> /run/user/<uid> -> /var/run/docker.sock)
+# BEFORE building; a daemon that never answers grades a NAMED harness gap (INFO),
+# not an unattributable build failure. The OK/FAIL detail records the builder in
+# use (buildx vs legacy) and the exact build-context size (du -sb bytes).
 DOCKERFILE_PATH=\$(find . -maxdepth 4 -type f -name 'Dockerfile*' \
   -not -path './.git/*' -not -path './node_modules/*' -not -path './.venv/*' \
   -not -path './vendor/*' 2>/dev/null | sort | head -1)
 if [ -n "\$DOCKERFILE_PATH" ]; then
   if ! command -v docker >/dev/null 2>&1; then
     cell docker_build INFO "docker unavailable on agent — Dockerfile \$DOCKERFILE_PATH was not built"
+  elif ! qa_docker_endpoint_wait; then
+    cell docker_build INFO "harness gap: no answering docker daemon — \$qa_docker_endpoint_note; Dockerfile \$DOCKERFILE_PATH not built on this fresh agent (environment gap, not a repo defect)"
   else
-    DOCKER_CONTEXT=\$(dirname "\$DOCKERFILE_PATH")
-    ( docker build -f "\$DOCKERFILE_PATH" "\$DOCKER_CONTEXT" ) >\$LOGD/docker-build.log 2>&1; docker_build_rc=\$?
-    if [ \$docker_build_rc -eq 0 ]; then cell docker_build OK "docker build -f \$DOCKERFILE_PATH \$DOCKER_CONTEXT (rc=0)"
-    else cell docker_build FAIL "\$(fail_detail \$docker_build_rc \$LOGD/docker-build.log docker build -f \$DOCKERFILE_PATH \$DOCKER_CONTEXT)"; fi
+    # QA-HERMES-CANOPY-51: the context is the REPO ROOT (this script's cwd --
+    # qa-run.sh cd's to ~/qa-<proj>), never the Dockerfile's dirname. A repo
+    # whose Dockerfile lives at deploy/Dockerfile builds with the repo root as
+    # context (hermes-canopy Makefile:179 and .github/workflows/build.yml:142
+    # both run "-f deploy/Dockerfile ."), so the dirname context ran the
+    # equivalent of "-f deploy/Dockerfile deploy" and graded a VALID Dockerfile
+    # FAIL (legacy builder rc=1: the subdir context lacks the Dockerfile's
+    # root-relative COPY sources; 2026-11-20 battery, row QA-HERMES-CANOPY-55).
+    # DOCKER_BUILD_CONTEXT overrides the default -- set it agent-side, or
+    # BUNKER_QA_DOCKER_CONTEXT at launch to bake it into this script.
+    QA_DOCKER_CONTEXT_DEFAULT="\${BUNKER_QA_DOCKER_CONTEXT:-}"
+    DOCKER_CONTEXT="\${DOCKER_BUILD_CONTEXT:-\${QA_DOCKER_CONTEXT_DEFAULT:-.}}"
+    DOCKER_CTX_BYTES=\$(du -sb "\$DOCKER_CONTEXT" 2>/dev/null | cut -f1)
+    # QA-ASCE-12 (2026-11-25 JIT-bunker battery): pin the build path to the
+    # compose leg's resolution BEFORE any docker call — the agent's own
+    # rootless daemon socket, baked from the harness env at render time (the
+    # same export the compose leg makes). The endpoint wait above stays the
+    # build gate and the gap note, but its candidate pick can be the
+    # ANSWERING-but-wrong /run/user user-socket guess: socket activation
+    # accepts on contact and answers a version probe while the real daemon is
+    # still booting, and the build then died with an unattributable
+    # failed-to-connect error against that guess. Export the agent's own
+    # socket unconditionally, and record the exported endpoint as ONE
+    # grep-able DOCKER_HOST=<value> line at the head of the cell's build log.
+    export DOCKER_HOST="unix:///run/bunker/$agent/docker.sock"
+    if docker buildx version >/dev/null 2>&1; then DOCKER_BUILDER=buildx; else DOCKER_BUILDER=legacy; fi
+    { echo "DOCKER_HOST=\${DOCKER_HOST:-unset}"; docker build -f "\$DOCKERFILE_PATH" "\$DOCKER_CONTEXT"; } >\$LOGD/docker-build.log 2>&1; docker_build_rc=\$?
+    if [ \$docker_build_rc -eq 0 ]; then
+      cell docker_build OK "docker build -f \$DOCKERFILE_PATH \$DOCKER_CONTEXT (rc=0, builder=\$DOCKER_BUILDER, context=\${DOCKER_CTX_BYTES:-unknown}B, endpoint=\$DOCKER_HOST)"
+    elif grep -v '^DOCKER_HOST=' \$LOGD/docker-build.log 2>/dev/null | grep -qE 'Cannot connect to the Docker daemon|Is the docker daemon running|docker\.sock|broken pipe|unexpected EOF'; then
+      cell docker_build FAIL "docker daemon connection lost during build (builder=\$DOCKER_BUILDER, context=\${DOCKER_CTX_BYTES:-unknown}B, endpoint=\${DOCKER_HOST:-default}) — named transport failure: \$(grep -v '^DOCKER_HOST=' \$LOGD/docker-build.log 2>/dev/null | grep -m1 -E 'Cannot connect to the Docker daemon|Is the docker daemon running|docker\.sock|broken pipe|unexpected EOF' | cut -c1-160)"
+    else
+      cell docker_build FAIL "\$(fail_detail \$docker_build_rc \$LOGD/docker-build.log docker build -f \$DOCKERFILE_PATH \$DOCKER_CONTEXT) (builder=\$DOCKER_BUILDER, context=\${DOCKER_CTX_BYTES:-unknown}B)"
+    fi
   fi
 else
   cell docker_build N/A "no Dockerfile trigger"
 fi
 
 # 4 · compose_config — validate the first compose file without starting it.
+# QA-CRIER-067 (2026-11-17): this cell used to probe the compose capability
+# with \`docker compose version\` BEFORE toolchain-bootstrap installs the
+# compose plugin (~/.docker/cli-plugins/docker-compose — FIX 1 · QA-WARPFS-11,
+# later in this same run), so a fresh agent graded
+#   cell compose_config INFO "compose runner unavailable on agent — ..."
+# in a run whose HARNESS-COMPOSE probe then proved the capability present and
+# whose docker-deploy cell built and started the stack. Fix WITHOUT moving the
+# cell (fixed order contract: lint, tests, docker_build, compose_config before
+# ci-pass): resolve the runner ON DEMAND — the user-space plugin when it is
+# executable, then \`docker compose\`, then legacy \`docker-compose\` — and
+# make the resolve itself the probe, so a plugin installed later in the run is
+# picked up here. Grading stays honest: a compose-file-absent run is N/A
+# (unchanged); a run where nothing resolves AND docker itself is unusable
+# stays INFO/ENV-BLOCKED, but the detail names the probe command, its exit
+# code, and the plugin path that was checked.
 COMPOSE_FILE_PATH=\$(find . -maxdepth 4 -type f \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose*.yml' -o -name 'compose*.yaml' \) \
   -not -path './.git/*' -not -path './node_modules/*' -not -path './.venv/*' \
   -not -path './vendor/*' 2>/dev/null | sort | head -1)
 if [ -n "\$COMPOSE_FILE_PATH" ]; then
-  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-    ( docker compose -f "\$COMPOSE_FILE_PATH" config ) >\$LOGD/compose-config.log 2>&1; compose_config_rc=\$?
-    compose_config_cmd="docker compose -f \$COMPOSE_FILE_PATH config"
+  compose_plugin_bin="\$HOME/.docker/cli-plugins/docker-compose"
+  compose_bin=""; compose_bin_kind=""; compose_probe_cmd=""; compose_probe_rc=""
+  if [ -x "\$compose_plugin_bin" ]; then
+    compose_bin="\$compose_plugin_bin"; compose_bin_kind="user-space cli-plugin"
+  elif command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    compose_bin="docker compose"; compose_bin_kind="docker cli plugin"
   elif command -v docker-compose >/dev/null 2>&1; then
-    ( docker-compose -f "\$COMPOSE_FILE_PATH" config ) >\$LOGD/compose-config.log 2>&1; compose_config_rc=\$?
-    compose_config_cmd="docker-compose -f \$COMPOSE_FILE_PATH config"
+    compose_bin="docker-compose"; compose_bin_kind="legacy standalone"
   else
-    cell compose_config INFO "compose runner unavailable on agent — compose file \$COMPOSE_FILE_PATH was not validated"
+    # name the probe that failed so the ENV-BLOCKED grade is attributable
+    if command -v docker >/dev/null 2>&1; then
+      compose_probe_cmd="docker compose version"
+      docker compose version >/dev/null 2>&1; compose_probe_rc=\$?
+    else
+      compose_probe_cmd="command -v docker"; compose_probe_rc=1
+    fi
+  fi
+  if [ -n "\$compose_bin" ]; then
+    ( \$compose_bin -f "\$COMPOSE_FILE_PATH" config ) >\$LOGD/compose-config.log 2>&1; compose_config_rc=\$?
+    compose_config_cmd="\$compose_bin -f \$COMPOSE_FILE_PATH config"
+    if [ "\$compose_config_rc" = "0" ]; then
+      cell compose_config OK "\$compose_config_cmd (rc=0, runner=\$compose_bin_kind)"
+    else
+      cell compose_config FAIL "\$(fail_detail \$compose_config_rc \$LOGD/compose-config.log \$compose_config_cmd) (runner=\$compose_bin_kind)"
+    fi
+  else
+    cell compose_config INFO "compose runner unavailable on agent (ENV-BLOCKED, not a repo defect) — probe \$compose_probe_cmd rc=\$compose_probe_rc; plugin path checked: \$compose_plugin_bin (executable: no); compose file \$COMPOSE_FILE_PATH was not validated"
     compose_config_rc=skip; compose_config_cmd=""
   fi
-  if [ "\$compose_config_rc" = "0" ]; then cell compose_config OK "\$compose_config_cmd (rc=0)"
-  elif [ "\$compose_config_rc" != "skip" ]; then cell compose_config FAIL "\$(fail_detail \$compose_config_rc \$LOGD/compose-config.log \$compose_config_cmd)"; fi
 else
   cell compose_config N/A "no compose file trigger"
 fi
@@ -2596,6 +3802,82 @@ ci_only_failure() { # <act log>
   done < <(grep -n '❌' "\$cf" 2>/dev/null)
   true
 }
+# QA-OFF-BY-ONE-62 (2026-11-25): act runs ALL jobs of a multi-job workflow in
+# parallel, and concurrent setup-go actions race on the same Go toolcache
+# extraction (measured battery off-by-one-qa-2026-11-04 at 6546b59e, agent
+# cf73b3aa: 'Go 1.26' died "Failed to download version 1.26: ENOENT ... copyfile
+# /tmp/<uuid>/go/src/archive/tar/testdata/writer.tar", a second job died ENOTEMPTY
+# rmdir of /opt/hostedtoolcache/go/1.26.10/x64, and the seed-probe/deploy-gate
+# jobs died "version: not found" inside their setup step). A job whose SETUP step
+# died never reached a product step, so its failure carries NO product signal —
+# the same SHA was SUCCESS on hosted CI. setup_toolcache_race() returns 0 ONLY
+# for that shape: the log carries at least one explicit toolcache/setup-go death
+# signature AND every ❌ is a checkout/setup-step death (its step name is a
+# setup step, or its own line block carries the signature). A genuine product
+# failure (build/test/golangci steps) and the checkout-token sandbox gap
+# (failing step actions/checkout but NO signature anywhere) both fall through —
+# the FAIL arm in the ci-pass cell stays authoritative for them.
+SETUP_STEP_RE="actions/setup-|actions/checkout|^Set up |^Setup |^Checkout"
+SETUP_RACE_SIG_RE="Failed to download version|no such file or directory, copyfile|hostedtoolcache.*ENOTEMPTY|version: not found"
+setup_toolcache_race() { # <act log> - 0 when EVERY failing job died inside its setup step
+  local cf="\$1" ln step blk from
+  [ -f "\$cf" ] || return 1
+  grep -qE "\$SETUP_RACE_SIG_RE" "\$cf" 2>/dev/null || return 1
+  grep -q '❌' "\$cf" 2>/dev/null || return 1
+  # Every ❌ act reported must be a setup-step death. A failing step whose name
+  # is a checkout/setup action qualifies on the name; any other failing step is
+  # qualified ONLY by the toolcache death signature inside its own line block
+  # (8 before / 6 after, the ci_only_failure window), so a corrupt step name
+  # from the race itself cannot sink the classification while a real product
+  # failure (no signature near it) still keeps the red grade.
+  while IFS=: read -r ln _rest; do
+    [ -n "\$ln" ] || continue
+    from=\$(( ln > 8 ? ln - 8 : 1 ))
+    step=\$(sed -n "\${ln}p" "\$cf" 2>/dev/null | sed -E 's/.*Failure - Main //; s/ \[[-0-9a-zA-Z.]+\]$//')
+    printf '%s' "\$step" | grep -qE "\$SETUP_STEP_RE" && continue
+    blk=\$(sed -n "\${from},\$((ln + 6))p" "\$cf" 2>/dev/null)
+    printf '%s' "\$blk" | grep -qE "\$SETUP_RACE_SIG_RE" || return 1
+  done < <(grep -n '❌' "\$cf" 2>/dev/null)
+  true
+}
+setup_race_context() { # <act log> — one-line attribution: failing step + first death signature
+  printf 'failing-step: %s | sig: %s' "\$(grep -m1 -E '❌[[:space:]]+Failure - Main ' "\$1" 2>/dev/null | sed -E 's/.*Failure - Main //; s/ \[[-0-9a-zA-Z.]+\]$//' | cut -c1-100)" "\$(grep -m1 -E "\$SETUP_RACE_SIG_RE" "\$1" 2>/dev/null | cut -c1-180)"
+}
+# QA-BOARDCTL-011 (2026-12-02): act's sandbox has NO artifact runtime token, so
+# actions/upload-artifact dies with "Unable to get the ACTIONS_RUNTIME_TOKEN env
+# variable" AFTER the job's build step already succeeded. Measured on the boardctl
+# battery at 789263b (agent 02cc2ec5, evidence qa-20261202T181851Z): all seven
+# multiarch targets BUILT (linux/amd64, linux/arm, linux/arm64, darwin/amd64,
+# darwin/arm64, windows/amd64, freebsd/amd64) and EVERY job then died only in
+# Upload artifact, while hosted CI is green at the same SHA. That is a sandbox
+# gap, never a product verdict: grade it UNVERIFIED and name the workflow set.
+# A real build/test failure, or any other failing step, keeps the red grade.
+ARTIFACT_UPLOAD_STEP_RE='^Upload artifact$|upload-artifact'
+act_sandbox_upload_gap() { # <act log> - 0 when EVERY failure is an act-sandbox artifact
+  # Accepts the MIX act actually produces on a multi-job workflow: jobs that
+  # died in a checkout/setup step (toolcache race, or no checkout token) AND
+  # jobs that built fine and died only in Upload artifact because the sandbox
+  # has no ACTIONS_RUNTIME_TOKEN. Measured batteries at 789263b (agents
+  # 02cc2ec5, d7717a91): 6 upload-artifact deaths + 1 setup-go death, every
+  # build step green, hosted CI green at the same SHA. Any ❌ that reached a
+  # product step keeps the red grade.
+  local cf="\$1" ln _rest step blk from
+  [ -f "\$cf" ] || return 1
+  # at least one sandbox signature must exist, else this is a plain act red
+  grep -q 'Unable to get the ACTIONS_RUNTIME_TOKEN env variable' "\$cf" 2>/dev/null || grep -qE "\$SETUP_RACE_SIG_RE" "\$cf" 2>/dev/null || return 1
+  grep -q '❌' "\$cf" 2>/dev/null || return 1
+  while IFS=: read -r ln _rest; do
+    [ -n "\$ln" ] || continue
+    from=\$(( ln > 8 ? ln - 8 : 1 ))
+    step=\$(sed -n "\${ln}p" "\$cf" 2>/dev/null | sed -E 's/.*Failure - Main //; s/ \\[[-0-9a-zA-Z.]+\\]$//')
+    printf '%s' "\$step" | grep -qiE "\$ARTIFACT_UPLOAD_STEP_RE" && continue
+    printf '%s' "\$step" | grep -qE "\$SETUP_STEP_RE" && continue
+    blk=\$(sed -n "\${from},\$((ln + 6))p" "\$cf" 2>/dev/null)
+    printf '%s' "\$blk" | grep -qE "\$SETUP_RACE_SIG_RE" && continue
+    return 1
+  done < <(grep -n '❌' "\$cf" 2>/dev/null)
+  true
+}
 # QA-FOREMAN-2026-09-26 FIX (use-before-assignment): QA_CI_SELECT/QA_ACT_NOTE
 # MUST be assigned BEFORE the staging block below. The generated script
 # previously assigned them at the END of the config section, so this loop read
@@ -2619,10 +3901,24 @@ for wf in \$QA_CI_SELECT; do
   [ -f "\$wf" ] && ln -sf "\$PWD/\$wf" "\$ACT_WF_DIR/\$(basename "\$wf")"
 done
 ACT_WF_COUNT=\$(ls -1 \$ACT_WF_DIR 2>/dev/null | wc -l)
+# QA-BOARDCTL-011 (2026-12-02): a COUNT cannot say WHICH workflow ran, so a
+# silently dropped second workflow read as "1 triggerable workflow" forever.
+# Name the staged set; the ci-pass details that report act's outcome carry it.
+ACT_WF_NAMES=\$(ls -1 \$ACT_WF_DIR 2>/dev/null | paste -sd, -)
 QA_CI_CMD="$ci_cmd"
 if [ "\$ACT_WF_COUNT" -gt 0 ]; then QA_CI_CMD="\$QA_CI_CMD -W \$ACT_WF_DIR"; fi
 if [ "\$ACT_WF_COUNT" -gt 0 ]; then
-( timeout \${BUNKER_QA_ACT_TIMEOUT:-2400} bash -c "\$QA_CI_CMD" ) >\$LOGD/ci.log 2>&1; ci_rc=\$?
+# QA-6 (2026-11-22): stale .venv from a prior battery/cell collides with the workflow uv venv step
+if [ -n "\$QAREPO" ]; then rm -rf "\$QAREPO/.venv"; fi
+# QA-6 addendum (2026-11-22, foreman): the rm above clears the SYNCED TREE, but act REUSES a
+# long-lived job container whose workspace the checkout step populates by docker cp MERGE (no
+# delete) — so a venv left inside the container by an earlier cell/battery survives a clean
+# host tree and re-triggers the same collision. UV_VENV_CLEAR=1 is uv's own sanctioned hint
+# (it is printed verbatim in the collision output) and restores the clean-workspace semantics
+# a real runner has; product failures still fail at lint/pytest. Proven live: replay v4f
+# (evidence qa6-fix-20261122T202417Z) — venv step Success, Ruff steps green, Pytest reached.
+QA_CI_CMD="\$QA_CI_CMD --env UV_VENV_CLEAR=1"
+( echo "QA-6 hygiene: removed stale agent-workspace venv (\$QAREPO/.venv) before act replay"; timeout \${BUNKER_QA_ACT_TIMEOUT:-2400} bash -c "\$QA_CI_CMD" ) >\$LOGD/ci.log 2>&1; ci_rc=\$?
 else
 : > \$LOGD/ci.log
 ci_rc=skip   # no triggerable workflow: act never ran, so it has no verdict
@@ -2649,6 +3945,10 @@ fi
 # .hermes/scripts/test_bunker_qa_act_grade.sh (guard: act_rc1_fails_grade) — it
 # renders the real generated script, drives THIS block with act rc=1 and
 # requires the battery's graded summary (qa_run_summary) to come back non-zero.
+# QA-CODING-HERMES-TOOLS-6-R2: every ci-pass detail names the jq the suite ran
+# through (bootstrap-provisioned static binary or distro jq) or jq=MISSING, so a
+# jq-less red is attributable at the cell instead of reading as a product FAIL.
+JQCTX=" jq=\${QA_JQ_PATH:-MISSING}"
 case "\$ci_rc" in
   0)    act_result=pass ;;
   skip) act_result=skip ;;
@@ -2659,22 +3959,49 @@ esac
 # "pass" only when act exited 0, and \`[ skip -eq 0 ]\` would make bash print
 # "integer expression expected" and take the wrong branch.
 if [ "\$act_result" = "pass" ]; then
-  cell ci-pass OK "act: \$(grep -cE 'Job succeeded|✅ Success' \$LOGD/ci.log || true) jobs green — act_result=pass rc=0 (\$ACT_WF_COUNT triggerable workflow(s))"
+  cell ci-pass OK "act: \$(grep -cE 'Job succeeded|✅ Success' \$LOGD/ci.log || true) jobs green — act_result=pass rc=0 (\$ACT_WF_COUNT triggerable workflow(s): \${ACT_WF_NAMES:-none})\$JQCTX"
 else
   suite_start=\$(date +%s)
-  ( $native_cmd ) >\$LOGD/native.log 2>&1; nat_rc=\$?
+  # QA-WARPFS-040: same missing-deadline defect as the tests cell — without this
+  # the ci-pass native fallback re-wedges every battery the tests cell no longer
+  # eats. Mirrors the tracked mirror's wrapper (QA-HIVEMIND-WORK-18(c)).
+  QA_NATIVE_CMD="$native_cmd"
+  ( timeout -k 30 \${BUNKER_QA_NATIVE_TEST_TIMEOUT:-5400} bash -c "\$QA_NATIVE_CMD" ) >\$LOGD/native.log 2>&1; nat_rc=\$?
   suite_end=\$(date +%s)
   suite_dur=\$(( suite_end - suite_start ))
-  if [ \$nat_rc -eq 0 ]; then
+  if [ \$nat_rc -eq 124 ]; then
+    cell ci-pass UNVERIFIED "native suite exceeded the battery deadline (\${BUNKER_QA_NATIVE_TEST_TIMEOUT:-5400}s TERM, +30s KILL) — act leg rc=\$ci_rc, suite did NOT finish; harness time-budget limit, NOT a product verdict (QA-WARPFS-040); last output: \$(tail -3 \$LOGD/native.log 2>/dev/null | tr '\n' '|')\$JQCTX"
+  elif [ \$nat_rc -eq 0 ]; then
     ACTCTXOK=""; grep -q 'Input required and not supplied: token' \$LOGD/ci.log 2>/dev/null && ACTCTXOK=" (act sandbox has no GITHUB_TOKEN — checkout/setup steps cannot run in act; act leg not repo evidence, hosted CI is authoritative)"
     # QA-BUNKER-29 (2026-09-30): rc=0 from the \`echo no-test-path\` placeholder
     # (or any other empty suite output) is NOT a suite result — nothing ran.
     # Grade UNVERIFIED before the OK, never a false green on a suite that
     # never ran. Non-vacuous rc=0 path is unchanged.
     if vacuous_native_suite \$LOGD/native.log; then
-      cell ci-pass UNVERIFIED "native suite NEVER RAN (vacuous no-test-path placeholder) — no repo signal; act_result=\$act_result rc=\$ci_rc"
+      cell ci-pass UNVERIFIED "native suite NEVER RAN (vacuous no-test-path placeholder) — no repo signal; act_result=\$act_result rc=\$ci_rc\$JQCTX"
     elif [ "\$act_result" = "skip" ]; then
-      cell ci-pass OK "act: no triggerable workflow\$QA_ACT_NOTE (act_result=skip, act never ran so it carries no verdict) — native suite PASS"
+      cell ci-pass OK "act: no triggerable workflow\$QA_ACT_NOTE (act_result=skip, act never ran so it carries no verdict) — native suite PASS\$JQCTX"
+    elif [ "\$act_result" = "fail" ] && setup_toolcache_race "\$LOGD/ci.log"; then
+      # QA-OFF-BY-ONE-62 (2026-11-25): every failing job died INSIDE its setup
+      # step (checkout / Set up Go / actions/setup-*) — act's parallel jobs race
+      # on the setup-go toolcache extraction — and no product step ran, so the
+      # act leg carries no product signal and must NOT grade the repo red (the
+      # same SHA was SUCCESS on hosted CI). Grade UNVERIFIED naming the cause;
+      # hosted CI stays authoritative for the workflow verdict, and its verdict
+      # must be recorded at the tested SHA beside this row so product CI is not
+      # read as red. Genuine product failures (no toolcache signature anywhere)
+      # and the checkout-token gap both fall through to the FAIL arm below —
+      # this arm never raises the cell's threshold and never disables the cell.
+      cell ci-pass UNVERIFIED "act setup-step death (setup-go toolcache race): every failing job stopped inside its setup step and no product step ran — \$(setup_race_context \$LOGD/ci.log) — act_result=\$act_result rc=\$ci_rc; setup_toolcache_race matched, NOT a product verdict; hosted CI is authoritative for the workflow verdict — record its verdict at the tested SHA beside this row\$JQCTX"
+      cell ci-act UNVERIFIED "act setup-step death (setup-go toolcache race) rc=\$ci_rc: \$(setup_race_context \$LOGD/ci.log) — failing jobs never reached a product step; hosted CI is authoritative for the workflow verdict"
+    elif [ "\$act_result" = "fail" ] && act_sandbox_upload_gap \$LOGD/ci.log; then
+      # QA-BOARDCTL-011 (2026-12-02): every failing job BUILT and died only in
+      # Upload artifact on the missing ACTIONS_RUNTIME_TOKEN — the act sandbox
+      # cannot run that step, so the leg carries no product signal and must not
+      # grade the repo red (hosted CI was SUCCESS at the same SHA). UNVERIFIED
+      # with the workflow set named; hosted CI keeps the workflow verdict.
+      cell ci-pass UNVERIFIED "act sandbox gap (ACTIONS_RUNTIME_TOKEN): every failing job built its target and died only in Upload artifact — act_result=\$act_result rc=\$ci_rc; workflows=\${ACT_WF_NAMES:-none}; sandbox has no artifact runtime token, NOT a product verdict; hosted CI is authoritative for the workflow verdict — record its verdict at the tested SHA beside this row\$JQCTX"
+      cell ci-act UNVERIFIED "act sandbox gap (ACTIONS_RUNTIME_TOKEN) rc=\$ci_rc: upload-artifact cannot run inside act; every build step succeeded — hosted CI is authoritative for the workflow verdict"
     else
       # QA-CHIMERA-V2-39 (2026-10-04) + QA-BUNKER-B1 (2026-10-06): an act leg
       # that FAILED must NOT be folded into a single OK cell. The 10-04 change
@@ -2691,7 +4018,7 @@ else
       # ABOVE — the old inner re-test for it was unreachable dead code and is
       # gone. Reaching here means act_result=fail|timeout, and the native leg
       # (which DID run) is detail only, never a status flipper.
-      cell ci-pass FAIL "act rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log)\$ACTCTXOK — act CI simulation FAILED (act_result=\$act_result; native suite PASS is detail only)"
+      cell ci-pass FAIL "act rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log)\$ACTCTXOK — act CI simulation FAILED (act_result=\$act_result; workflows=\${ACT_WF_NAMES:-none}; native suite PASS is detail only)\$JQCTX"
       cell ci-act UNVERIFIED "act failed rc=\$ci_rc act_result=\$act_result: \$(act_failure_context \$LOGD/ci.log)\$ACTCTXOK — a failed act leg is never graded OK; hosted CI is authoritative for the workflow verdict"
     fi
   else
@@ -2711,17 +4038,27 @@ else
       # the suite NEVER RAN, so this leg carries no repo signal. The harness
       # picked the runner by repo shape but could not provision it (PEP-735
       # dependency-group repos); grade the environment gap, not a repo defect.
-      cell ci-pass UNVERIFIED "native runner missing (rc=\$nat_rc) - the suite NEVER RAN, no repo signal; INFRA-FAIL, not a result: \$(native_runner_missing_cause \$LOGD/native.log)"
+      cell ci-pass UNVERIFIED "native runner missing (rc=\$nat_rc) - the suite NEVER RAN, no repo signal; INFRA-FAIL, not a result: \$(native_runner_missing_cause \$LOGD/native.log)\$JQCTX"
     elif [ "\$act_result" = "skip" ]; then
-      cell ci-pass FAIL "no triggerable workflow\$QA_ACT_NOTE (act_result=skip, act never ran so it carries no verdict) — native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX"
+      cell ci-pass FAIL "no triggerable workflow\$QA_ACT_NOTE (act_result=skip, act never ran so it carries no verdict) — native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$JQCTX"
     elif ci_only_failure \$LOGD/ci.log; then
       # QA-9ROUTER-19 class 2: the act leg's ONLY failures are the workflow's own
       # registry/package coordinates (a private image login/pull outside a real
       # runner) — never a branch-push regression. Grade it INFO with the reason
       # named, so the row is informational instead of a false product FAIL.
-      cell ci-pass INFO "act's failures are the workflow's own registry/package coordinates, not a branch-push regression (act_result=\$act_result rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log)) — native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$ACTCTX"
+      cell ci-pass INFO "act's failures are the workflow's own registry/package coordinates, not a branch-push regression (act_result=\$act_result rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log)) — native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$ACTCTX\$JQCTX"
     else
-      cell ci-pass FAIL "native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$ACTCTX (act leg act_result=\$act_result rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log))"
+      cell ci-pass FAIL "native rc=\$nat_rc: \$NFAIL\$NCTX\$GOCTX\$ACTCTX (act leg act_result=\$act_result rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log))\$JQCTX"
+      # QA-GUARD-008 (2026-11-22): the native-fail branch previously wrote ONLY
+      # the ci-pass row, so when the product test fails BOTH legs (the
+      # red-prove battery flips one assertion — native rc=1 and act rc=1) the
+      # evidence carried NO ci-act row at all and the act context (now naming
+      # the failing test via act_failure_context's failing-tests segment) was
+      # unreachable. Emit the ci-act row beside it whenever the act leg itself
+      # failed or timed out, mirroring the act-fail/native-pass branch above.
+      if [ "\$act_result" = "fail" ] || [ "\$act_result" = "timeout" ]; then
+        cell ci-act UNVERIFIED "act failed rc=\$ci_rc act_result=\$act_result: \$(act_failure_context \$LOGD/ci.log)\$ACTCTX — a failed act leg is never graded OK; hosted CI is authoritative for the workflow verdict"
+      fi
     fi
   fi
 fi
@@ -2778,6 +4115,36 @@ QA_ECOSYSTEM='$DETECT_PKG_ECOSYSTEM'
 # uses the streamed previous-tag tree instead of the npm registry arm.
 QA_UP_PREV_DIR='$DETECT_UP_PREV_DIR'
 QA_GO_URL='$DETECT_GO_URL'
+# QA-HARNESS-DOCKERGATE-001: the compose lifecycle opt-in + controller veto are
+# baked into the emitted battery so an agent cannot run destructive compose
+# commands on inheritance alone. Both compose cells call this and grade SKIPPED
+# with the returned reason; empty output (rc=1) means the cell may run.
+QA_DOCKER_LIFECYCLE_ENABLED='$qa_docker_lifecycle_enabled'
+QA_DOCKER_LIFECYCLE_HOST_BLOCK='$qa_docker_lifecycle_host_block'
+qa_docker_lifecycle_block_reason() {
+  if [ "\$QA_DOCKER_LIFECYCLE_HOST_BLOCK" = "1" ]; then
+    printf '%s' 'controller is the live Hermes host; Compose lifecycle cells are forced off'
+    return 0
+  fi
+  if [ "\$QA_DOCKER_LIFECYCLE_ENABLED" != "1" ]; then
+    printf '%s' 'disabled by default; opt in only on a disposable QA target with BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=1'
+    return 0
+  fi
+  if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null; then
+    printf '%s' 'active hermes-gateway.service detected; refusing Docker lifecycle test on a running Hermes system'
+    return 0
+  fi
+  if [ -e "\$HOME/.hermes/state.db" ]; then
+    for _compose_file in docker-compose*.yml compose*.yml; do
+      [ -f "\$_compose_file" ] || continue
+      if grep -Fq '~/.hermes:/opt/data' "\$_compose_file" 2>/dev/null || grep -Fq "\$HOME/.hermes:/opt/data" "\$_compose_file" 2>/dev/null; then
+        printf 'compose file %s binds persistent Hermes storage to /opt/data' "\$_compose_file"
+        return 0
+      fi
+    done
+  fi
+  return 1
+}
 # QA-9ROUTER-19: workflows that CAN fire on a push to the branch this checkout
 # sits on (host-selected by on:-block triggerability, repo-relative, may be
 # empty = "no branch-push CI here"). QA_ACT_NOTE carries the reason when the
@@ -2807,6 +4174,12 @@ elif [ "\$QA_TAG_COUNT" != "0" ] && [ "\$QA_ECOSYSTEM" = "rust" ] && [ -n "\$QA_
   # no installable index package; the tree-stream is the only real
   # previous->HEAD upgrade path for rust).
   if [ -f "\$HOME/qa-up-prev/Cargo.toml" ]; then UP_PREV="\$HOME/qa-up-prev"; fi
+elif [ "\$QA_TAG_COUNT" != "0" ] && [ "\$QA_ECOSYSTEM" = "pip" ] && [ -n "\$QA_UP_PREV_DIR" ] && [ -n "\$QA_PREV_TAG" ]; then
+  # QA-TERMINAL-JAIL-19: host-streamed previous-tag tree (~/qa-up-prev-pip) for
+  # pip packages NOT published to PyPI — verified by pyproject.toml, no clone
+  # fallback (bunker agents carry no forge auth; the host stream is the only
+  # source). Same shape as the QA-HEADING-009 npm arm.
+  if [ -f "\$HOME/qa-up-prev-pip/pyproject.toml" ]; then UP_PREV="\$HOME/qa-up-prev-pip"; fi
 elif [ "\$QA_TAG_COUNT" != "0" ] && [ "\$QA_ECOSYSTEM" = "npm" ] && [ -n "\$QA_UP_PREV_DIR" ] && [ -n "\$QA_PREV_TAG" ]; then
   # QA-HEADING-009: host-streamed previous-tag tree (~/qa-up-prev-npm) for
   # non-publishable npm repos — verified by package.json, no clone fallback
@@ -2821,10 +4194,22 @@ elif [ -n "\$UP_PREV" ]; then
   # HEAD over it — a real previous->HEAD upgrade of the working tree.
   cp -a "\$UP_PREV" ~/qa-up-prev.bak 2>/dev/null || true
   ( cd "\$UP_PREV" && $install_cmd ) >\$LOGD/up1.log 2>&1; up1_rc=\$?
+  # QA-MUSTER-13-R2: newest go rejects the module's prebuilt LTO archives
+  # (CVE-2026-97038 cgo check) — retry once with the toolchain go.mod documents.
+  if [ \$up1_rc -ne 0 ] && qa_toolchain_lto_rejection \$LOGD/up1.log; then
+    qa_retry_with_documented_go \$LOGD/up1.log "\$UP_PREV" '$install_cmd' && up1_rc=0 || up1_rc=\$?
+  fi
   ( $install_cmd ) >\$LOGD/up2.log 2>&1; up2_rc=\$?
+  if [ \$up2_rc -ne 0 ] && qa_toolchain_lto_rejection \$LOGD/up2.log; then
+    qa_retry_with_documented_go \$LOGD/up2.log . '$install_cmd' && up2_rc=0 || up2_rc=\$?
+  fi
   rm -rf ~/qa-up-prev ~/qa-up-prev.bak ~/qa-up-prev-clone ~/qa-up-prev-npm ~/qa-up-prev-npm.bak 2>/dev/null
-  if [ \$up1_rc -eq 0 ] && [ \$up2_rc -eq 0 ]; then cell upgrade OK "previous release \$QA_PREV_TAG (tree via git archive) → HEAD reinstall clean"
+  if [ \$up1_rc -eq 0 ] && [ \$up2_rc -eq 0 ]; then cell upgrade OK "previous release \$QA_PREV_TAG (tree via git archive) → HEAD reinstall clean\${QA_TOOLCHAIN_FALLBACK:+ [built with the go.mod-documented toolchain \$QA_TOOLCHAIN_FALLBACK: this agent's newest go rejected the module's prebuilt LLVM-bitcode archive — CVE-2026-97038 cgo check]}"
+  elif qa_toolchain_lto_rejection \$LOGD/up1.log; then cell upgrade INFO "ENV-BLOCKED: previous release \$QA_PREV_TAG (streamed tree) tripped the CVE-2026-97038 cgo check — the go command rejected the module's prebuilt LLVM-bitcode archive and the go.mod-documented-toolchain retry did not recover; agent toolchain selection is QA-MUSTER-051, not a repo defect: \$(fail_detail \$up1_rc \$LOGD/up1.log $install_cmd)"
+  elif qa_native_prereq_failure \$LOGD/up1.log; then cell upgrade INFO "ENV-BLOCKED: previous release \$QA_PREV_TAG (streamed tree) build hit a missing NATIVE build prerequisite on this agent (pkg-config / libseccomp.pc) — harness env, not a repo defect\${QA_NATIVE_SYSDEPS_BLOCKED:+ [\$QA_NATIVE_SYSDEPS_BLOCKED]}: \$(fail_detail \$up1_rc \$LOGD/up1.log $install_cmd)"
   elif [ \$up1_rc -ne 0 ]; then cell upgrade FAIL "previous release \$QA_PREV_TAG would not build (streamed tree): \$(fail_detail \$up1_rc \$LOGD/up1.log "$install_cmd")"
+  elif qa_toolchain_lto_rejection \$LOGD/up2.log; then cell upgrade INFO "ENV-BLOCKED: the HEAD reinstall after \$QA_PREV_TAG tripped the CVE-2026-97038 cgo check — the go command rejected the module's prebuilt LLVM-bitcode archive and the go.mod-documented-toolchain retry did not recover; agent toolchain selection is QA-MUSTER-051, not a repo defect: \$(fail_detail \$up2_rc \$LOGD/up2.log $install_cmd)"
+  elif qa_native_prereq_failure \$LOGD/up2.log; then cell upgrade INFO "ENV-BLOCKED: HEAD reinstall after \$QA_PREV_TAG (streamed tree) hit a missing NATIVE build prerequisite on this agent (pkg-config / libseccomp.pc) — harness env, not a repo defect\${QA_NATIVE_SYSDEPS_BLOCKED:+ [\$QA_NATIVE_SYSDEPS_BLOCKED]}: \$(fail_detail \$up2_rc \$LOGD/up2.log $install_cmd)"
   else cell upgrade FAIL "upgrade from \$QA_PREV_TAG (streamed tree) to HEAD failed: \$(fail_detail \$up2_rc \$LOGD/up2.log "$install_cmd")"; fi
 elif [ "\$QA_ECOSYSTEM" = "go" ]; then
   cell upgrade FAIL "upgrade path UNVERIFIED: repo has \$QA_TAG_COUNT release tag(s), previous \$QA_PREV_TAG, but the host's streamed previous-release tree is missing (~/qa-up-prev) and \$QA_GO_URL is not cloneable from the agent (bunker agents carry no clone auth) — re-run the battery so ship_prev_tag_tree can stream it"
@@ -2858,7 +4243,10 @@ else cell upgrade FAIL "upgrade path UNVERIFIED: the repo has \$QA_TAG_COUNT rel
 # QA-BUNKER-38 (2026-10-30): root-only ls missed nested compose files
 # (stack/docker-compose.yml) — compose_config already used find, align here.
 COMPOSE_FILES=\$(find . -maxdepth 4 -type f \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose*.yml' -o -name 'compose*.yaml' \) 2>/dev/null | head -5)
-if [ -n "\$COMPOSE_FILES" ]; then
+docker_lifecycle_reason=\$(qa_docker_lifecycle_block_reason || true)
+if [ -n "\$docker_lifecycle_reason" ]; then
+  cell docker-deploy SKIPPED "safety gate: \$docker_lifecycle_reason"
+elif [ -n "\$COMPOSE_FILES" ]; then
   DC_CMD="docker compose up -d --build"
   ( \$DC_CMD ) >\$LOGD/dc.log 2>&1; dc_rc=\$?
   if [ \$dc_rc -eq 0 ]; then
@@ -2889,28 +4277,220 @@ if [ -n "\$COMPOSE_FILES" ]; then
     # bare \$0 here is generation-expanded to THIS script's path in the emitted
     # bytes (a seen[<host-script-path>] contamination of the generated script).
     # QA-BUNKER-38: iterate over found compose files, not root-only glob.
+    # DF-CRIER-498 / QA-CRIER-REVIEW-7 (2026-11-03..05 crier evidence): the old
+    # alternation matched only literal digits:digits, so env-var interpolated
+    # mappings ("\${VAR:-8767}:8767") yielded ZERO ports (the closing brace broke
+    # the match) and healthy deploys graded UNVERIFIED. Two new arms carry
+    # interpolated mappings through to the loop; qa_resolve_port_expr resolves
+    # them (environment, then repo .env, then the :- default). The bare arm now
+    # takes the HOST side — the old arm passed the whole a:b token, which the
+    # numeric guard then skipped, so bare mappings were never probed either.
     probed_n=0; probed_ports=" "
-    for m in \$( { for f in \$COMPOSE_FILES; do grep -hoE '"?([0-9]{1,3}\.){3}[0-9]+:[0-9]+:[0-9]+"?|"?[0-9]+:[0-9]+"?' "\$f" 2>/dev/null; done; } | grep -oE '([0-9]{1,3}\.){3}[0-9]+:[0-9]+|[0-9]+:[0-9]+' | awk '!seen[\$0]++' | head -3 ); do
+    # QA-CRIER-REVIEW-7-R3 (2026-11-16): the port cap is now head -6 (was head -3) so
+    # a multi-service stack whose postgres mapping orders ahead of its HTTP mapping
+    # still gets the serving port probed. The "3x the window" bound stated above is
+    # SUPERSEDED: the bound is now 6x. Per-port window allocation is retained — there
+    # is still NO shared deadline.
+    # Per-port evidence (same fix): probe_win is the readiness window actually used
+    # for each port, probe_trace records "<host>:<port>=<final status>" for every
+    # probed mapping, probe_windows records the seconds each port consumed, and
+    # probe_total is the whole probing phase — the non-2xx detail below is built
+    # from them, so an unanswered probe can never be graded with a bare status.
+    # QA-CRIER-REVIEW-7-R4-R2 (2026-11-29; crier evidence qa-20261129T062306Z,
+    # tick crier-foreman-2026-11-29-07-00-23): GET / is not a readiness
+    # contract. crier serves /health -> 200 while / -> 404, so the root-only
+    # probe graded a HEALTHY compose stack (qa-crier-crier-1 up, postgres
+    # healthy, /health=200) INFO 'compose up OK, no 2xx/3xx answer ... final
+    # probe 404' — a serving deploy read as non-terminal evidence. The probe
+    # now walks readiness candidates per published host port, in order,
+    # stopping at the first 2xx/3xx: BUNKER_QA_DEPLOY_PROBE_PATHS (space- or
+    # comma-separated override) when set, else the documented defaults below,
+    # with '/' kept LAST so a root-only server is still reached. The per-port
+    # window (\$probe_win) stays the SHARED budget for ALL paths on that port
+    # — it is NOT multiplied by the path count: DEADLINE is computed once per
+    # port and every path on that port is probed inside the same window, each
+    # request still bounded by --max-time 5, so probe_windows/probe_total
+    # remain one record per port. Loop rules (stated because they are
+    # load-bearing):
+    #   - a non-2xx/3xx status (e.g. 404) on one path must NOT stop the path
+    #     list — the remaining candidates still get probed;
+    #   - a port that answers only non-2xx must NOT stop the port loop — the
+    #     next mapping is still probed;
+    #   - break-on-first-answering-port is about SUCCESS: the first port
+    #     whose readiness route answers 2xx/3xx wins and stops the loop.
+    probe_win="\${BUNKER_QA_DEPLOY_PROBE_TIMEOUT:-60}"
+    probe_t0=\$(date +%s)
+    probe_trace=""; probe_windows=""; probe_paths=""
+    dp_ans_host=""; dp_ans_port=""; dp_ans_code="000"; dp_ans_path=""; dp_ans_via=""
+    DP_PATHS="\${BUNKER_QA_DEPLOY_PROBE_PATHS:-/health /healthz /readyz /ready /version /}"
+    DP_PATHS="\$(printf '%s' "\$DP_PATHS" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*\$//' | awk 'NF && !seen[\$0]++' | tr '\n' ' ')"
+    [ -n "\$DP_PATHS" ] || DP_PATHS="/health /healthz /readyz /ready /version /"
+    # QA-HERMES-CANOPY-48 (2026-11-26, hermes-canopy docker-compose.yml evidence):
+    # the bare digits:digits arm matched INSIDE a URL — the healthcheck line
+    # `wget -q -O /dev/null http://127.0.0.1:8080/health` yields a SPURIOUS
+    # "1:8080" token (its digits are preceded by '.'), which pollutes the head -6
+    # cap and, on a stack whose real mappings all answer 000, burns a full 60s
+    # window probing host port 1. The bare arm now requires the token to start a
+    # line or follow a character that cannot be part of a URL authority
+    # ('.' '/' ':' excluded — ':' also kills the [::1]:8080 IPv6-loopback
+    # scrape). grep -oE has no lookbehind, so the boundary character travels
+    # with the match and the SECOND re-extraction grep (its input is already
+    # candidate snippets) strips it. Real shapes survive: - "8092:8080" and
+    # 8092:8080 (space/quote/^ boundaries), bind-qualified 127.0.0.1:31299:80
+    # (dotted arm, leftmost-longest still wins), \${VAR:-8767}:8767 and
+    # \$VAR:port (var arms — QA-BUNKER-27 / DF-CRIER-498 untouched).
+    # DEPLOY_MAP_TOKENS carries the extraction result into the loop AND into the
+    # zero-probe verdict below, so an absent mapping is distinguishable from a
+    # parser miss (the UNVERIFIED reason names the files scanned and the tokens
+    # extracted; the "no parseable ... host:container mapping" phrasing prefix
+    # is kept for the classifier tests that key on it).
+    DEPLOY_MAP_TOKENS="\$( { for f in \$COMPOSE_FILES; do grep -hoE '"?([0-9]{1,3}\.){3}[0-9]+:[0-9]+:[0-9]+"?|(^|[^0-9.:/])"?[0-9]+:[0-9]+"?|[$][{][^}]+[}]:[0-9]+|[$][A-Za-z_][A-Za-z0-9_]*:[0-9]+' "\$f" 2>/dev/null; done; } | grep -oE '([0-9]{1,3}\.){3}[0-9]+:[0-9]+|[$][{][^}]+[}]:[0-9]+|[$][A-Za-z_][A-Za-z0-9_]*:[0-9]+|[0-9]+:[0-9]+' | awk '!seen[\$0]++' | head -6 )"
+    for m in \$DEPLOY_MAP_TOKENS; do
       case "\$m" in
+        '\${'*) hp_host=127.0.0.1; hp_port=\$(qa_resolve_port_expr "\${m%:*}") ;;
+        '\$'*) hp_host=127.0.0.1; hp_port=\$(qa_resolve_port_expr "\${m%:*}") ;;
         *.*:*) hp_host=\${m%%:*}; hp_port=\${m#*:} ;;
-        *) hp_host=127.0.0.1; hp_port=\$m ;;
+        *) hp_host=127.0.0.1; hp_port=\${m%%:*} ;;
       esac
       case "\$hp_port" in *[!0-9]*|"") continue ;; esac
+      # QA-CRIER-REVIEW-7-R4 (2026-11-16): the YAML mapping is only a CLAIM
+      # about which host port the deploy publishes. Resolve the port the
+      # CONTAINER actually owns first — \`docker compose port <svc> <cport>\`
+      # reads the CLI's own binding table (0.0.0.0/:: normalized to 127.0.0.1)
+      # — and keep the YAML value only as the fallback when the service cannot
+      # be derived or the CLI cannot resolve it. One call per candidate mapping,
+      # i.e. part of target RESOLUTION like the probe itself, not the lazily
+      # built ps/log payload below.
+      hp_via="yaml mapping"
+      dc_svc="\$(qa_compose_service_for_mapping "\$m")"
+      if [ -n "\$dc_svc" ]; then
+        dc_pub="\$(docker compose port "\$dc_svc" "\${m##*:}" 2>/dev/null | head -1 | tr -d '\r')"
+        case "\$dc_pub" in
+          *:[0-9]*)
+            dc_hp="\${dc_pub##*:}"; dc_hh="\${dc_pub%:*}"
+            case "\$dc_hh" in 0.0.0.0|'') dc_hh=127.0.0.1 ;; *[!0-9.]*) dc_hh=127.0.0.1 ;; esac
+            case "\$dc_hp" in
+              ''|*[!0-9]*) : ;;
+              *) hp_host="\$dc_hh"; hp_port="\$dc_hp"
+                 hp_via="docker compose port \$dc_svc \${m##*:}" ;;
+            esac ;;
+        esac
+      fi
       case "\$probed_ports" in *" \$hp_port "*) continue ;; esac
       probed_ports="\$probed_ports\$hp_port "
       probed_n=\$((\$probed_n + 1))
-      DEADLINE=\$((\$(date +%s) + \${BUNKER_QA_DEPLOY_PROBE_TIMEOUT:-60}))
+      p_t0=\$(date +%s)
+      DEADLINE=\$((p_t0 + probe_win))
+      # R4-R2: one window per port, ALL paths inside it. hp_tried records
+      # '<path>=<status>' for the FINAL cycle on this port, hp_status is the
+      # port-level answer (last non-000 of that cycle, 000 when the port never
+      # answered), hp_won_path/hp_won_code capture a 2xx/3xx readiness win.
+      HP=000; hp_ans=0; hp_tried=""; hp_status=000; hp_won_path=""; hp_won_code=000
       while [ \$(date +%s) -lt \$DEADLINE ]; do
-        HP=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://\$hp_host:\$hp_port/" 2>/dev/null)
-        [ "\$HP" != "000" ] && break
+        hp_ans=0; hp_tried=""; hp_status=000
+        for dp_p in \$DP_PATHS; do
+          case "\$dp_p" in /*) : ;; *) dp_p="/\$dp_p" ;; esac
+          HP=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://\$hp_host:\$hp_port\$dp_p" 2>/dev/null)
+          [ -n "\$HP" ] || HP=000
+          hp_tried="\$hp_tried \$dp_p=\$HP"
+          case "\$HP" in 2??|3??) hp_won_path="\$dp_p"; hp_won_code="\$HP"; break ;; esac
+          [ "\$HP" != "000" ] && { hp_ans=1; hp_status="\$HP"; }
+        done
+        [ -n "\$hp_won_path" ] && break
+        # A definitive non-2xx cycle means THIS port answered (server up,
+        # readiness route missing) — stop polling it, but keep walking the
+        # port list: an only-404 port must not hide a later serving mapping.
+        # Break-on-first-answering-port stays about SUCCESS (see R4-R2 above).
+        [ "\$hp_ans" = 1 ] && break
         sleep 3
       done
-      [ -n "\$HP" ] && [ "\$HP" != "000" ] && break
+      [ -n "\$hp_won_path" ] && { hp_status="\$hp_won_code"; HP="\$hp_won_code"; }
+      [ -n "\$HP" ] || HP=000
+      probe_trace="\$probe_trace \$hp_host:\$hp_port=\$hp_status"
+      probe_windows="\$probe_windows \$hp_host:\$hp_port=\$(( \$(date +%s) - p_t0 ))s"
+      probe_paths="\$probe_paths|\$hp_host:\$hp_port:\$hp_tried"
+      if [ -n "\$hp_won_path" ]; then
+        dp_ans_host="\$hp_host"; dp_ans_port="\$hp_port"
+        dp_ans_code="\$hp_won_code"; dp_ans_path="\$hp_won_path"; dp_ans_via="\$hp_via"
+      elif [ "\$hp_status" != "000" ]; then
+        dp_ans_host="\$hp_host"; dp_ans_port="\$hp_port"
+        dp_ans_code="\$hp_status"; dp_ans_path=""; dp_ans_via="\$hp_via"
+      fi
+      # Port-loop break: SUCCESS only (2xx/3xx readiness win). An only-404
+      # port or a silent port yields to the next mapping.
+      [ -n "\$hp_won_path" ] && break
     done
+    probe_total=\$(( \$(date +%s) - probe_t0 ))
+    # QA-CRIER-REVIEW-7-R4 (2026-11-16): ATTRIBUTION of the answer. An HTTP
+    # status on a host port is only evidence about the deploy if THIS compose
+    # project publishes that port; the loop above used to credit any answer to
+    # the deploy, so a leftover native binary or a previous container holding
+    # the port produced an OK cell for a dead stack. hp_own is
+    # owned | stranger | unknown and hp_who names the listening pid, its
+    # cmdline and the basis of the verdict (see qa_deploy_attribution). These
+    # lookups run only when a port ANSWERED — an all-000 probe pays nothing —
+    # and they are verdict evidence, not the lazily-built ps/log payload.
+    hp_own="unprobed"; hp_who=""
+    if [ "\$dp_ans_code" != "000" ]; then
+      qa_attr="\$(qa_deploy_attribution "\$dp_ans_port")"
+      hp_own="\${qa_attr%%|*}"; hp_who="\${qa_attr#*|}"
+    fi
+    # R4-R2: per-path record the non-OK arms name — one
+    # '<host>:<port>: <path>=<status> ...' segment per probed port.
+    DP_TRIED="\$(printf '%s' "\$probe_paths" | sed 's/^|//; s/|/; /g')"
     if [ "\$probed_n" -eq 0 ]; then
-      cell docker-deploy UNVERIFIED "compose up OK but no probed host port (no parseable host:container mapping in compose files) — serving state UNVERIFIED, not a deploy success"
+      # QA-HERMES-CANOPY-48: name the compose files scanned and the tokens
+      # extracted, so an absent mapping is distinguishable from a parser miss.
+      # The classifier-keyed "no parseable ... host:container mapping" phrasing
+      # prefix is kept verbatim; the detail is APPENDED, never substituted.
+      DP_ZP_FILES="\$(printf '%s' "\$COMPOSE_FILES" | tr '\n' ',')"
+      DP_ZP_TOKS="\$(printf '%s' "\$DEPLOY_MAP_TOKENS" | tr '\n' ' ' | sed 's/ *\$//')"
+      [ -n "\$DP_ZP_TOKS" ] || DP_ZP_TOKS="(none)"
+      cell docker-deploy UNVERIFIED "compose up OK but no probed host port (no parseable or resolvable host:container mapping in compose files) — compose files scanned [\$DP_ZP_FILES], tokens extracted [\$DP_ZP_TOKS] — serving state UNVERIFIED, not a deploy success"
+    elif [ "\$hp_own" = "stranger" ]; then
+      # Named failure, never a pass: the port answered, but not from this
+      # deploy. The payload records the owning pid/cmdline and the published
+      # set the verdict was based on, so the finding is actionable.
+      cell docker-deploy FAIL "compose up OK but \$dp_ans_host:\$dp_ans_port answered \$dp_ans_code from a NON-COMPOSE process: \$hp_who — a leftover native binary or a previous container holds the port, so this deploy is UNVERIFIED (probed via \$dp_ans_via; tried \$DP_TRIED; window \${probe_win}s/port [\$(printf '%s' "\$probe_windows" | sed 's/^ *//; s/ *\$//')], total \${probe_total}s)"
     else
-      case "\$HP" in 200|301|302) cell docker-deploy OK "compose up + probe \$HP on \$hp_host:\$hp_port" ;; [0-9]*) cell docker-deploy INFO "compose up OK, probe \$HP" ;; *) cell docker-deploy INFO "compose up OK, no HTTP response within \${BUNKER_QA_DEPLOY_PROBE_TIMEOUT:-60}s (probe deadline exhausted)" ;; esac
+      # QA-CRIER-REVIEW-7-R3 (2026-11-16; tick crier-qa-2026-11-15-10-07-44, agent
+      # fcacb544): the non-2xx arm emitted a bare success-shaped sentence that quoted
+      # nothing but the raw probe code — 000 matches [0-9]*, so an UNANSWERED probe
+      # was graded with that sentence, naming no host, no port, no readiness window
+      # and no container state, and a stack whose image booted and crashed looked
+      # like a healthy one still starting. Both non-2xx arms now carry ONE evidence
+      # line built from the per-port records above: every probed host:port with its
+      # final status, the readiness window used per port and the total, the compose
+      # service states, and the container log tail (or the leading lines of dc.log,
+      # fail_detail style, when the tail is empty). The line is kept single-line and
+      # free of double quotes so it survives the JSONL detail field intact.
+      # QA-CRIER-REVIEW-7-R4 (2026-11-16): that payload costs two docker calls
+      # (\`compose ps\`, \`compose logs\`) and a 2xx deploy never printed it, so it
+      # is built INSIDE the non-2xx arm only — the acceptance for a pass no
+      # longer pays for evidence nobody reads. The attribution lines above are
+      # NOT part of this payload: they are the verdict's own evidence and run
+      # only when a port answered.
+      # R4-R2: the OK arm names the readiness PATH that answered, its status,
+      # host:port, the window used and the answering process; a 2xx/3xx on
+      # any candidate grades OK even when / itself answers 404.
+      case "\$dp_ans_code" in
+        2??|3??)
+          cell docker-deploy OK "compose up + probe \$dp_ans_code on \$dp_ans_host:\$dp_ans_port via \$dp_ans_path — answered by \$hp_who (probed via \$dp_ans_via; window \${probe_win}s/port [\$(printf '%s' "\$probe_windows" | sed 's/^ *//; s/ *\$//')], total \${probe_total}s)" ;;
+        *)
+          DP_EV="probed \$(printf '%s' "\$probe_trace" | sed 's/^ *//; s/ *\$//')"
+          DP_EV="\$DP_EV; window \${probe_win}s/port [\$(printf '%s' "\$probe_windows" | sed 's/^ *//; s/ *\$//')], total \${probe_total}s"
+          DP_PS=\$(docker compose ps --format '{{.Name}}/{{.State}}/{{.Health}}' 2>/dev/null | tr -d '\r' | paste -sd',' - | cut -c1-300)
+          [ -n "\$DP_PS" ] || DP_PS="unavailable"
+          DP_LOG=\$(docker compose logs --tail=20 2>&1 | tr -d '\r' | tr '"' "'" | paste -sd'|' - | sed 's/|/ | /g' | cut -c1-400)
+          [ -n "\$DP_LOG" ] || DP_LOG=\$(grep -v '^[[:space:]]*\$' "\$LOGD/dc.log" 2>/dev/null | head -3 | tr '\n' '|' | tr '"' "'" | cut -c1-400)
+          [ -n "\$DP_LOG" ] || DP_LOG="no container log captured"
+          DP_EV="\$DP_EV; ps [\$DP_PS]; logs [\$DP_LOG]"
+          [ -z "\$hp_who" ] || DP_EV="\$DP_EV; answered by \$hp_who"
+          case "\$dp_ans_code" in
+            000) cell docker-deploy INFO "compose up OK, no HTTP response within \${probe_win}s (probe deadline exhausted; tried \$DP_TRIED): \$DP_EV" ;;
+            *) cell docker-deploy INFO "compose up OK, no 2xx/3xx answer (final probe \$dp_ans_code on \$dp_ans_host:\$dp_ans_port; tried \$DP_TRIED): \$DP_EV" ;;
+          esac ;;
+      esac
     fi
     docker compose down >/dev/null 2>&1
   else cell docker-deploy FAIL "\$(fail_detail \$dc_rc \$LOGD/dc.log \$DC_CMD)"; fi
@@ -3032,9 +4612,9 @@ elif [ -f frontend/package.json ] && grep -qE '"dev"|"start"' frontend/package.j
   # skipped so vendored server libraries cannot fake the trigger (mirrors the
   # bounded trigger scan of the lint cell above).
 elif [ -f go.mod ] && grep -qrE 'http\.ListenAndServe|http\.Server|chi\.NewRouter|mux\.NewRouter|gin\.Default|echo\.New|gorilla/mux' --include='*.go' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules . 2>/dev/null; then
-  UI_PORTS=${BUNKER_QA_UI_PORTS:-3000 5173 8000 8080 8081 8766 8767 9000}
-  UI_BINS="${BIN:-go run .}"
-  case "${BIN:-}" in
+  UI_PORTS=\${BUNKER_QA_UI_PORTS:-3000 5173 8000 8080 8081 8766 8767 9000}
+  UI_BINS="\${BIN:-go run .}"
+  case "\${BIN:-}" in
     "go run ./cmd/"*)
       # start-cmd fallback queue: when the detected cmd/ binary is not the HTTP
       # server (see comment above), the remaining cmd/ main packages get one
@@ -3087,19 +4667,45 @@ elif [ -f go.mod ] && grep -qrE 'http\.ListenAndServe|http\.Server|chi\.NewRoute
 else cell ui-probe N/A "no web UI detected"; fi
 
 # 6 · chaos-disconnect — network cut via dead proxy: clean fail or HANG?
-# Window is sized from the NATIVE SUITE's observed duration (suite_dur, timed
-# around the ci-pass native run above): 2x + 30s, with
-# BUNKER_QA_DISCONNECT_TIMEOUT as the minimum floor. A fixed 240s window misread
-# a 100s suite as a hang on a slower agent (QA-HERMES-CANOPY-21). The computed
-# window is APPLIED to the timeout invocation below — not merely named.
-disc_window=\$(( \${suite_dur:-0} * 2 + 30 ))
-[ "\$disc_window" -lt \${BUNKER_QA_DISCONNECT_TIMEOUT:-240} ] && disc_window=\${BUNKER_QA_DISCONNECT_TIMEOUT:-240}
+# Window is sized 2x + 30s from a COMPLETED SUCCESSFUL full-suite baseline —
+# first the tests cell's measured wall time, else the ci-pass native fallback
+# (nat_rc=0; QA-MUSTER-025-R2-R2) — with BUNKER_QA_DISCONNECT_TIMEOUT as the
+# minimum floor. A fixed 240s window misread a 100s suite as a hang on a slower
+# agent (QA-HERMES-CANOPY-21), and a passing act leg (which leaves suite_dur
+# unset) collapsed the window to that floor on slow trees. The computed window
+# is APPLIED to the timeout invocation below — not merely named.
+disconnect_suite_counts() { # <log> — require evidence that tests actually ran
+  grep -Eq '(^|[[:space:]])[1-9][0-9]* (passed|failed|error|errors)([[:space:]]|$)|^ok[[:space:]]+[^[:space:]]+[[:space:]]+[0-9]|test result:.*[1-9][0-9]* passed' "\$1" 2>/dev/null
+}
+disconnect_log_valid() { # <log> — cut marker AND non-vacuous test counts are required
+  grep -q '^NETWORK_CUT_APPLIED$' "\$1" 2>/dev/null && disconnect_suite_counts "\$1"
+}
+# QA-MUSTER-025-R2-R2: size the cut from a COMPLETED SUCCESSFUL full-suite
+# baseline: the tests cell's measured wall time (TEST_RC=0, non-vacuous),
+# else the ci-pass native fallback (nat_rc=0). A passing act leg leaves
+# suite_dur unset and the tests cell may be absent/failed — then NO baseline
+# exists, the floor window runs, and the 124 arm below must grade
+# UNVERIFIED/BLOCKED, never FAIL HANGS.
+disc_baseline=0; disc_baseline_src=none
+if [ "\${tests_dur:-0}" -gt 0 ]; then
+  disc_baseline=\$tests_dur; disc_baseline_src=tests-cell
+elif [ "\${nat_rc:-1}" -eq 0 ] && [ "\${suite_dur:-0}" -gt 0 ]; then
+  disc_baseline=\$suite_dur; disc_baseline_src=ci-pass-native
+fi
+if [ "\$disc_baseline" -gt 0 ]; then
+  disc_window=\$(( disc_baseline * 2 + 30 ))
+  [ "\$disc_window" -lt \${BUNKER_QA_DISCONNECT_TIMEOUT:-240} ] && disc_window=\${BUNKER_QA_DISCONNECT_TIMEOUT:-240}
+else
+  disc_window=\${BUNKER_QA_DISCONNECT_TIMEOUT:-240}
+fi
 # QA-HERMES-DAGGER-13: GOPROXY=off makes module fetch fail fast instead of
 # blocking on the dead proxy; with the warm cache from the native run the
 # build succeeds offline, so the disconnect cut is exercised against a real
-# build. GOTOOLCHAIN=local prevents a toolchain download attempt. These env
+# build. GOTOOLCHAIN=auto prevents a toolchain download attempt. These env
 # vars are harmless for non-Go native_cmd values (npm/pytest/cargo ignore them).
-( HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 GOFLAGS=-mod=mod GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local timeout \$disc_window bash -c "\${native_cmd:-$native_cmd}" ) >\$LOGD/disc.log 2>&1; disc_rc=\$?
+{ echo NETWORK_CUT_APPLIED
+  HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 GOFLAGS=-mod=mod GOPROXY=off GOSUMDB=off GOTOOLCHAIN=auto timeout \$disc_window bash -c "\${native_cmd:-$native_cmd}"
+} >\$LOGD/disc.log 2>&1; disc_rc=\$?
 # QA-BUNKER-56-R2: this whole ladder is AGENT-side — suite_dur/LOGD/disc_rc are
 # assigned by the rendered script (above), so their refs stay escaped for the
 # heredoc (36dbac06 un-escaped three of them and the generator's own set -u
@@ -3110,25 +4716,50 @@ disc_window=\$(( \${suite_dur:-0} * 2 + 30 ))
 # native_cmd ref that nothing assigned: bash -c got an empty payload, exited
 # 0 instantly, and disc.log stayed 0 bytes on every repo.
 native_dur=\$suite_dur
-# QA-BUNKER-78 / LORE-058: an empty disc.log means the wheel-install path
-# produced no suite to cut (wheel ships only runtime deps; pytest lives in the
-# source tree's dev extra). Empty log ≠ "passes with network cut" — grade N/A.
+# An empty subject is not a disconnect verdict: the probe may never have run.
 if [ ! -s "\$LOGD/disc.log" ]; then
-  cell chaos-disconnect N/A "no suite installed with the wheel — the disconnect cut was never exercised"
+  cell chaos-disconnect UNVERIFIED "disc.log is EMPTY — the disconnect cut has no subject log; suite execution is unverified"
+elif { [ \$disc_rc -eq 0 ] || [ \$disc_rc -eq 1 ]; } && ! disconnect_log_valid "\$LOGD/disc.log"; then
+  cell chaos-disconnect UNVERIFIED "disconnect log lacks NETWORK_CUT_APPLIED or suite counts — the cut/result is unverified: \$(tail -3 \$LOGD/disc.log)"
 elif [ \$disc_rc -eq 0 ]; then cell chaos-disconnect INFO "passes with network cut (no network dep)"
-elif [ \$disc_rc -eq 124 ]; then cell chaos-disconnect FAIL "HANGS when network is cut (timeout \${disc_window}s, sized from the \${native_dur}s suite: 2x+30s; override floor BUNKER_QA_DISCONNECT_TIMEOUT=\${BUNKER_QA_DISCONNECT_TIMEOUT:-240}s) — \$(head -3 \$LOGD/disc.log)"
+elif [ \$disc_rc -eq 124 ]; then if [ "\$disc_baseline" -gt 0 ]; then cell chaos-disconnect FAIL "HANGS when network is cut (timeout \${disc_window}s, sized from the \${disc_baseline}s completed baseline [src=\$disc_baseline_src]: 2x+30s; floor override BUNKER_QA_DISCONNECT_TIMEOUT=\${BUNKER_QA_DISCONNECT_TIMEOUT:-240}s) — \$(head -3 \$LOGD/disc.log)"; else cell chaos-disconnect UNVERIFIED "BLOCKED: cut window \${disc_window}s ran WITHOUT a completed full-suite baseline in this battery (tests cell rc!=0/absent and the ci-pass native fallback never ran) — a timeout here cannot be attributed to the product; UNVERIFIED per QA-MUSTER-025-R2-R2, not FAIL HANGS — \$(head -3 \$LOGD/disc.log)"; fi
 elif [ \$disc_rc -eq 127 ]; then cell chaos-disconnect UNVERIFIED "command not found (rc=127) — the suite NEVER RAN, so the network cut was never exercised; INFRA-FAIL, not a disconnect result: \$(tail -2 \$LOGD/disc.log)"
 elif build_incomplete \$LOGD/disc.log; then cell chaos-disconnect INFO "disconnect UNVERIFIED: the build never completed, so the network cut was NEVER exercised — no disconnect finding either way (rc=\$disc_rc; environment or code, never network): \$(build_incomplete_cause \$LOGD/disc.log)"
 elif go_suite_env_failure \$LOGD/disc.log; then cell chaos-disconnect INFO "ENV-BLOCKED: the go suite failed because the test host lacks a build tool (\`make\` on JIT agents, measured 2026-09-19) — the disconnect cut was exercised against a broken build, no disconnect finding (rc=\$disc_rc): \$(grep -m1 -E 'exec: .* executable file not found' \$LOGD/disc.log)"
 elif suite_deps_missing \$LOGD/disc.log; then cell chaos-disconnect UNVERIFIED "missing test dependencies — the suite NEVER RAN, so the network cut was never exercised; INFRA-FAIL, not a disconnect result (rc=\$disc_rc): \$(suite_deps_missing_cause \$LOGD/disc.log)"
 elif native_runner_missing \$LOGD/disc.log; then cell chaos-disconnect UNVERIFIED "native runner missing (rc=\$disc_rc) - the suite NEVER RAN, so the network cut was never exercised; INFRA-FAIL, not a disconnect result: \$(native_runner_missing_cause \$LOGD/disc.log)"
-else cell chaos-disconnect OK "chaos-disconnect tests: fails fast on disconnect (rc=\$disc_rc): \$(head -2 \$LOGD/disc.log)"; fi
+else
+  # QA-CONSENSUS-046 (2026-11-30) + QA-MUSTER-059 (2026-12-01): the old final arm
+  # graded ANY non-zero rc as OK "fails fast on disconnect" — a RED go suite
+  # (rc=1) under the cut was read as the success arm and the summary printed
+  # "suite green under the cut" over a FAIL log (consensus qa-2026-11-28-1536,
+  # TestLLMClient_FastFailOnInvalidKey). A later interim fix inverted that too
+  # far: it graded EVERY non-zero rc FAIL, re-falsifying the fast-exit shape in
+  # the opposite direction. Reaching this arm means the suite RAN (no
+  # infra-refusal classifier above fired) and exited non-zero, so grade on the
+  # FAILURE RECORD, not the rc shape: a red go suite leaves '--- FAIL: Test...'
+  # lines plus a 'FAIL <pkg> <dur>' summary in disc.log, so grade FAIL naming
+  # every distinct failing package and test. A non-zero rc whose log carries NO
+  # failure record is genuinely a fast, clean exit — keep the original
+  # OK "fails fast on disconnect" arm (QA-MUSTER-059). rc=0 stays INFO (arm
+  # above: suite passes under the cut = no network dependency).
+  if grep -qE '^(--- FAIL|FAIL[[:space:]])' \$LOGD/disc.log 2>/dev/null; then
+    disc_fail_pkgs=\$(grep '^FAIL[[:space:]]' \$LOGD/disc.log 2>/dev/null | awk '{print \$2}' | sort -u | paste -sd, -)
+    disc_fail_tests=\$(grep '^--- FAIL' \$LOGD/disc.log 2>/dev/null | awk '{print \$3}' | sort -u | paste -sd, -)
+    disc_fail_line=\$(grep -m1 '^--- FAIL' \$LOGD/disc.log 2>/dev/null | head -1)
+    cell chaos-disconnect FAIL "suite RED under the cut: failing package(s) \${disc_fail_pkgs:-unknown}, failing test(s) \${disc_fail_tests:-unknown}, suite rc=\$disc_rc — the cut suite ran and left a failure record in disc.log; graded on the record, not the rc (QA-CONSENSUS-046 + QA-MUSTER-059): \$disc_fail_line"
+  else
+    cell chaos-disconnect OK "fails fast on disconnect (rc=\$disc_rc; disc.log carries no '--- FAIL'/'FAIL' record — QA-MUSTER-059: an rc without a failure record is not a red suite)"
+  fi; fi
 
 # 7 · chaos-shutdown — SIGTERM stop/restart + SIGKILL recovery (docker path)
 # QA-BUNKER-38 (2026-10-30): root-only ls missed nested compose files — align
 # with compose_config and docker-deploy using find.
 COMPOSE_FILES=\$(find . -maxdepth 4 -type f \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose*.yml' -o -name 'compose*.yaml' \) 2>/dev/null | head -5)
-if [ -n "\$COMPOSE_FILES" ]; then
+docker_lifecycle_reason=\$(qa_docker_lifecycle_block_reason || true)
+if [ -n "\$docker_lifecycle_reason" ]; then
+  cell chaos-shutdown SKIPPED "safety gate: \$docker_lifecycle_reason"
+elif [ -n "\$COMPOSE_FILES" ]; then
   # QA-HEADING-010 (2026-09-25): the && chain short-circuited BEFORE its echo
   # markers, so a first-verb failure left sd.log EMPTY and the cell graded
   # FAIL "rc=1" with no attribution. Run EVERY verb unconditionally, echo each
@@ -3171,6 +4802,12 @@ else cell chaos-shutdown N/A "no compose file"; fi
 # Now: candidates exclude tool caches, a candidate whose basename appears in the
 # project's own source wins, the next start IS run under a timeout, the outcome
 # is classified, and ~/state.bak is restored either way.
+# QA-CRIER-8-R2 (2026-11-17): repos whose durable state is JSONL/append-log or
+# directory-shaped (no *.db/*.sqlite anywhere — e.g. append logs + evidence
+# dirs) got a FALSE N/A here, skipping exactly the products a torn line can
+# damage. The candidate scan now falls through to text/append-log surfaces
+# (state-snapshot-text.txt) and runs BOTH a torn-line and a malformed-line
+# control on disposable copies; the *.db path below is byte-identical.
 # Project-probe hook (SDKTS-QA-H3-SDK-TYPESCRIPT-FOREMAN-7): a repo may own a
 # REAL failure-mode probe at .qa/chaos-probes/corruption.sh (opt-in, generic —
 # the harness never learns any project name; the probe exercises the project's
@@ -3179,6 +4816,7 @@ else cell chaos-shutdown N/A "no compose file"; fi
 # detail), 1=FAIL (SDK misbehavior), 2=INFO (environment gap, probe skipped),
 # 124=FAIL (probe HANGS), anything else=INFO (rc + output). When absent this
 # block changes nothing — the generic cell logic below runs byte-identically.
+( if cd "\$QAREPO"; then
 if [ -x .qa/chaos-probes/corruption.sh ]; then
   pp_out=\$(timeout 120 .qa/chaos-probes/corruption.sh 2>&1); pp_rc=\$?
   pp_first=\$(printf '%s' "\$pp_out" | head -1 | cut -c1-300)
@@ -3191,10 +4829,11 @@ if [ -x .qa/chaos-probes/corruption.sh ]; then
     *)   cell chaos-corruption INFO "project probe rc=\$pp_rc: \$pp_first \$pp_more" ;;
   esac
 else
-CAND=\$(find . -maxdepth 3 \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \) \
-  -not -path './.git/*' -not -path './node_modules/*' -not -path './.mypy_cache/*' \
-  -not -path './.pytest_cache/*' -not -path './.ruff_cache/*' -not -path './.vfs/*' \
-  -not -path './.venv/*' -not -path './venv/*' 2>/dev/null | sort)
+CAND="\$(cat "\$LOGD/state-snapshot.txt" 2>/dev/null)"
+LATECAND=\$(find . -maxdepth 3 \\( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \\) \\
+  -not -path './.git/*' -not -path './node_modules/*' -not -path './.mypy_cache/*' \\
+  -not -path './.pytest_cache/*' -not -path './.ruff_cache/*' -not -path './.vfs/*' \\
+  -not -path './.venv/*' -not -path './venv/*' -not -path './qa-logs-*/*' 2>/dev/null | sort | grep -Fvx -f "\$LOGD/state-snapshot.txt")
 state_ref() { # <candidate> → first OTHER source file that mentions its basename
   local b; b=\$(basename "\$1")
   grep -rIl --exclude-dir=.git --exclude-dir=.venv --exclude-dir=node_modules \
@@ -3203,30 +4842,104 @@ state_ref() { # <candidate> → first OTHER source file that mentions its basena
     --include='*.rb' --include='*.java' --include='*.sh' --include='*.toml' \
     --include='*.yaml' --include='*.yml' -F "\$b" . 2>/dev/null | grep -vF "\$1" | head -1
 }
-SF=""; SF_REF=""
+SF=""; SF_REF=""; SF_KIND=db
 for c in \$CAND; do r=\$(state_ref "\$c"); if [ -n "\$r" ]; then SF="\$c"; SF_REF="\$r"; break; fi; done
 [ -z "\$SF" ] && [ -n "\$CAND" ] && SF=\$(printf '%s\n' "\$CAND" | head -1)
+# QA-CRIER-8-R2: no db candidate — fall through to text/append-log state
+# surfaces (state-snapshot-text.txt), same source-reference preference so a
+# stray temp *.jsonl cannot win over a surface the project own code opens.
+TCAND="\$(cat "\$LOGD/state-snapshot-text.txt" 2>/dev/null)"
+TLATECAND=\$(find . -maxdepth 3 \\( -name '*.jsonl' -o -name '*.ndjson' \\
+  -o \\( -name '*.json' \\( -path './data/*' -o -path './state/*' \\
+       -o -path './store/*' -o -path './db/*' -o -path './ledger/*' \\
+       -o -path './sessions/*' -o -path './groups/*' -o -path './evidence/*' \\) \\) \\) \\
+  -not -path './.git/*' -not -path './node_modules/*' -not -path './.mypy_cache/*' \\
+  -not -path './.pytest_cache/*' -not -path './.ruff_cache/*' -not -path './.vfs/*' \\
+  -not -path './.venv/*' -not -path './venv/*' \\
+  -not -path './.coding-hermes/*' -not -path './.gitreins/*' \\
+  -not -name 'qa-evidence.jsonl' -not -path './qa-logs-*/*' 2>/dev/null | sort | grep -Fvx -f "\$LOGD/state-snapshot-text.txt")
+if [ -z "\$SF" ] && [ -n "\$TCAND" ]; then
+  SF_KIND=text
+  for c in \$TCAND; do r=\$(state_ref "\$c"); if [ -n "\$r" ]; then SF="\$c"; SF_REF="\$r"; break; fi; done
+  [ -z "\$SF" ] && SF=\$(printf '%s\n' "\$TCAND" | head -1)
+fi
 if [ -n "\$SF" ]; then
   REF="not referenced by any source file"
   [ -n "\$SF_REF" ] && REF="referenced by \$SF_REF"
   if [ -n "\$BIN" ]; then
-    if cp "\$SF" ~/state.bak 2>/dev/null && head -c 64 "\$SF" > ~/trunc 2>/dev/null && cp ~/trunc "\$SF" 2>/dev/null; then
-      ( timeout 20 \$BIN ) >\$LOGD/corr.log 2>&1; corr_rc=\$?
-      cp ~/state.bak "\$SF" 2>/dev/null
+    if [ "\$SF_KIND" = text ]; then
+      # QA-CRIER-8-R2: JSONL/append-log surface — run BOTH damage controls on
+      # DISPOSABLE copies under the scratch log dir (the repo tree is never
+      # mutated). Each control starts the project under the same 20s bound the
+      # *.db path uses and grades through corr_grade: torn-line keeps a prefix
+      # so the last record is cut mid-line; malformed-line appends an invalid
+      # record for the format ({not json). A clean refusal/crash-with-message
+      # is OK, a silent wrong-success is FAIL, and the evidence names the state
+      # path, its ref note, and each damaged-input result separately.
+      corr_dir="\$LOGD/corr-torn"
+      corr_mal_dir="\$LOGD/corr-mal"
+      mkdir -p "\$corr_dir" "\$corr_mal_dir"
+      corr_tracked=no
+      git ls-files --error-unmatch -- "\$SF" >/dev/null 2>&1 && corr_tracked=yes
+      text_torn_status=SKIP; text_torn_detail="could not copy the surface into the scratch dir"
+      if mkdir -p "\$corr_dir/\$(dirname "\$SF")" && cp "\$SF" "\$corr_dir/\$SF" 2>/dev/null; then
+        cbytes=\$(wc -c < "\$corr_dir/\$SF")
+        if [ "\$cbytes" -gt 1 ]; then
+          head -c \$((cbytes / 2)) "\$corr_dir/\$SF" > "\$corr_dir/torn-tmp" 2>/dev/null && mv "\$corr_dir/torn-tmp" "\$corr_dir/\$SF"
+          text_run=\$(qa_start_in_dir "\$BIN" "\$corr_dir" "\$LOGD/corr-torn.log" "\$LOGD/corr-torn-build.log" 20)
+          text_rc=\$(printf '%s' "\$text_run" | cut -f2)
+          text_result=\$(corr_grade "\$text_rc" "\$LOGD/corr-torn.log" "\$SF" "\$REF" "\$corr_tracked" 'truncating' 'truncated' yes)
+          text_torn_status=\$(printf '%s' "\$text_result" | cut -f1)
+          text_torn_detail=\$(printf '%s' "\$text_result" | cut -f2-)
+        else
+          text_torn_status=INFO; text_torn_detail="surface file is a single byte; torn-line control cannot cut mid-line"
+        fi
+      fi
+      text_mal_status=SKIP; text_mal_detail="could not copy the surface into the scratch dir"
+      if mkdir -p "\$corr_mal_dir/\$(dirname "\$SF")" && cp "\$SF" "\$corr_mal_dir/\$SF" 2>/dev/null; then
+        printf '{not json\n' >> "\$corr_mal_dir/\$SF"
+        text_run2=\$(qa_start_in_dir "\$BIN" "\$corr_mal_dir" "\$LOGD/corr-mal.log" "\$LOGD/corr-mal-build.log" 20)
+        text_rc2=\$(printf '%s' "\$text_run2" | cut -f2)
+        text_result2=\$(corr_grade "\$text_rc2" "\$LOGD/corr-mal.log" "\$SF" "\$REF" "\$corr_tracked" 'writing a malformed record to' 'a malformed record written to' yes)
+        text_mal_status=\$(printf '%s' "\$text_result2" | cut -f1)
+        text_mal_detail=\$(printf '%s' "\$text_result2" | cut -f2-)
+      fi
+      if [ "\$text_torn_status" = FAIL ] || [ "\$text_mal_status" = FAIL ]; then text_overall=FAIL
+      elif [ "\$text_torn_status" = OK ] && [ "\$text_mal_status" = OK ]; then text_overall=OK
+      elif [ "\$text_torn_status" = SKIP ] && [ "\$text_mal_status" = SKIP ]; then text_overall=SKIP
+      else text_overall=INFO; fi
+      text_detail="text/append-log state \$SF (\$REF); torn-line control: \$text_torn_status — \$text_torn_detail; malformed-line control: \$text_mal_status — \$text_mal_detail"
+      [ -n "\$TLATECAND" ] && text_detail="\$text_detail; skipped state files created during this run: \$(printf '%s' "\$TLATECAND" | tr '\\n' ' ')"
+      cell chaos-corruption "\$text_overall" "\$text_detail"
+    else
+    corr_dir="\$LOGD/corr-start"
+    corr_state="\$corr_dir/\$(basename "\$SF")"
+    mkdir -p "\$corr_dir"
+    if cp "\$SF" "\$corr_state" 2>/dev/null && head -c 64 "\$corr_state" > "\$corr_dir/trunc" 2>/dev/null && mv "\$corr_dir/trunc" "\$corr_state"; then
+      corr_run=\$(qa_start_in_dir "\$BIN" "\$corr_dir" "\$LOGD/corr.log" "\$LOGD/corr-build.log" 20)
+      corr_rc=\$(printf '%s' "\$corr_run" | cut -f2)
       corr_tracked=no
       git ls-files --error-unmatch -- "\$SF" >/dev/null 2>&1 && corr_tracked=yes
       corr_result=\$(corr_grade "\$corr_rc" "\$LOGD/corr.log" "\$SF" "\$REF" "\$corr_tracked")
       corr_status=\$(printf '%s' "\$corr_result" | cut -f1)
       corr_detail=\$(printf '%s' "\$corr_result" | cut -f2-)
+      [ -n "\$LATECAND" ] && corr_detail="\$corr_detail; skipped state files created during this run: \$(printf '%s' "\$LATECAND" | tr '\\n' ' ')"
       cell chaos-corruption "\$corr_status" "\$corr_detail"
     else
-      cell chaos-corruption FAIL "could not truncate \$SF: \$(tail -1 ~/trunc 2>/dev/null || echo cp-error)"
+      cell chaos-corruption FAIL "could not copy/truncate scratch copy of \$SF"
     fi
+    fi  # QA-CRIER-8-R2 SF_KIND dispatch — the *.db path above is byte-identical
   else
     cell chaos-corruption UNVERIFIED "no start command detected — state-restart behavior UNVERIFIED (\$REF)"
   fi
-else cell chaos-corruption N/A "no db/state files in repo"; fi
+else
+  if [ -n "\$LATECAND" ] || [ -n "\$TLATECAND" ]; then cell chaos-corruption N/A "no pre-existing db/state files in repo; skipped state files created during this run: \$(printf '%s' "\$LATECAND \$TLATECAND" | tr '\\n' ' ')"
+  else cell chaos-corruption N/A "no db/state files in repo (scanned: *.db *.sqlite *.sqlite3, plus *.jsonl *.ndjson and *.json under data/ state/ store/ db/ ledger/ sessions/ groups/ evidence/ at depth 3, tool caches excluded)"; fi
+fi
 fi  # end project-probe hook (corruption)
+else
+  cell chaos-corruption N/A "repository unavailable: \$QAREPO"
+fi )
 
 # 9 · chaos-resource — suite under 3G memory cap
 # QA-TASK-ROUTER-3: a green/red result is VACUOUS unless the log PROVES the cap
@@ -3236,7 +4949,7 @@ fi  # end project-probe hook (corruption)
 # from the parent), then require that evidence in the verdict.
 CAP_KB=3145728
 export CAP_KB   # the single-quoted probe expands CAP_KB inside \`bash -c\`, so it must be in the child env
-# Single-quoted on purpose: the $(ulimit -v) must expand INSIDE the capped
+# Single-quoted on purpose: the \$(ulimit -v) must expand INSIDE the capped
 # child, not at assignment time in the uncapped parent. The old double-quoted
 # form froze "CAP_EFFECTIVE=unlimited" into the probe text before the cap was
 # set, so every run reported "cap NOT applied" regardless of the real limit
@@ -3267,7 +4980,43 @@ else
 cap_seen=\$(sed -n 's/^CAP_EFFECTIVE=//p' \$LOGD/res.log | head -1 | cut -d' ' -f1)
 sub_seen=\$(sed -n 's/^SUBSHELL_CAP=//p' \$LOGD/res.log | head -1 | cut -d' ' -f1)
 par_seen=\$(sed -n 's/^PARENT_CAP=//p' \$LOGD/res.log | head -1 | cut -d' ' -f1)
-cap_note="cap=\${CAP_KB}KB child_saw=\${cap_seen:-NONE} subshell_saw=\${sub_seen:-NONE} parent_saw=\${par_seen:-NONE}"
+cap_note="cap mechanism=ulimit -v CAP_REQUESTED=\${CAP_KB}KB CAP_EFFECTIVE=\${cap_seen:-NONE} SUBSHELL_CAP=\${sub_seen:-NONE} PARENT_CAP=\${par_seen:-NONE} (cap=\${CAP_KB}KB child_saw=\${cap_seen:-NONE} subshell_saw=\${sub_seen:-NONE} parent_saw=\${par_seen:-NONE})"
+# ── QA-CRIER-59: ATTRIBUTION + EXEMPTION FLOOR, computed ONCE per run ────────
+# cap_attr_note/cap_attr_json name every failing package and test from the log
+# this cell already owns; they are attached to every non-PASS chaos-resource
+# verdict (reason + machine-readable row fields). The exemption block only runs
+# when the suite did not pass AND an operator declared BUNKER_QA_CAP_EXEMPT_PKGS
+# (`name=reason` entries); it re-runs each exempt failing package UNCAPPED so a
+# real defect can never ride an exemption (exemption gates the CAP, not the
+# verdict), and a reasonless entry is refused outright.
+cap_attr_note="\$(cap_attr_note \$LOGD/res.log)"
+cap_attr_json="\$(cap_attr_json \$LOGD/res.log)"
+cap_exempt_note=""
+cap_exempt_kept=0
+cap_exempt_floored=0
+if [ "\$res_rc" -ne 0 ] && [ -n "\${CAP_EXEMPT_PKGS:-}" ]; then
+  for cap_pkg in \$(cap_fail_packages \$LOGD/res.log | head -8); do
+    cap_look=\$(cap_exempt_lookup "\$cap_pkg")
+    case "\$cap_look" in
+      exempt:*)
+        cap_reason="\${cap_look#exempt:}"
+        cap_exempt_recheck "\$cap_pkg"; cap_rr=\$?
+        case "\$cap_rr" in
+          0) cap_exempt_floored=\$((cap_exempt_floored + 1))
+             cap_exempt_note="\${cap_exempt_note}\${cap_pkg} exempt (\${cap_reason}) and PASSES uncapped => its capped failure is a cap artifact; " ;;
+          1) cap_exempt_kept=\$((cap_exempt_kept + 1))
+             cap_exempt_note="\${cap_exempt_note}\${cap_pkg} exempt (\${cap_reason}) but FAILS uncapped too => REAL defect, the exemption gates the CAP only; " ;;
+          *) cap_exempt_kept=\$((cap_exempt_kept + 1))
+             cap_exempt_note="\${cap_exempt_note}\${cap_pkg} exempt (\${cap_reason}) but the uncapped re-check could not run (unknown runner) => exemption refused; " ;;
+        esac
+        ;;
+      reasonless)
+        cap_exempt_kept=\$((cap_exempt_kept + 1))
+        cap_exempt_note="\${cap_exempt_note}\${cap_pkg} declared exempt WITHOUT a reason => refused, normal verdict stands; "
+        ;;
+    esac
+  done
+fi
 if [ "\$cap_seen" != "\$CAP_KB" ]; then
   # the child did not see the cap: the wrapper was dropped (PATH/shape problem).
   # A result from this run says NOTHING about memory behaviour.
@@ -3283,14 +5032,36 @@ elif [ \$res_rc -eq 0 ]; then
     cell chaos-resource PASS "suite survives 3G memory cap (\$cap_note)"
   fi
 elif [ \$res_rc -eq 127 ]; then cell chaos-resource UNVERIFIED "command not found under cap (rc=127, \$cap_note) — the suite NEVER RAN; INFRA-FAIL, not a result: \$(tail -2 \$LOGD/res.log)"
-elif grep -qiE 'killed|out of memory' \$LOGD/res.log; then cell chaos-resource INFO "OOM under cap (expected for heavy suites, \$cap_note): \$(tail -2 \$LOGD/res.log)"
+elif cap_kill_signal \$LOGD/res.log; then
+  # QA-CRIER-59: a cap kill NAMES what died instead of collapsing the whole run
+  # into one heavy-suite INFO line. The verdict stays UNVERIFIED — a
+  # memory kill under a 3G cap is not a statement about the code — unless a
+  # declared-cap-exempt package was re-proven broken UNCAPPED, in which case the
+  # exemption floor turns it into a loud FAIL.
+  cap_kill_line=\$(cap_kill_cause \$LOGD/res.log)
+  cap_build_line=""
+  build_incomplete \$LOGD/res.log && cap_build_line=" and the build never completed under the cap (\$(build_incomplete_cause \$LOGD/res.log)) so no suite result exists either way;"
+  if [ "\$cap_exempt_kept" -gt 0 ]; then
+    cell chaos-resource FAIL "cap KILLED part of the suite under the 3G memory cap (ulimit -v) AND a declared-cap-exempt package still fails uncapped — the exemption gates the CAP, never the verdict: \$cap_exempt_note\$cap_attr_note; kill=\$cap_kill_line\$cap_build_line \$cap_note" "\$cap_attr_json"
+  elif [ -n "\$cap_exempt_note" ]; then
+    cell chaos-resource UNVERIFIED "cap artifact (3G memory cap via ulimit -v), NOT a repo verdict: the cap killed the suite and every declared-exempt failure was re-proven uncapped and PASSES: \$cap_exempt_note\$cap_attr_note; kill=\$cap_kill_line\$cap_build_line \$cap_note" "\$cap_attr_json"
+  else
+    cell chaos-resource UNVERIFIED "cap artifact (3G memory cap via ulimit -v), NOT a repo verdict: the cap killed the suite, so these are the packages/tests LOST under the cap (re-run them uncapped to separate a regression from the cap): \$cap_attr_note; kill=\$cap_kill_line\$cap_build_line \$cap_note" "\$cap_attr_json"
+  fi
+elif cap_thread_exhaustion_cause \$LOGD/res.log >/dev/null; then
+  cap_thread_line=\$(cap_thread_exhaustion_cause \$LOGD/res.log)
+  if [ "\$cap_exempt_kept" -gt 0 ]; then
+    cell chaos-resource FAIL "thread creation failed under the cap AND a declared-cap-exempt package fails uncapped or its exemption was refused — exemption gates the CAP, never the verdict: \$cap_exempt_note\$cap_attr_note; thread=\$cap_thread_line; \$cap_note" "\$cap_attr_json"
+  else
+    cell chaos-resource UNVERIFIED "cap artifact (3G ulimit -v), thread/pid exhaustion, NOT a repo verdict: \$cap_exempt_note\$cap_attr_note; thread=\$cap_thread_line; \$cap_note" "\$cap_attr_json"
+  fi
 elif build_incomplete \$LOGD/res.log; then cell chaos-resource INFO "ENV-BLOCKED: the build never completed under the 3G cap, so the cap was NEVER exercised (rc=\$res_rc, \$cap_note; environment or code, never memory) — not a memory finding: \$(build_incomplete_cause \$LOGD/res.log)"
 elif go_suite_env_failure \$LOGD/res.log; then cell chaos-resource INFO "ENV-BLOCKED: the suite died because the test host lacks a build tool — cap WAS applied, but the failure is the missing tool, not memory (\$cap_note, rc=\$res_rc): \$(grep -m1 -E 'exec: .* executable file not found' \$LOGD/res.log)"
 elif suite_deps_missing \$LOGD/res.log; then cell chaos-resource UNVERIFIED "missing test dependencies — the suite NEVER RAN under the cap, so no memory finding either way (rc=\$res_rc, \$cap_note): \$(suite_deps_missing_cause \$LOGD/res.log)"
 elif native_runner_missing \$LOGD/res.log; then cell chaos-resource UNVERIFIED "native runner missing under cap (rc=\$res_rc, \$cap_note) - the suite NEVER RAN, so the cap was never exercised by any test; INFRA-FAIL, not a result: \$(native_runner_missing_cause \$LOGD/res.log)"
 elif go_toolchain_oom \$LOGD/res.log; then cell chaos-resource INFO "ENV-BLOCKED: the go toolchain itself failed to build under the 3G cap (SystemResources/address-space) — no suite result either way, the cap-vs-toolchain interaction is not a memory verdict about the code (\$cap_note, rc=\$res_rc): \$(go_toolchain_oom_cause \$LOGD/res.log)"
-elif go_panic_timeout \$LOGD/res.log; then cell chaos-resource INFO "SUITE-PANIC: go test hit its own 10m timeout and panicked under the cap — the suite has NO clean failure mode at its worst-case memory ceiling (QA-HERMES-CANOPY-38): \$(go_panic_timeout_cause \$LOGD/res.log) | failing: \$(capped_fail_summary \$LOGD/res.log)"
-else cell chaos-resource FAIL "rc=\$res_rc under cap (\$cap_note): \$(capped_fail_summary \$LOGD/res.log)"; fi
+elif go_panic_timeout \$LOGD/res.log; then cell chaos-resource INFO "SUITE-PANIC: go test hit its own 10m timeout and panicked under the cap — the suite has NO clean failure mode at its worst-case memory ceiling (QA-HERMES-CANOPY-38): \$(go_panic_timeout_cause \$LOGD/res.log) | \$cap_attr_note | \$cap_note | failing: \$(capped_fail_summary \$LOGD/res.log)" "\$cap_attr_json"
+else cell chaos-resource FAIL "rc=\$res_rc under the 3G cap with NO kill/OOM signature in the log (so the cap did not kill the runner — this is a suite result, not a cap artifact): \$cap_attr_note; \$cap_exempt_note\$cap_note; failing: \$(capped_fail_summary \$LOGD/res.log)" "\$cap_attr_json"; fi
 fi # QA-BUNKER-57 pip-absent gate (pytest legs only)
 
 # 10 · chaos-errorpath — missing config: clean usage or panic?
@@ -3328,6 +5099,284 @@ fi
 echo CELLS-DONE
 touch ~/qa-run.finished
 EOF
+}
+
+# ─── QA-CRIER-62 (2026-11-17): TARGET BINDING — the project identity comes from
+# the RESOLVED REPOSITORY, never from the checkout directory name ───
+# The defect (crier-qa-2026-11-12-10-57-46): the battery was launched for crier
+# from a clone whose directory is `src`, and the launch metadata plus EVERY
+# evidence row carried project=src, because identity was `basename(repo)`. No
+# part of the harness compared the identity claims, so a whole battery graded an
+# unnamed project silently and its findings could not be attributed to crier —
+# fail-open identity, which is worse than no battery at all.
+#
+# FOUR FIELDS, compared BEFORE any cell is graded:
+#   target    scheduler target   — CODING_HERMES_QA_TARGET (the QA foreman lane's
+#                                  documented scope field) or BUNKER_QA_TARGET
+#                                  (the operator spelling; same field)
+#   runner    runner label       — CODING_HERMES_PROJECT (e.g. `crier-qa`); lane
+#                                  suffixes -qa/-pm/-sync/-dogfood/-docs/-readme/
+#                                  -releng/-review/-foreman/-ops are stripped
+#                                  before comparison, case-insensitively
+#   repo      resolved identity  — git remote URL → go.mod module → pyproject
+#                                  name → Cargo.toml package → package.json name.
+#                                  The checkout BASENAME is never an identity.
+#   evidence  the project value this run stamps on .meta and on every row. It is
+#             SET FROM the resolved identity by the same call, so the two cannot
+#             diverge — there is no second derivation to forget.
+#
+# VERDICTS (printed as four `  field=value` lines + a `  verdict=` line):
+#   bound          every present claim agrees with the resolved identity →
+#                  grading proceeds; ONE `target-binding` OK row records
+#                  target/runner/repo/source/remote/HEAD for the audit trail
+#                  (a wrapper cell: qa_run_summary never counts it as signal)
+#   bound-warn     nothing to bind: no repository identity AND no claim at all
+#                  (a local checkout with no remote and no manifest). The
+#                  basename is then used LOUDLY — stderr WARN + the row says
+#                  source=basename-fallback — never silently.
+#   target-invalid ANY disagreement → the battery is marked target-invalid, NO
+#                  product cell is graded, no product finding is filed, the full
+#                  report is retained at $EVIDENCE.target-invalid with the
+#                  harness logs, and the caller exits rc=4.
+#
+# BUNKER_QA_PROJECT_IDENTITY=<project> is the documented explicit scope field: it
+# DECLARES what the checkout is, so an identity-less checkout (no remote, no
+# manifest) can be bound deliberately instead of guessed — it must still agree
+# with a resolved identity when one exists.
+qa_target_generic_name() { # <token> — 0 when the token is a checkout/transport name
+  # QA-CRIER-62: the name list is INLINE on purpose. The acceptance harness
+  # extracts FUNCTION BODIES ONLY (sed from `name() {` to the closing `}`) and
+  # sources them under `set -u`, so a reference to a top-level variable here is
+  # an "unbound variable" death at the exact moment a bound launch must decide —
+  # the old top-level QA_TARGET_GENERIC_NAMES assignment did exactly that (the
+  # gate then read the dead check as a refusal carrying an EMPTY report, which
+  # stamped the checkout basename onto the target-invalid row with no detail).
+  # Keep the list inside the function; never hoist it back out.
+  local n; n=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  case " src source repo repos checkout clone worktree tree work tmp tmpdir temp build head main master product " in
+    *" $n "*) return 0 ;;
+  esac
+  return 1
+}
+
+qa_identity_from_git_url() { # <url> — last path segment with .git stripped
+  local u="$1" tail_
+  u="${u%/}"
+  case "$u" in *://*) u="${u#*://}" ;; esac     # scheme
+  case "$u" in *:*) u="${u#*:}" ;; esac         # user@host: or host:port
+  u="${u%/}"
+  tail_="${u##*/}"
+  tail_="${tail_%.git}"
+  printf '%s' "$tail_"
+}
+
+qa_project_identity() { # <repo-dir> — stdout: "<source><TAB><identity>"; identity "" = unresolved
+  # The SOURCE travels with the identity so callers never guess how it was
+  # derived (`origin-remote`, `go-module`, `pyproject`, `cargo`,
+  # `package-json`) and a basename can never masquerade as one of them.
+  local repo="$1" url remote name
+  url=$(git -C "$repo" remote get-url origin 2>/dev/null || true)
+  if [ -z "$url" ]; then
+    remote=$(git -C "$repo" remote 2>/dev/null | head -1 || true)
+    [ -n "$remote" ] && url=$(git -C "$repo" remote get-url "$remote" 2>/dev/null || true)
+  fi
+  if [ -n "$url" ]; then
+    name=$(qa_identity_from_git_url "$url")
+    if [ -n "$name" ]; then printf 'origin-remote\t%s\n' "$name"; return 0; fi
+  fi
+  if [ -f "$repo/go.mod" ]; then
+    name=$(sed -n 's/^module[[:space:]][[:space:]]*\([^[:space:]]*\).*/\1/p' "$repo/go.mod" 2>/dev/null | head -1)
+    # a module path's last segment is the name; a major-version suffix (/v2) is
+    # not part of it
+    case "$name" in */v[0-9]|*/v[0-9][0-9]) name="${name%/*}" ;; esac
+    name="${name##*/}"
+    [ -n "$name" ] && { printf 'go-module\t%s\n' "$name"; return 0; }
+  fi
+  if [ -f "$repo/pyproject.toml" ]; then
+    name=$(sed -n 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$repo/pyproject.toml" 2>/dev/null | head -1)
+    [ -z "$name" ] && name=$(sed -n "s/^[[:space:]]*name[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$repo/pyproject.toml" 2>/dev/null | head -1)
+    [ -n "$name" ] && { printf 'pyproject\t%s\n' "$name"; return 0; }
+  fi
+  if [ -f "$repo/Cargo.toml" ]; then
+    name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$repo/Cargo.toml" 2>/dev/null | head -1)
+    [ -n "$name" ] && { printf 'cargo\t%s\n' "$name"; return 0; }
+  fi
+  if [ -f "$repo/package.json" ]; then
+    name=$(sed -n 's/^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$repo/package.json" 2>/dev/null | head -1)
+    [ -n "$name" ] && { printf 'package-json\t%s\n' "$name"; return 0; }
+  fi
+  printf 'unresolved\t\n'
+  return 0
+}
+
+qa_claim_norm() { # <claim> — lowercase, fleet lane suffixes stripped (comparison only)
+  local c s
+  c=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  for s in -qa -pm -sync -dogfood -docs -readme -releng -review -foreman -ops; do
+    case "$c" in *"$s") c="${c%"$s"}" ;; esac
+  done
+  printf '%s' "$c"
+}
+
+qa_alias_bridge() { # <claim> — opt-in fleet identity-alias bridge (QA-WARPFS-047)
+  # If norm(claim) EXACTLY equals a registered alias key in the JSONL map
+  # (${BUNKER_QA_IDENTITY_ALIAS_FILE:-$HOME/.hermes/qa/identity-aliases.jsonl}),
+  # print the mapped identity (normalized); otherwise print norm(claim)
+  # unchanged. Missing/empty file = empty map = behavior EXACTLY as before
+  # (a plain qa_claim_norm). sed-only parse (no jq on the gate path);
+  # malformed rows and self-alias rows are skipped. Repo identity resolution
+  # is untouched — this bridges CLAIMS only, fail-closed preserved.
+  local claim map line a i
+  claim=$(qa_claim_norm "$1")
+  map="${BUNKER_QA_IDENTITY_ALIAS_FILE:-$HOME/.hermes/qa/identity-aliases.jsonl}"
+  if [ ! -s "$map" ]; then
+    printf '%s' "$claim"; return 0
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    if [ -z "$line" ]; then continue; fi
+    a=$(printf '%s' "$line" | sed -n 's/.*"alias"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+    i=$(printf '%s' "$line" | sed -n 's/.*"identity"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+    if [ -z "$a" ] || [ -z "$i" ]; then continue; fi   # malformed row: skip
+    a=$(qa_claim_norm "$a"); i=$(qa_claim_norm "$i")
+    if [ "$a" = "$i" ]; then continue; fi              # self-alias row: ignored
+    if [ "$claim" = "$a" ]; then printf '%s' "$i"; return 0; fi
+  done < "$map"
+  printf '%s' "$claim"
+}
+
+qa_proj_slug() { # <identity> — filesystem-safe token for the remote ~/qa-<slug> dir
+  printf '%s' "$1" | tr 'A-Z' 'a-z' \
+    | sed -e 's/[^a-z0-9._-]/-/g' -e 's/^[-.]*//' -e 's/[-.]*$//'
+}
+
+qa_target_binding_check() { # <repo-dir> — stdout: the report; rc 0 bound, rc 3 target-invalid
+  local repo="$1" base target runner declared resolved source reason="" verdict=bound rn
+  local declared_eff target_eff runner_eff bridge_notes=""
+  base=$(basename "$repo")
+  target="${CODING_HERMES_QA_TARGET:-${BUNKER_QA_TARGET:-}}"
+  runner="${CODING_HERMES_PROJECT:-}"
+  declared="${BUNKER_QA_PROJECT_IDENTITY:-}"
+  local pair
+  pair=$(qa_project_identity "$repo")
+  source=$(printf '%s' "$pair" | cut -f1)
+  resolved=$(printf '%s' "$pair" | cut -f2)
+  # exported for qa_launch_meta_write (additive identity_source= key)
+  QA_IDENTITY_SOURCE="$source"
+  if [ -n "$declared" ]; then
+    if [ -n "$resolved" ]; then
+      declared_eff=$(qa_alias_bridge "$declared")
+      if [ "$declared_eff" != "$(qa_claim_norm "$declared")" ]; then
+        bridge_notes+="  alias-bridge declared=$declared -> $declared_eff"$'\n'
+      fi
+      if [ "$declared_eff" != "$(qa_claim_norm "$resolved")" ]; then
+        reason="declared identity BUNKER_QA_PROJECT_IDENTITY='$declared' != resolved repository identity '$resolved' (source=$source, repo=$repo)"
+      fi
+    else
+      resolved="$declared"; source=declared; QA_IDENTITY_SOURCE=declared
+    fi
+  fi
+  rn=$(qa_claim_norm "$resolved")
+  if [ -z "$reason" ] && [ -z "$resolved" ]; then
+    # No repository identity. The basename may still be used — but ONLY loudly,
+    # and ONLY when it is not a transport name and every present claim agrees
+    # with it. Any claim that cannot be reconciled with the checkout is a
+    # target-invalid: that is the fail-closed half.
+    local claims_consistent=1 c
+    for c in "$target" "$runner"; do
+      [ -n "$c" ] || continue
+      [ "$(qa_claim_norm "$c")" = "$(qa_claim_norm "$base")" ] || claims_consistent=0
+    done
+    if qa_target_generic_name "$base"; then
+      reason="checkout basename '$base' is a transport/clone name, not a project identity, and the repository resolves to no identity (checked: git remote, go.mod module, pyproject.toml name, Cargo.toml package, package.json name); claims target=${target:-<unset>} runner=${runner:-<unset>} cannot bind to it"
+    elif [ "$claims_consistent" -ne 1 ]; then
+      reason="no resolved repository identity for $repo (checked: git remote, go.mod module, pyproject.toml name, Cargo.toml package, package.json name) and the claims disagree with the checkout basename '$base': target=${target:-<unset>} runner=${runner:-<unset>}; declare it with BUNKER_QA_PROJECT_IDENTITY=<project>"
+    else
+      resolved="$base"; source=basename-fallback; verdict=bound-warn; rn=$(qa_claim_norm "$resolved")
+      QA_IDENTITY_SOURCE=basename-fallback
+      echo "WARN: no repository identity for $repo (no remote, no go.mod/pyproject/Cargo.toml/package.json) — using the checkout basename '$base' as the project identity (claims agree with it); declare BUNKER_QA_PROJECT_IDENTITY=<project> to bind it explicitly" >&2
+    fi
+  fi
+  if [ -z "$reason" ] && [ -n "$target" ]; then
+    target_eff=$(qa_alias_bridge "$target")
+    if [ "$target_eff" != "$(qa_claim_norm "$target")" ]; then
+      bridge_notes+="  alias-bridge target=$target -> $target_eff"$'\n'
+    fi
+    if [ "$target_eff" != "$rn" ]; then
+      reason="scheduler target '$target' != resolved repository identity '$resolved' (source=$source, repo=$repo)"
+    fi
+  fi
+  if [ -z "$reason" ] && [ -n "$runner" ]; then
+    runner_eff=$(qa_alias_bridge "$runner")
+    if [ "$runner_eff" != "$(qa_claim_norm "$runner")" ]; then
+      bridge_notes+="  alias-bridge runner=$runner -> $runner_eff"$'\n'
+    fi
+    if [ "$runner_eff" != "$rn" ]; then
+      reason="runner label '$runner' != resolved repository identity '$resolved' (source=$source, repo=$repo)"
+    fi
+  fi
+  if [ -z "$reason" ] && qa_target_generic_name "$resolved"; then
+    reason="resolved identity '$resolved' is a transport/clone name, not a project identity (source=$source, repo=$repo)"
+  fi
+  printf 'TARGET-BINDING repo=%s\n' "$repo"
+  printf '  target=%s\n' "${target:-<unset>}"
+  printf '  runner=%s\n' "${runner:-<unset>}"
+  printf '  repo-identity=%s (source=%s)\n' "${resolved:-<unresolved>}" "$source"
+  printf '  evidence-project=%s\n' "${resolved:-<unresolved>}"
+  # QA-WARPFS-047: identity-alias bridge evidence. The prefix is deliberately
+  # NOT one of the pinned report parsers (^  repo-identity=, ^  evidence-project=,
+  # ^  MISMATCH: ) so qa_target_binding_gate's sed extraction is unaffected.
+  if [ -n "$bridge_notes" ]; then printf '%s' "$bridge_notes"; fi
+  if [ -n "$reason" ]; then
+    printf '  verdict=target-invalid\n'
+    printf '  MISMATCH: %s\n' "$reason"
+    return 3
+  fi
+  printf '  verdict=%s\n' "$verdict"
+  return 0
+}
+
+qa_target_binding_gate() { # <repo-dir> <phase> — sets PROJ + QA_PROJ_SLUG; rc 0 ok, rc 4 target-invalid
+  local repo="$1" phase="$2" report rc label detail head_sha remote_url
+  report=$(qa_target_binding_check "$repo"); rc=$?
+  if [ "$rc" -ne 0 ]; then
+    label=$(printf '%s\n' "$report" | sed -n 's/^  repo-identity=\([^ ]*\) .*/\1/p' | head -1)
+    if [ -z "$label" ] || [ "$label" = '<unresolved>' ]; then label=$(basename "$repo"); fi
+    printf '%s\n' "$report"
+    # Retained harness evidence: the report + the phase that refused. collect()
+    # reads this to state TARGET-INVALID instead of a crash story.
+    if [ -n "${EVIDENCE:-}" ]; then
+      { printf '%s\n' "$report"
+        printf 'phase=%s\nrepo=%s\nevidence=%s\nts=%s\n' "$phase" "$repo" "$EVIDENCE" "$(date -u +%FT%TZ)"
+      } > "${EVIDENCE}.target-invalid"
+      printf '{"project":"%s","cell":"target-binding","status":"target-invalid","detail":"%s","ts":"%s"}\n' \
+        "$label" "$(printf '%s' "$report" | tr '\n' ' ' | sed "s/\"/'/g" | cut -c1-600)" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
+    fi
+    echo "TARGET-INVALID: $(printf '%s' "$report" | sed -n 's/^  MISMATCH: //p')" >&2
+    echo "TARGET-INVALID: no product cell was graded and no product finding was filed; report retained at ${EVIDENCE}.target-invalid" >&2
+    return 4
+  fi
+  PROJ=$(printf '%s\n' "$report" | sed -n 's/^  evidence-project=//p' | head -1)
+  # QA-CRIER-62: qa_target_binding_check ran inside a command substitution, so
+  # the QA_IDENTITY_SOURCE it set died with that subshell — reading it here
+  # aborted the OK-row detail under `set -u` and left every launch record
+  # identity_source=unresolved. Re-derive it from the report itself: the
+  # repo-identity line always carries the EFFECTIVE source (origin-remote,
+  # go-module, pyproject, cargo, package-json, declared, basename-fallback).
+  QA_IDENTITY_SOURCE=$(printf '%s\n' "$report" | sed -n 's/^  repo-identity=[^ ]* (source=\([^)]*\)).*/\1/p' | head -1)
+  QA_PROJ_SLUG=$(qa_proj_slug "$PROJ")
+  printf '%s\n' "$report"
+  if [ -n "${EVIDENCE:-}" ]; then
+    head_sha=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)
+    remote_url=$(git -C "$repo" remote get-url origin 2>/dev/null || true)
+    detail=$(printf 'target=%s runner=%s repo=%s identity_source=%s remote=%s head=%s evidence_project=%s' \
+      "${CODING_HERMES_QA_TARGET:-${BUNKER_QA_TARGET:-<unset>}}" "${CODING_HERMES_PROJECT:-<unset>}" \
+      "$PROJ" "$QA_IDENTITY_SOURCE" "${remote_url:-<none>}" "${head_sha:-<none>}" "$PROJ" \
+      | tr '\n' ' ' | sed "s/\"/'/g" | cut -c1-600)
+    printf '{"project":"%s","cell":"target-binding","status":"OK","detail":"%s","ts":"%s"}\n' \
+      "$PROJ" "$detail" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
+  fi
+  return 0
 }
 
 # ─── QA-BUNKER-REVIEW-3 (2026-11-02): repo sanity + product-root resolution ───
@@ -3400,7 +5449,11 @@ run() {
   local keep=0
   for a in "$@"; do [ "$a" = "--keep" ] && keep=1; done
 
-  local PROJ; PROJ=$(basename "$repo")
+  # QA-CRIER-62: PROJ is NOT derived from the checkout dir here — the
+  # qa_target_binding_gate() below sets it from the RESOLVED repository identity
+  # (git remote / module path), never from the clone basename. The empty
+  # initialiser keeps `set -u` safe on the truncate/trap path that precedes it.
+  local PROJ="" QA_PROJ_SLUG=""
   : > "$EVIDENCE"
 
   # Timeout/empty-evidence traps (2026-09-07, QA-DEXDAT-CORE-1): a tool-level
@@ -3421,13 +5474,10 @@ run() {
   # resolve a stand-in dir whose .coding-hermes/board symlinks into a different
   # product repo). Traps precede this: a refusal still records its row.
   repo=$(qa_repo_sanity "$repo" run) || exit 1
-  PROJ=$(basename "$repo")
-
-  log "QA project: $PROJ — fresh-system pass on $SERVER (ttl $TTL)"
-
-  # Deterministic-failure preflights (config / ssh / capacity) — SHARED with
-  # launch(); see preflights() for the record-one-FAIL-row + rc=2 contract.
+  # Deterministic host refusals precede target binding; both precede spawn.
   preflights
+  qa_target_binding_gate "$repo" run || exit $?
+  log "QA project: $PROJ — fresh-system pass on $SERVER (ttl $TTL)"
   # QA-BUNKER-75: reclaim agents whose detached controller died before collect.
   # This runs before spawn so an abandoned slot cannot block the new battery.
   # QA-MUSTER-046: the sweep is scoped to the server THIS battery targets — a
@@ -3486,16 +5536,16 @@ run() {
   detect_cmds "$repo" "$agent"
   local install_cmd="$DETECT_INSTALL" ci_cmd="$DETECT_CI" native_cmd="$DETECT_NATIVE"
 
-  log "CELL fresh-install: sync repo → ~/qa-$PROJ"
+  log "CELL fresh-install: sync repo → ~/qa-$QA_PROJ_SLUG"
   # Sync verdict/logic lives in sync_repo() (shared with launch(); see its
   # comment for why the REMOTE's SYNC-OK echo is the truth, not tar's rc).
-  if ! sync_repo "$repo" "$PROJ"; then
+  if ! sync_repo "$repo" "$QA_PROJ_SLUG"; then
     echo "ERROR: repo sync failed — $SYNC_ERR"
     exit 1
   fi
 
   # QA-OFF-BY-ONE-22: stream the previous release's tree for the upgrade cell
-  ship_prev_tag_tree "$repo" "$PROJ"
+  ship_prev_tag_tree "$repo" "$QA_PROJ_SLUG"
 
   # ship the remote script via ssh STDIN (QA-BUNKER-40, 2026-10-05): the old
   # `echo '$b64' | base64 -d` embedded the whole script in one ssh argv word —
@@ -3520,6 +5570,9 @@ run() {
   [ "$qa_run_summary_rc" -eq 0 ] || exit 3
   log "QA pass complete — evidence: $EVIDENCE"
   echo "EVIDENCE=$EVIDENCE"
+  # QA-CRIER-62: the evidence digest is part of the target-binding proof — a run
+  # whose identity was bound is cited by (project, tested HEAD, evidence sha256).
+  if command -v sha256sum >/dev/null 2>&1; then echo "EVIDENCE_SHA256=$(sha256sum "$EVIDENCE" | awk '{print $1}')"; fi
 }
 
 # ─── QA-BUNKER-47 (2026-10-30): launch-record (.meta) staging ───
@@ -3541,12 +5594,26 @@ qa_launch_meta_reset() { # <meta> — drop a PREVIOUS run's record at this path
   rm -f "${1:?qa_launch_meta_reset: meta path required}"
 }
 
-qa_launch_meta_write() { # <meta> <evidence> <phase> <agent> <server> <keep> <project> [launched]
+qa_launch_meta_write() { # <meta> <evidence> <phase> <agent> <server> <keep> <project> [launched] [repo]
   local meta="${1:?qa_launch_meta_write: meta path required}" evidence="${2:-}" phase="${3:-}"
   local agent="${4:-}" server="${5:-}" keep="${6:-0}" project="${7:-}"
   local launched="${8:-$(date -u +%FT%TZ)}"
-  printf 'agent=%s\nserver=%s\nevidence=%s\nlaunched=%s\nkeep=%s\nproject=%s\nphase=%s\n' \
-    "$agent" "$server" "$evidence" "$launched" "$keep" "$project" "$phase" > "$meta"
+  # QA-CRIER-066-R2 (C): collect() must persist the merged evidence INSIDE the
+  # repo under test, and the launch phase is the only place that knows which
+  # checkout was graded (collect only sees the evidence path). Additive key —
+  # every existing `sed -n 's/^key=//p'` consumer is unaffected.
+  local repo="${9:-}"
+  # QA-CRIER-62: the record now carries the BINDING, not just the project name —
+  # a reader can see WHICH claim bound this run (target=<scheduler target>,
+  # identity_source=<origin-remote|go-module|pyproject|cargo|package-json|
+  # declared|basename-fallback>) without re-reading the evidence file. Additive
+  # keys: every existing `sed -n 's/^key=//p'` consumer is unaffected.
+  local bind_target="${CODING_HERMES_QA_TARGET:-${BUNKER_QA_TARGET:-}}"
+  local bind_source="${QA_IDENTITY_SOURCE:-unresolved}"
+  local bind_runner="${CODING_HERMES_PROJECT:-}"
+  printf 'agent=%s\nserver=%s\nevidence=%s\nlaunched=%s\nkeep=%s\nproject=%s\nphase=%s\ntarget=%s\nrunner=%s\nidentity_source=%s\nrepo=%s\n' \
+    "$agent" "$server" "$evidence" "$launched" "$keep" "$project" "$phase" \
+    "$bind_target" "$bind_runner" "$bind_source" "$repo" > "$meta"
 }
 
 # ─── launch — PHASE A: preflights + spawn + sync + START the battery DETACHED ───
@@ -3562,9 +5629,18 @@ launch() {
   local repo="${1:?usage: bunker-qa.sh launch <repo-dir> [--keep]}"
   shift
   local keep=0
-  for a in "$@"; do [ "$a" = "--keep" ] && keep=1; done
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --keep) keep=1; shift ;;
+      --evidence|-e)
+        [ $# -ge 2 ] || { echo "ERROR: --evidence requires a path" >&2; exit 2; }
+        EVIDENCE="$2"; shift 2 ;;
+      --evidence=*) EVIDENCE="${1#--evidence=}"; shift ;;
+      *) shift ;;
+    esac
+  done
 
-  local PROJ; PROJ=$(basename "$repo")
+  local PROJ="" QA_PROJ_SLUG=""
   : > "$EVIDENCE"
 
   # TR-085: a launch killed before it finished (tool cap, SIGTERM, crash) used to
@@ -3594,10 +5670,10 @@ launch() {
   # resolve a stand-in dir whose .coding-hermes/board symlinks into a different
   # product repo). Traps precede this: a refusal still records its row.
   repo=$(qa_repo_sanity "$repo" launch) || exit 1
-  PROJ=$(basename "$repo")
-
-  log "QA LAUNCH project: $PROJ — detached battery on $SERVER (ttl $TTL)"
+  # Host preflight refusals take precedence, while binding still gates spawn.
   preflights
+  qa_target_binding_gate "$repo" launch || exit $?
+  log "QA LAUNCH project: $PROJ — detached battery on $SERVER (ttl $TTL)"
   # QA-BUNKER-75: reclaim agents whose detached controller died before collect.
   # This runs before spawn so an abandoned slot cannot block the new battery.
   # QA-MUSTER-046: the sweep is scoped to the server THIS battery targets — a
@@ -3614,7 +5690,7 @@ launch() {
   # keep it current as the id becomes known. A kill inside spawn_agent therefore
   # still leaves collect a record it can trust (TR-085), while a preflight
   # refusal above left none.
-  qa_launch_meta_write "$meta" "$EVIDENCE" spawning "" "$SERVER" "$keep" "$PROJ"
+  qa_launch_meta_write "$meta" "$EVIDENCE" spawning "" "$SERVER" "$keep" "$PROJ" "" "$repo"
 
   local spawn_err
   spawn_err=$(mktemp)
@@ -3633,12 +5709,21 @@ launch() {
   rm -f "$spawn_err"
   key="$HOME/.bunker/keys/$agent"
   BUNKER_QA_AGENT="$agent"
+  cleanup() {
+    local exit_rc=$?
+    if [ -n "${BUNKER_QA_AGENT:-}" ]; then
+      log "destroying temp agent $BUNKER_QA_AGENT"
+      qa_destroy_agent "$BUNKER_QA_AGENT" "$EVIDENCE" || true
+      qa_remove_agent_lock "$BUNKER_QA_AGENT" >/dev/null 2>&1 || true
+    fi
+    write_fail_if_empty "launch exited rc=$exit_rc before the launch cell was recorded"
+  }
+  trap cleanup EXIT
   # TR-085: record the real agent id the moment it is known, so a kill anywhere
   # after this point leaves collect() a CORRECT id to poll (or destroy).
-  qa_launch_meta_write "$meta" "$EVIDENCE" running "$agent" "$SERVER" "$keep" "$PROJ"
-  # NO destroy trap here ON PURPOSE: the agent must outlive this call — that is
-  # the entire point of the split. collect() destroys it once the battery has
-  # finished; otherwise its TTL does.
+  qa_launch_meta_write "$meta" "$EVIDENCE" running "$agent" "$SERVER" "$keep" "$PROJ" "" "$repo"
+  # The agent must outlive this call after the detached battery starts; until
+  # then the EXIT trap reclaims it on every failure path.
   log "agent=$agent @ $SERVER (tailscale)"
 
   # Pre-flight hygiene (2026-08-31): temp-agent homes PERSIST across runs, so a
@@ -3649,8 +5734,8 @@ launch() {
 
   detect_cmds "$repo" "$agent"
 
-  log "CELL fresh-install: sync repo → ~/qa-$PROJ"
-  if ! sync_repo "$repo" "$PROJ"; then
+  log "CELL fresh-install: sync repo → ~/qa-$QA_PROJ_SLUG"
+  if ! sync_repo "$repo" "$QA_PROJ_SLUG"; then
     echo "ERROR: repo sync failed — $SYNC_ERR" >&2
     printf '{"cell":"run_battery","status":"FAIL","detail":"repo sync failed in launch phase (server=%s agent=%s): %s","ts":"%s"}\n' \
       "$SERVER" "$agent" "$(printf '%s' "$SYNC_ERR" | tr '\n' ' ' | cut -c1-300)" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
@@ -3658,7 +5743,7 @@ launch() {
   fi
 
   # QA-OFF-BY-ONE-22: stream the previous release's tree for the upgrade cell
-  ship_prev_tag_tree "$repo" "$PROJ"
+  ship_prev_tag_tree "$repo" "$QA_PROJ_SLUG"
 
   # Ship the remote script base64 (the ONLY quoting-safe path through ssh) and
   # START it detached. Deviations from the naive one-liner, both deliberate:
@@ -3688,7 +5773,7 @@ launch() {
   local launched meta script_bytes
   launched=$(date -u +%FT%TZ)
   script_bytes=$(printf '%s' "$launch_out" | sed -n 's/^SCRIPT_BYTES=//p' | tail -1)
-  qa_launch_meta_write "$meta" "$EVIDENCE" launched "$agent" "$SERVER" "$keep" "$PROJ" "$launched"
+  qa_launch_meta_write "$meta" "$EVIDENCE" launched "$agent" "$SERVER" "$keep" "$PROJ" "$launched" "$repo"
   # QA-BUNKER-60 (2026-10-07): the evidence names its slice — a 3h battery is
   # unreadable after the fact without knowing whether it ran on the 2-CPU
   # default or a bumped quota. agent= stays first (evidence contract).
@@ -3696,6 +5781,7 @@ launch() {
   # is wrapper bookkeeping and intentionally not audit signal).
   printf '{"project":"%s","cell":"launch","status":"OK","detail":"agent=%s server=%s ttl=%s cpu=%s memory=%s script_bytes=%s — battery started detached (qa-run.sh); phase B: bunker-qa.sh collect --evidence %s","ts":"%s"}\n' \
     "$PROJ" "$agent" "$SERVER" "$TTL" "${BUNKER_QA_CPUS:-$(qa_slice_cpus "$repo")}" "${BUNKER_QA_MEM:-default}" "${script_bytes:-unknown}" "$EVIDENCE" "$launched" >> "$EVIDENCE"
+  trap - EXIT
   local summary
   summary=$(qa_run_summary "$EVIDENCE")
   log "QA launch complete — no cells waited on locally (phase B: collect --evidence $EVIDENCE)"
@@ -3705,6 +5791,10 @@ launch() {
   # fails the run for it — the line names the count and the phase split.
   echo "$summary"
   echo "LAUNCHED agent=$agent evidence=$EVIDENCE"
+  # QA-CRIER-62: the bound identity is what makes this run citable — project,
+  # tested HEAD (in the target-binding row) and the evidence digest travel
+  # together. Additive line; existing consumers read LAUNCHED.
+  if command -v sha256sum >/dev/null 2>&1; then echo "TARGET-PROJECT=$PROJ"; echo "EVIDENCE_SHA256=$(sha256sum "$EVIDENCE" | awk '{print $1}')"; fi
 }
 
 # ─── collect — PHASE B: poll → sync → pull → destroy (idempotent) ───
@@ -3735,37 +5825,112 @@ collect() {
   attempt_started_ms=$(date +%s%3N)
   while [ $# -gt 0 ]; do
     case "$1" in
-      --evidence|-e) evidence="${2:-}"; EVIDENCE="$evidence"; shift 2 ;;
+      --evidence|-e) evidence="${2:-}"; shift 2 ;;
       --evidence=*) evidence="${1#--evidence=}"; shift ;;
       -*) echo "ERROR: unknown collect flag: $1" >&2; exit 2 ;;
       *) evidence="$1"; shift ;;
     esac
   done
   [ -n "$evidence" ] || { echo "usage: bunker-qa.sh collect --evidence <path>" >&2; exit 2; }
-  EVIDENCE="$evidence"
   [ -f "$evidence" ] || : > "$evidence"
   local meta="$evidence.meta"
+  # QA-HERMES-CANOPY-54: the launch recorded its per-agent spawn transcript at
+  # <EVIDENCE>.agent-<id>.spawn in the LAUNCH process. collect is a separate
+  # process whose global $EVIDENCE is an unrelated fresh default, so pin the
+  # spawn-file base to the evidence path this collect was asked for — the same
+  # base the launch wrote, and the one its meta record names. Without this an
+  # adopted agent's port fell through to 2223 and a live agent on 22 read as
+  # unreachable.
+  QA_SPAWN_BASE="$evidence"
+  EVIDENCE="$evidence"
+
+  # QA-CRIER-066-R2: the tick id names the evidence directory under the DURABLE
+  # OUT-OF-TREE persist root (~/.hermes/qa/evidence/<project>/<tick>/;
+  # LORE-HYGIENE-20261122 replaced the old in-repo path, which left 100-500K of
+  # untracked residue per battery) so a closeout can cite a stable path beyond
+  # /tmp. Caller-supplied via BUNKER_QA_TICK; otherwise a UTC
+  # stamp. A tick id that could escape the directory (path separators, "..")
+  # is refused rather than sanitised silently — a wrong path is worse than a
+  # loud fallback.
+  local tick_id="${BUNKER_QA_TICK:-}"
+  if [ -z "$tick_id" ]; then
+    tick_id="qa-$(date -u +%Y%m%dT%H%M%SZ)"
+  else
+    case "$tick_id" in
+      *[!A-Za-z0-9._-]*|.|..)
+        echo "WARN: BUNKER_QA_TICK=$tick_id is not a safe directory name — falling back to a UTC stamp" >&2
+        tick_id="qa-$(date -u +%Y%m%dT%H%M%SZ)"
+        ;;
+    esac
+  fi
+
+  # QA-CRIER-62: a launch refused by the target-binding gate left a
+  # target-invalid row and NO launch record on purpose. State that plainly
+  # instead of the generic "launch phase never ran" crash story — and never
+  # probe/destroy an agent for a battery that was never bound to its project.
+  if evidence_has_cell "$evidence" target-binding target-invalid; then
+    echo "TARGET-INVALID evidence=$evidence report=$evidence.target-invalid"
+    exit 4
+  fi
 
   append_collect_row() { # <status> <detail>
     local row_status="$1" row_detail="$2" duration_ms finished_at
     duration_ms=$(( $(date +%s%3N) - attempt_started_ms ))
     finished_at=$(date -u +%FT%T.%3NZ)
+    # QA-HERMES-CANOPY-54: the detail is ESCAPED before interpolation. Details
+    # carry diagnostics that legitimately contain quotes (collect_retry_note
+    # embeds first_error="…", ssh stderr quotes the host/path), and a raw `"`
+    # produced an unparseable row — jq died on the whole ledger, so the very
+    # evidence naming the failed transport was unreadable. json_one_line() is
+    # defined below but resolved at call time, which is all a function body
+    # needs. Truncate BEFORE escaping so a 300-char cut can never split a \"
+    # escape pair into invalid JSON.
     printf '{"cell":"collect","status":"%s","detail":"%s","host":"%s","collect_attempt":1,"attempt_started":"%s","attempt_finished":"%s","duration_ms":%s,"ts":"%s"}\n' \
-      "$row_status" "$(printf '%s' "$row_detail" | tr '\n' ' ' | cut -c1-300)" "$SERVER" \
+      "$row_status" "$(json_one_line "$(printf '%s' "$row_detail" | tr '\n\r\t' '   ' | cut -c1-300)")" "$SERVER" \
       "$attempt_started_at" "$finished_at" "$duration_ms" "$(date -u +%FT%TZ)" >> "$evidence"
+  }
+
+  # ─── QA-CRIER-066-R2 (2026-11-18): try-once / record / retry-once ─────────
+  # WHY: collect() used to fail closed on the FIRST transport hiccup, and a
+  # collect that dies (or is aborted by a tool cap) drops its cells from the
+  # ledger entirely — the 2026-11-15 dogfood tick merged its evidence JSONL +
+  # ci.log into /tmp, both vanished, and board row DF-CRIER-497-R2 ended up
+  # citing evidence that exists nowhere. Every fail-closed transport attempt
+  # below now runs TWICE, and the FIRST error is written into the ledger BEFORE
+  # the retry so it survives the agent destroy that may follow seconds later
+  # (a retry logged only to stderr dies with the shell).
+  local collect_retry_note="" collect_attempts=1 not_collected_done=0
+  json_one_line() { # <text> — JSON-safe single line (for printf'd rows)
+    printf '%s' "${1:-}" | tr '\n\r\t' '   ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+  }
+  record_collect_retry() { # <stage> <first error, one line> — durable, PRE-retry
+    local stage="${1:-unknown}" reason
+    reason=$(json_one_line "${2:-first attempt failed with no diagnostic}" | cut -c1-240)
+    collect_attempts=2
+    collect_retry_note="retry stage=$stage attempts=2 first_error=\"$reason\""
+    printf '{"cell":"collect","status":"INFO","detail":"COLLECT-RETRY attempt=1 stage=%s reason=\\"%s\\" — retrying once BEFORE any destroy/agent-release step","host":"%s","stage":"%s","retry_attempt":1,"attempts":2,"ts":"%s"}\n' \
+      "$stage" "$reason" "$SERVER" "$stage" "$(date -u +%FT%TZ)" >> "$evidence"
+    echo "COLLECT-RETRY attempt=1 stage=$stage reason=\"$reason\"" >&2
   }
 
   # QA-BUNKER-45: abort is the primary policy, not an unbounded retry or a
   # retarget claim. One failed collect records both the failed attempt timing
   # and an explicit INFO harness-failure attributed to the configured host.
   # The caller exits nonzero immediately; there is no second collect attempt.
+  # QA-CRIER-066-R2: the retry happens INSIDE a stage (once per attempt), never
+  # as a second collect — so every abort carries the retry evidence when the
+  # stage it died in was already retried.
   abort_collect() { # <reason> — one failed collect terminates the harness
     local reason="$1" duration_ms finished_at
+    [ -n "${collect_retry_note:-}" ] && reason="$reason; $collect_retry_note"
     duration_ms=$(( $(date +%s%3N) - attempt_started_ms ))
     finished_at=$(date -u +%FT%T.%3NZ)
     append_collect_row FAIL "$reason"
+    # Same escaping contract as append_collect_row: the reason may carry quoted
+    # diagnostics (retry note, ssh stderr) and an unescaped `"` makes the whole
+    # ledger unparseable for every consumer (jq aborts on the file).
     printf '{"cell":"harness-failure","status":"INFO","detail":"harness abort after one failed collect: %s","attributed_host":"%s","host":"%s","collect_attempt":1,"attempt_started":"%s","attempt_finished":"%s","duration_ms":%s,"ts":"%s"}\n' \
-      "$(printf '%s' "$reason" | tr '\n' ' ' | cut -c1-300)" "$SERVER" "$SERVER" \
+      "$(json_one_line "$(printf '%s' "$reason" | tr '\n\r\t' '   ' | cut -c1-300)")" "$SERVER" "$SERVER" \
       "$attempt_started_at" "$finished_at" "$duration_ms" "$(date -u +%FT%TZ)" >> "$evidence"
     echo "COLLECT-ABORT host=$SERVER reason=$(printf '%s' "$reason" | tr '\n' ' ' | cut -c1-240)" >&2
     return 2
@@ -3811,6 +5976,209 @@ PY
     fi
   }
 
+  # ─── QA-CRIER-066-R2 (B): no silent cell drops ────────────────────────────
+  # The owed set is DERIVED from the battery's own cell() call sites — never a
+  # hand-typed list that can drift. Priority: (1) the exact qa-run.sh the
+  # battery ran (pulled while the agent is still alive), (2) the
+  # build_remote_script() generator loaded in THIS process, (3) this harness
+  # file's generated-script fence. Nothing derivable ⇒ one named WARN row,
+  # never an invented cell name.
+  local cells_src="" roster_from="" test_repo_cache=""
+  prepare_cells_source() { # <agent|local> — sets cells_src/roster_from
+    local mode="${1:-local}" cand tmp
+    [ -n "$cells_src" ] && [ -f "$cells_src" ] && return 0
+    tmp=$(mktemp "${TMPDIR:-/tmp}/qa-cells-src.XXXXXX") || return 1
+    if [ "$mode" = agent ] && [ -n "${agent:-}" ]; then
+      if BUNKER_QA_SSH_TIMEOUT="${ssh_to:-120}" agent_ssh "cat ~/qa-run.sh 2>/dev/null" > "$tmp" 2>/dev/null && grep -q 'cell ' "$tmp" 2>/dev/null; then
+        cells_src="$tmp"; roster_from="agent:~/qa-run.sh"; return 0
+      fi
+    fi
+    if declare -f build_remote_script >/dev/null 2>&1 && declare -f build_remote_script 2>/dev/null | grep -q 'cell '; then
+      declare -f build_remote_script > "$tmp" 2>/dev/null
+      cells_src="$tmp"; roster_from="generator:build_remote_script"; return 0
+    fi
+    cand="${BUNKER_QA_HARNESS_SRC:-${BASH_SOURCE[0]:-$0}}"
+    if [ -n "$cand" ] && [ -f "$cand" ] && grep -q 'cell ' "$cand" 2>/dev/null; then
+      cp "$cand" "$tmp" 2>/dev/null || : > "$tmp"
+      cells_src="$tmp"; roster_from="harness:$cand"; return 0
+    fi
+    rm -f "$tmp"
+    return 1
+  }
+
+  derive_owed_cells() { # <agent|local> — stdout: owed cell names; rc 1 = underivable
+    prepare_cells_source "${1:-local}" || return 1
+    # The file may BE the generated battery (no fence) or the generator source
+    # (one `cat <<EOF … EOF` fence): take the fence body when it carries cell
+    # calls, else the whole file.
+    local body names
+    body=$(mktemp "${TMPDIR:-/tmp}/qa-cells-body.XXXXXX") || return 1
+    awk '/^[[:space:]]*cat <<EOF[[:space:]]*$/{i=1;next} i&&/^EOF[[:space:]]*$/{exit} i{print}' "$cells_src" > "$body" 2>/dev/null
+    if ! grep -q 'cell ' "$body" 2>/dev/null; then cp "$cells_src" "$body" 2>/dev/null; fi
+    # A cell CALL is a `cell <name>` token pair at a SHELL command position
+    # (line start, after `;`/`(`/`{`/`|`/`&`, `then`/`else`/`do`, or a `case`
+    # arm like `0)` / `*)`). Prose ("treat the cell as untested") and detail
+    # strings are therefore not cells.
+    names=$(awk '
+      { if ($0 ~ /^[[:space:]]*#/) next
+        n = split($0, t, /[[:space:]]+/)
+        for (i = 1; i < n; i++) {
+          if (t[i] != "cell") continue
+          prev = (i == 1) ? "" : t[i-1]
+          if (prev != "" && prev !~ /^[;({|&]+$/ && prev !~ /^[0-9*]+\)$/ && prev != "then" && prev != "else" && prev != "do") continue
+          name = t[i+1]
+          if (name ~ /^[a-z][a-z0-9_-]*$/) print name
+        } }' "$body" 2>/dev/null | sort -u)
+    # QA-LORE-8 (2026-11-23): failure-branch-only cells are never independently
+    # owed. The battery emits ci-act only beside a FAILED ci-pass act leg, so a
+    # green or skipped CI fire legitimately has no ci-act row; NOT-COLLECTED
+    # accounting must not invent one. A genuinely dropped CI leg is still
+    # covered by ci-pass itself (its absence still emits a NOT-COLLECTED row).
+    names=$(printf '%s\n' "$names" | grep -vx 'ci-act' || true)
+    rm -f "$body"
+    [ -n "$names" ] || return 1
+    printf '%s\n' "$names"
+  }
+
+  present_cells() { # stdout: " name name … " — cells that already HAVE a row
+    printf ' %s ' "$(grep -oE '"cell"[[:space:]]*:[[:space:]]*"[^"]+"' "$evidence" 2>/dev/null |
+      sed -E 's/.*"([^"]+)"$/\1/' | sort -u | tr '\n' ' ')"
+  }
+
+  # One explicit row per owed cell that has no row — the ledger must never read
+  # as if a dropped cell was never owed.
+  emit_not_collected() { # <reason> [agent|local]
+    local reason="$1" mode="${2:-local}" owed name present
+    [ "${not_collected_done:-0}" -eq 0 ] || return 0
+    not_collected_done=1
+    if ! owed=$(derive_owed_cells "$mode"); then
+      printf '{"cell":"collect-cells","status":"WARN","detail":"could not derive the battery cell roster (agent ~/qa-run.sh, build_remote_script, or %s) — owed-cell accounting SKIPPED for tick %s: a dropped cell may be invisible in this ledger","host":"%s","ts":"%s"}\n' \
+        "$(json_one_line "${BUNKER_QA_HARNESS_SRC:-$0}")" "$tick_id" "$SERVER" "$(date -u +%FT%TZ)" >> "$evidence"
+      echo "COLLECT-CELLS underivable tick=$tick_id — no NOT-COLLECTED rows emitted" >&2
+      return 0
+    fi
+    present=$(present_cells)
+    local emitted=0
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      case "$present" in *" $name "*) continue ;; esac
+      printf '{"cell":"%s","verdict":"NOT-COLLECTED","status":"UNVERIFIED","reason":"%s","tick":"%s","host":"%s","ts":"%s"}\n' \
+        "$name" "$(json_one_line "$reason" | cut -c1-240)" "$tick_id" "$SERVER" "$(date -u +%FT%TZ)" >> "$evidence"
+      echo "COLLECT-CELL cell=$name verdict=NOT-COLLECTED tick=$tick_id" >&2
+      emitted=$((emitted + 1))
+    done <<< "$owed"
+    [ "$emitted" -gt 0 ] || return 0
+    log "recorded $emitted NOT-COLLECTED cell row(s) (roster source: $roster_from)"
+    return 0
+  }
+
+  # ─── QA-CRIER-066-R2 (C): the evidence must land INSIDE the repo ──────────
+  # /tmp is not a citation: the 2026-11-15 dogfood run left its merged ledger
+  # and ci.log there and both were gone by closeout. The repo under test comes
+  # from the launch record (repo=), else BUNKER_QA_TEST_REPO / BUNKER_QA_REPO_ROOT
+  # (tests and deployed callers). Unresolvable ⇒ a named skip, never a guess.
+  test_repo() { # stdout: the repo under test; rc 1 = unresolved
+    if [ -n "$test_repo_cache" ]; then printf '%s\n' "$test_repo_cache"; return 0; fi
+    local cand
+    for cand in "${BUNKER_QA_TEST_REPO:-}" "$(sed -n 's/^repo=//p' "$meta" 2>/dev/null | head -1)" "${BUNKER_QA_REPO_ROOT:-}"; do
+      [ -n "$cand" ] || continue
+      [ -d "$cand" ] || continue
+      test_repo_cache="$cand"
+      printf '%s\n' "$cand"
+      return 0
+    done
+    return 1
+  }
+
+  # QA-CRIER-066 (1)+(2): the MANIFEST that makes the persisted copy verifiable
+  # later, and the ordering that makes it honest.
+  # ORDERING IS LOAD-BEARING: the digest must cover the byte stream as it exists
+  # after the LAST row collect() can write. Everything that appends happens
+  # BEFORE persist_evidence in collect() (NOT-COLLECTED, the collect OK row, the
+  # out-of-repo WARN), and the evidence-copy FAIL row is the one row appended
+  # after a copy attempt — so the copy is REFRESHED here immediately before
+  # hashing (a row that landed at/after the copy point is picked up, and the
+  # refresh is recorded as copy_refreshed), and the hash is taken from the
+  # PERSISTED file: the exact bytes `verify-evidence` will hash. A digest taken
+  # before the last append is precisely the bug this row was filed on.
+  write_evidence_manifest() { # <dest dir> -> 0 written; prints the ONE digest line
+    local dest="$1" dst="$1/evidence.jsonl" src="$evidence" sha rows bytes
+    local refreshed=false mf tmp proj tgt created logs_present=false
+    [ -f "$dst" ] || return 1
+    if ! cmp -s "$src" "$dst" 2>/dev/null; then
+      cp -p "$src" "$dst" 2>/dev/null || return 1
+      refreshed=true
+    fi
+    sha=$(qa_sha256 "$dst") || return 1
+    rows=$(qa_evidence_rows "$dst")
+    bytes=$(wc -c < "$dst" 2>/dev/null | tr -d '[:space:]')
+    proj=$(sed -n 's/^project=//p' "$meta" 2>/dev/null | head -1)
+    [ -n "$proj" ] || proj="${BUNKER_QA_PROJECT_IDENTITY:-}"
+    tgt=$(sed -n 's/^target=//p' "$meta" 2>/dev/null | head -1)
+    [ -n "$tgt" ] || tgt=$(sed -n 's/^repo=//p' "$meta" 2>/dev/null | head -1)
+    created=$(date -u +%FT%TZ)
+    [ -n "${logs_dir:-}" ] && [ -d "$logs_dir" ] && [ -n "$(ls -A "$logs_dir" 2>/dev/null)" ] && logs_present=true
+    mf="$dest/manifest.json"
+    tmp="$dest/.manifest.json.tmp.$$"
+    # One JSON object, one line: a closeout can grep/cat it without a parser.
+    if ! printf '{"schema":"qa-evidence-manifest/1","tick":"%s","project":"%s","target":"%s","source":"%s","evidence":"evidence.jsonl","evidence_sha256":"%s","evidence_rows":%s,"evidence_bytes":%s,"copy_refreshed":%s,"logs_present":%s,"created_at":"%s","harness":"bunker-qa.sh"}\n' \
+      "$(json_one_line "$tick_id")" "$(json_one_line "$proj")" "$(json_one_line "$tgt")" \
+      "$(json_one_line "$src")" "$sha" "$rows" "${bytes:-0}" "$refreshed" "$logs_present" \
+      "$created" > "$tmp" 2>/dev/null; then
+      rm -f "$tmp"
+      return 1
+    fi
+    if ! mv -f "$tmp" "$mf" 2>/dev/null; then rm -f "$tmp"; return 1; fi
+    # QA-CRIER-066 (3): exactly ONE stdlib-citable digest line for the closeout.
+    echo "EVIDENCE-SHA256=$sha EVIDENCE-ROWS=$rows"
+    if [ "$refreshed" = true ]; then
+      echo "EVIDENCE-MANIFEST tick=$tick_id refreshed=true reason=\"a row landed after the copy — re-copied before hashing so the digest covers it\"" >&2
+    fi
+    return 0
+  }
+
+  persist_evidence() { # -> 0 when the ledger + per-cell logs are inside the repo
+    local root dest abs rc=0
+    if ! root=$(test_repo); then
+      echo "EVIDENCE-COPY-SKIP tick=$tick_id reason=\"no repo-under-test resolved (launch record has no repo= line; set BUNKER_QA_TEST_REPO)\" evidence=$evidence" >&2
+      return 1
+    fi
+    dest="$(qa_evidence_persist_root "$root" "$meta")/$tick_id"
+    mkdir -p "$dest" 2>/dev/null || rc=1
+    if [ "$rc" -eq 0 ]; then cp -p "$evidence" "$dest/evidence.jsonl" 2>/dev/null || rc=1; fi
+    if [ "$rc" -eq 0 ] && [ -n "${logs_dir:-}" ] && [ -d "$logs_dir" ] && [ -n "$(ls -A "$logs_dir" 2>/dev/null)" ]; then
+      mkdir -p "$dest/logs" 2>/dev/null && cp -a "$logs_dir/." "$dest/logs/" 2>/dev/null || rc=1
+    fi
+    if [ "$rc" -ne 0 ]; then
+      printf '{"cell":"evidence-copy","status":"FAIL","detail":"could not persist the merged evidence into %s (source %s) — the run is still only at a deletable path","host":"%s","ts":"%s"}\n' \
+        "$(json_one_line "$dest")" "$(json_one_line "$evidence")" "$SERVER" "$(date -u +%FT%TZ)" >> "$evidence"
+      echo "EVIDENCE-COPY-FAIL dest=$dest evidence=$evidence" >&2
+      # QA-CRIER-066 (2): this FAIL row was appended AFTER the copy attempt, so
+      # refresh whatever did land and DROP any manifest — a manifest that does
+      # not cover the ledger is the exact defect this row fixes.
+      if [ -f "$dest/evidence.jsonl" ]; then
+        [ "$(qa_sha256 "$dest/evidence.jsonl" 2>/dev/null)" = "$(qa_sha256 "$evidence" 2>/dev/null)" ] ||
+          cp -p "$evidence" "$dest/evidence.jsonl" 2>/dev/null
+      fi
+      rm -f "$dest/manifest.json" 2>/dev/null
+      return 1
+    fi
+    abs=$(CDPATH= cd -- "$dest" 2>/dev/null && pwd) || abs="$dest"
+    echo "EVIDENCE-DIR=$abs"
+    if [ -n "${logs_dir:-}" ] && [ -d "$logs_dir" ] && [ -n "$(ls -A "$logs_dir" 2>/dev/null)" ]; then
+      echo "EVIDENCE-LOGS=$abs/logs" >&2
+    else
+      echo "EVIDENCE-LOGS-MISSING tick=$tick_id reason=\"${log_note:-per-cell logs were not pulled}\"" >&2
+    fi
+    # QA-CRIER-066: the copy is complete — certify the bytes that are actually on
+    # disk. A manifest failure is a named stderr surface, never a silent pass and
+    # never a regression of the copy itself (EVIDENCE-DIR was already printed).
+    if ! write_evidence_manifest "$abs"; then
+      echo "EVIDENCE-MANIFEST-FAIL dest=$abs reason=\"could not write manifest.json / compute the digest (no sha256 tool, unwritable dir, or a failed refresh) — the copy exists but is NOT verifiable\"" >&2
+    fi
+    return 0
+  }
+
   # QA-BUNKER-77: persist the already-synced marker once rows from this agent
   # are on local disk. It is what makes a later unreachable collect grade
   # agent-gone (run preserved) instead of aborting (run lost).
@@ -3822,6 +6190,22 @@ PY
   # <evidence>.logs/ BEFORE the destroy — after the agent user is reaped or
   # destroyed they are unrecoverable, and the evidence rows carry only 40-line
   # log tails. Sets $log_note (caller local) on every outcome.
+  # QA-CRIER-066-R2 (A): the tar pull runs TWICE. The field loss this row fixes
+  # (DF-CRIER-497-R2: ci.log harvested to /tmp, then gone) started with a single
+  # failed tar — one retry, recorded in the ledger before the second attempt,
+  # costs seconds and is the difference between a citable run and an empty one.
+  pull_agent_logs_once() { # -> 0 when THIS attempt saved the logs
+    local tarf
+    tarf=$(mktemp)
+    if BUNKER_QA_SSH_TIMEOUT="${ssh_to:-120}" agent_ssh "cd ~ && tar -czf - qa-logs-* 2>/dev/null" > "$tarf" 2>/dev/null && [ -s "$tarf" ]; then
+      if mkdir -p "$logs_dir" && tar -xzf "$tarf" -C "$logs_dir" 2>/dev/null; then
+        rm -f "$tarf"
+        return 0
+      fi
+    fi
+    rm -f "$tarf"
+    return 1
+  }
   pull_agent_logs() { # -> 0 when logs were saved
     local log_kb tarf
     log_kb=$(BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "du -sk ~/qa-logs-* 2>/dev/null | awk '{s+=\$1} END{print s+0}'" 2>/dev/null | tail -1)
@@ -3831,15 +6215,13 @@ PY
       log_note="per-cell logs NOT pulled: ${log_kb}KB exceeds BUNKER_QA_LOG_PULL_MAX_KB=${BUNKER_QA_LOG_PULL_MAX_KB:-524288} cap"
       return 1
     fi
-    tarf=$(mktemp)
-    if BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "cd ~ && tar -czf - qa-logs-* 2>/dev/null" > "$tarf" 2>/dev/null && [ -s "$tarf" ]; then
-      if mkdir -p "$logs_dir" && tar -xzf "$tarf" -C "$logs_dir" 2>/dev/null; then
-        rm -f "$tarf"
-        return 0
-      fi
+    if pull_agent_logs_once; then return 0; fi
+    record_collect_retry logs "per-cell log tar pull from agent=$agent failed (${log_kb}KB on the agent, nothing extracted)"
+    if pull_agent_logs_once; then
+      log_note="per-cell logs pulled on retry (stage=logs attempts=2)"
+      return 0
     fi
-    rm -f "$tarf"
-    log_note="per-cell logs could not be pulled from agent=$agent (tar pull failed)"
+    log_note="per-cell logs could not be pulled from agent=$agent (tar pull failed on both attempts=2)"
     return 1
   }
 
@@ -3850,27 +6232,43 @@ PY
   # collect row records status=agent-gone, stdout names AGENT-GONE, rc=0.
   emit_agent_gone() { # <reason>
     local reason="$1" synced_rows
+    [ -n "${collect_retry_note:-}" ] && reason="$reason; $collect_retry_note"
     synced_rows=$(sed -n 's/^synced_rows=//p' "$evidence.synced-$agent" 2>/dev/null | tail -1)
     append_collect_row agent-gone "$reason"
+    # QA-CRIER-066-R2: the run is preserved but PARTIAL — say which cells never
+    # came back instead of leaving the ledger looking like a complete battery,
+    # and put the preserved rows inside the repo before anything else can
+    # delete them.
+    emit_not_collected "row absent after the agent was lost before the final pull (only ${synced_rows:-0} incrementally-synced row(s) survived)" local
+    persist_evidence || true
     qa_remove_agent_lock "$agent" >/dev/null 2>&1 || true
     echo "AGENT-GONE agent=$agent rows=${synced_rows:-0} evidence=$evidence"
     return 0
   }
 
   if [ ! -f "$meta" ]; then
-    abort_collect "no launch record at $meta — nothing to collect (launch phase never ran, or a different evidence path)"
-    exit $?
+    # QA-CRIER-066-R2 (A): try once, RECORD, retry once — the record is the only
+    # pointer to the agent, so a transient miss (a writer mid-rename, a path
+    # race with a sibling run) must not be graded as "launch never ran" on the
+    # first look. Both attempts are in the ledger; the FAIL names attempts=2.
+    record_collect_retry launch-record "no launch record at $meta (first look)"
+    if [ ! -f "$meta" ]; then
+      append_collect_row FAIL "no launch record at $meta — nothing to collect (launch phase never ran, or a different evidence path); attempts=2"
+      echo "COLLECT-FAIL no-launch-record evidence=$evidence attempts=2"
+      exit 1
+    fi
+    log "launch record $meta appeared on retry (stage=launch-record attempts=2)"
   fi
   # Idempotency: a successful collect already recorded its cell — re-calling is a
   # no-op instead of a spurious "unreachable agent" FAIL (the agent is destroyed
   # by then, so the probe below would be empty).
-  if grep -q '"cell":"collect","status":"OK"' "$evidence" 2>/dev/null; then
+  if evidence_has_cell "$evidence" collect OK; then
     echo "COLLECTED already-collected"
     exit 0
   fi
   # QA-BUNKER-77: an agent-gone collect is likewise terminal — the agent user
   # is gone; re-probing can only append duplicate noise.
-  if grep -q '"cell":"collect","status":"agent-gone"' "$evidence" 2>/dev/null; then
+  if evidence_has_cell "$evidence" collect agent-gone; then
     echo "AGENT-GONE already-recorded"
     exit 0
   fi
@@ -3895,15 +6293,25 @@ PY
     case "$phase" in
       spawning)
         abort_collect "launch record $meta is phase=spawning with no agent= line — the launch died INSIDE spawn, before the agent id was recorded; check \`bunker list --server $server\` for an orphan and destroy it"
+        exit $?
         ;;
       preflight*)
         abort_collect "launch record $meta is phase=$phase — the run was REFUSED before spawn (no agent was ever created, nothing to collect); the verdict is the pre-spawn FAIL row in $evidence"
+        exit $?
         ;;
       *)
-        abort_collect "launch record $meta has no agent= line — cannot poll the battery (the launch was killed before the agent id was recorded; check \`bunker list --server $server\` for an orphan and destroy it)"
+        # QA-CRIER-066-R2 (A): try once, RECORD, retry once — re-read the record
+        # before grading "launch did not record an agent id" (a writer may have
+        # just stamped agent=). The FAIL states attempts=2.
+        record_collect_retry launch-record "no-agent: launch record $meta has an empty agent= line"
+        agent=$(sed -n 's/^agent=//p' "$meta" | head -1)
+        [ -n "$agent" ] && log "agent id appeared in $meta on retry (stage=launch-record attempts=2)"
         ;;
     esac
-    exit $?
+    if [ -z "$agent" ]; then
+      abort_collect "launch record $meta has no agent= line — cannot poll the battery (the launch was killed before the agent id was recorded; check \`bunker list --server $server\` for an orphan and destroy it; attempts=2)"
+      exit $?
+    fi
   fi
   # TR-085: the meta names an agent that is not OURS. A stale meta from an earlier
   # run (or a different evidence path) makes collect probe/destroy the wrong
@@ -3935,29 +6343,54 @@ PY
   # The lock is checked after all metadata validation but before SSH/poll/pull.
   # A dead tick is a harness failure, not a product battery result; destroy it
   # immediately and leave a FAIL row naming the stable reason.
+  # QA-CRIER-REVIEW-4 (2026-11-04): state 3 (lock younger than
+  # BUNKER_QA_ORPHAN_TTL) used to refuse the collect outright. launch ALWAYS
+  # exits, so a battery started by process 1 was uncollectable by process 2 for
+  # up to 2h — the field run had to destroy agent d871c7f8 and re-run the whole
+  # battery inside one wrapper. State 3 now ADOPTS the dead owner's lock
+  # (tick_pid -> this collector, adopted= stamped) and continues into the normal
+  # RUNNING/GONE/FINISHED probe. Only the invalid lock (state 2) refuses.
   watchdog_state=0
   qa_tick_watchdog_state "$agent" || watchdog_state=$?
   case "$watchdog_state" in
     1)
+      local orphan_lock orphan_server orphan_tick_pid orphan_evidence orphan_quarantine
+      local orphan_qerr orphan_qrc orphan_qfail orphan_evidence_status orphan_destroy orphan_lock_detail orphan_fail_field
       orphan_lock=$(qa_agent_lock_path "$agent" 2>/dev/null || true)
       orphan_server=$(qa_lock_value "$orphan_lock" server 2>/dev/null || true)
       [ -n "$orphan_server" ] || orphan_server="$server"
       orphan_tick_pid=$(qa_lock_value "$orphan_lock" tick_pid 2>/dev/null || true)
       orphan_evidence=$(qa_lock_value "$orphan_lock" evidence 2>/dev/null || true)
-      orphan_quarantine=$(qa_quarantine_orphan_evidence "$agent" "$orphan_server" "$orphan_evidence" 2>/dev/null || true)
-      if [ -z "$orphan_quarantine" ]; then
-        abort_collect "tick-death-orphan: agent=$agent server=$orphan_server tick_pid=$orphan_tick_pid — evidence preservation failed; destroy refused and lock retained"
-        exit $?
+      # QA-CRIER-REVIEW-4: evidence quarantine is best-effort. A dead agent's
+      # SSH endpoint (or a vanished evidence file) fails it forever; refusing
+      # the destroy over that turned an unreachable agent into a permanent leak
+      # (lock + agent home) until the disk gate tripped. Name the failing
+      # command, then reap anyway.
+      orphan_qerr=$(mktemp)
+      orphan_quarantine=$(qa_quarantine_orphan_evidence "$agent" "$orphan_server" "$orphan_evidence" 2>"$orphan_qerr") && orphan_qrc=0 || orphan_qrc=$?
+      orphan_qfail=""
+      if [ "$orphan_qrc" -eq 0 ] && [ -n "$orphan_quarantine" ]; then
+        orphan_evidence_status="quarantined"
+      else
+        orphan_evidence_status="quarantine-failed"
+        orphan_qfail=$(tail -1 "$orphan_qerr" 2>/dev/null | tr -d '\n')
+        [ -n "$orphan_qfail" ] || orphan_qfail="quarantine-command-failed rc=$orphan_qrc"
+        echo "COLLECT-ORPHAN agent=$agent quarantine_failed failure=\"$orphan_qfail\" — reaping anyway" >&2
       fi
+      rm -f "$orphan_qerr"
+      orphan_fail_field=""
+      [ "$orphan_evidence_status" = "quarantine-failed" ] && orphan_fail_field=" quarantine_failure=\"$orphan_qfail\""
       orphan_destroy=0
       bunker destroy "$agent" --server "$orphan_server" >/dev/null 2>&1 || orphan_destroy=$?
       if [ "$orphan_destroy" -eq 0 ]; then
         qa_remove_agent_lock "$agent" >/dev/null 2>&1 || true
         orphan_lock_detail="lock removed after destroy"
+        echo "COLLECT-ORPHAN orphan reaped agent=$agent destroy_rc=$orphan_destroy evidence=${orphan_quarantine:-none} evidence_status=$orphan_evidence_status$orphan_fail_field" >&2
       else
         orphan_lock_detail="lock retained after destroy failure"
+        echo "COLLECT-ORPHAN orphan remains agent=$agent destroy_rc=$orphan_destroy evidence=${orphan_quarantine:-none} evidence_status=$orphan_evidence_status$orphan_fail_field — retaining lock" >&2
       fi
-      abort_collect "tick-death-orphan: agent=$agent server=$orphan_server tick_pid=$orphan_tick_pid — evidence=$orphan_quarantine; orphan handling requested destroy (rc=$orphan_destroy, $orphan_lock_detail); no agent communication attempted"
+      abort_collect "tick-death-orphan: agent=$agent server=$orphan_server tick_pid=$orphan_tick_pid — evidence=${orphan_quarantine:-none} evidence_status=$orphan_evidence_status$orphan_fail_field; orphan handling requested destroy (rc=$orphan_destroy, $orphan_lock_detail); no agent communication attempted"
       exit $?
       ;;
     2)
@@ -3965,8 +6398,18 @@ PY
       exit $?
       ;;
     3)
-      abort_collect "recent tick-death-orphan: agent=$agent server=$server — lock is younger than BUNKER_QA_ORPHAN_TTL=${BUNKER_QA_ORPHAN_TTL:-2h}; retry collect later, preserving lock and refusing agent communication"
-      exit $?
+      # QA-CRIER-REVIEW-4: adopt the dead owner's lock instead of quarantining
+      # the collector. Only tick_pid changes; server/evidence/created survive.
+      local adopt_rc=0 adopt_lock
+      adopt_lock=$(qa_adopt_agent_lock "$agent" "$$" 2>/dev/null) || adopt_rc=$?
+      if [ "$adopt_rc" -eq 0 ]; then
+        echo "COLLECT-ADOPT reason=recent tick-death-orphan agent=$agent new_tick_pid=$$" >&2
+      else
+        # An unwritable lock must not resurrect the 2h refusal: this collect is
+        # the only party that can still reap the battery, so continue and say
+        # plainly that the ownership rewrite failed.
+        echo "COLLECT-ADOPT reason=recent tick-death-orphan agent=$agent new_tick_pid=$$ adopt_rc=$adopt_rc adopt_status=lock-rewrite-failed" >&2
+      fi
       ;;
   esac
   key="$HOME/.bunker/keys/$agent"
@@ -3975,14 +6418,42 @@ PY
   # blow the tool cap again.
   local ssh_to="${BUNKER_QA_COLLECT_SSH_TIMEOUT:-120}"
 
+  # QA-HERMES-CANOPY-54: an unreachable-agent outcome must name the transport
+  # it actually tried — the resolved port and the ssh stderr — so a 2223/22
+  # mismatch is diagnosable from the ledger instead of requiring a re-run.
+  # Quote-free by construction: the detail stays human-readable in the ledger
+  # (append_collect_row escapes as a last resort, but ssh stderr with raw `"`
+  # would then read as `\"` in every consumer — strip it here instead).
+  collect_ssh_detail() { # <port> <stderr-file|''> -> "port=<n> ssh_stderr=<one line|none>"
+    local port="$1" errf="$2" err=""
+    if [ -n "$errf" ] && [ -f "$errf" ]; then
+      err=$(head -1 "$errf" 2>/dev/null | tr '\n\r\t' '   ' | tr -d '"\\' \
+        | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | cut -c1-200)
+    fi
+    printf 'port=%s ssh_stderr=%s' "$port" "${err:-none}"
+  }
+
   # ONE cheap probe classifies the remote state. The pgrep pattern is
   # bracket-escaped ([q]a-run\.sh) so this PROBE's own shell argv — which
   # contains the pattern text — can never match itself and report RUNNING forever.
-  local probe
-  probe=$(BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "if [ -f ~/qa-run.finished ]; then echo FINISHED; elif pgrep -f '[q]a-run\.sh' >/dev/null 2>&1; then echo RUNNING; else echo GONE; fi" 2>/dev/null | tail -1)
+  # QA-CRIER-066-R2 (A): an empty probe is retried once (recorded in the ledger
+  # first) before it is graded unreachable.
+  local probe probe_errf
+  probe_errf=$(mktemp)
+  probe_probe() {
+    : > "$probe_errf"
+    probe=$(BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "if [ -f ~/qa-run.finished ]; then echo FINISHED; elif pgrep -f '[q]a-run\\.sh' >/dev/null 2>&1; then echo RUNNING; else echo GONE; fi" 2>"$probe_errf" | tail -1)
+    case "$probe" in RUNNING|FINISHED|GONE) return 0 ;; esac
+    return 1
+  }
+  if ! probe_probe; then
+    record_collect_retry probe "state probe returned no state from agent=$agent ($SERVER)"
+    probe_probe || true
+  fi
 
   case "$probe" in
     RUNNING)
+      rm -f "$probe_errf"
       # QA-BUNKER-77: incremental evidence sync while the battery runs. The
       # agent user can be reaped server-side long before the 4h TTL (~35min
       # post-launch observed), so waiting for FINISHED to pull is exactly the
@@ -4005,46 +6476,125 @@ PY
       exit 0
       ;;
     FINISHED|GONE)
+      rm -f "$probe_errf"
       : ;;  # marker present, or the process is gone → pull what it produced
     *)
+      # QA-HERMES-CANOPY-54: name the port this collect dialed and the ssh
+      # stderr — the two facts that turn "returned no state" into a diagnosis.
+      local probe_detail
+      probe_detail=$(collect_ssh_detail "$(agent_ssh_port "$agent")" "$probe_errf")
+      rm -f "$probe_errf"
       # QA-BUNKER-77: an unreachable probe is a harness abort only when the run
       # would be lost. Rows already synced by the RUNNING polls ⇒ the run
       # survives: record the named agent-gone outcome with rc=0.
       if [ -s "$evidence.synced-$agent" ]; then
-        emit_agent_gone "cannot reach agent=$agent on $SERVER (ssh probe returned no state) — battery rows were already synced by incremental collect ($evidence.synced-$agent); per-cell logs lost with the agent user"
+        emit_agent_gone "cannot reach agent=$agent on $SERVER (ssh probe returned no state; $probe_detail) — battery rows were already synced by incremental collect ($evidence.synced-$agent); per-cell logs lost with the agent user"
         exit 0
       fi
-      abort_collect "cannot reach agent=$agent on $SERVER (ssh probe returned no state) — agent left intact"
+      abort_collect "cannot reach agent=$agent on $SERVER (ssh probe returned no state; $probe_detail) — agent left intact"
       exit $?
       ;;
   esac
 
-  local tmp errf pull_rc
+  local tmp errf pull_rc pulled=0 agent_lines="" agent_count_rc=0 ledger_rc=0 ledger_fail="" ledger_retried=0 abort_rc=0
   tmp=$(mktemp); errf=$(mktemp)
-  BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "cat ~/qa-evidence.jsonl 2>/dev/null" > "$tmp" 2>"$errf"
-  pull_rc=$?
-  if [ "$pull_rc" -ne 0 ] && [ ! -s "$tmp" ]; then
+
+  # QA-CRIER-066-R2 (A): the ledger stage is ONE unit — pull, merge-dedupe, and
+  # the authoritative agent-side row count — so the single retry re-runs ALL of
+  # it. A retry aimed only at the count gate would merge the same short payload
+  # again and "succeed" while still losing rows.
+  # rc: 0 complete | 2 zero-or-short pull | 3 agent unreachable, nothing pulled
+  ledger_stage() {
+    local agent_errf agent_lines_raw pull_err agent_err
+    : > "$tmp"; : > "$errf"
+    BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "cat ~/qa-evidence.jsonl 2>/dev/null" > "$tmp" 2>"$errf"
+    pull_rc=$?
+    if [ "$pull_rc" -ne 0 ] && [ ! -s "$tmp" ]; then
+      ledger_fail="could not pull ~/qa-evidence.jsonl from agent=$agent ($SERVER) rc=$pull_rc: $(head -1 "$errf" 2>/dev/null | tr -d '\r')"
+      return 3
+    fi
+    # Merge-dedupe on the row "ts" field: re-calling collect after a successful
+    # pull adds nothing (QA-BUNKER-77: helper shared with the RUNNING sync).
+    merge_agent_rows "$tmp"
+    pulled=$(grep -c '^{' "$tmp" 2>/dev/null || true)
+    # QA-CRIER-066-R3: the agent-side ledger is the authority on how many rows
+    # exist. A transport that returns 0 bytes with rc=0 (empty/truncated ledger,
+    # a stubbed probe step) used to be graded a SUCCESS — "pulled 0 evidence
+    # row(s)" + COLLECTED + teardown — which is exactly how three field fires
+    # lost evidence that an OK row claimed existed. Ask the agent for the
+    # authoritative row count (awk NF tolerates a missing trailing newline and
+    # blank lines), keep the pull's stderr until both errors are known, and fail
+    # loudly on any zero or short pull: a count-match is the ONLY success.
+    agent_errf=$(mktemp)
+    agent_lines_raw=$(BUNKER_QA_SSH_TIMEOUT="$ssh_to" agent_ssh "awk 'NF{n++} END{print n+0}' < ~/qa-evidence.jsonl" 2>"$agent_errf")
+    agent_count_rc=$?
+    agent_lines=$(printf '%s' "$agent_lines_raw" | tr -d '[:space:]')
+    case "$agent_lines" in ''|*[!0-9]*) agent_lines="" ;; esac
+    if [ "${pulled:-0}" -lt 1 ] || [ -z "$agent_lines" ] || [ "$pulled" -ne "$agent_lines" ]; then
+      pull_err=$(tr '\n' ' ' < "$errf" 2>/dev/null | sed 's/^ *//;s/ *$//')
+      agent_err=$(tr '\n' ' ' < "$agent_errf" 2>/dev/null | sed 's/^ *//;s/ *$//')
+      rm -f "$agent_errf"
+      ledger_fail="zero-or-short ledger pull from agent=$agent ($SERVER): pulled=${pulled:-0} agent_lines=${agent_lines:-unknown}"
+      [ -n "$pull_err" ] && ledger_fail="$ledger_fail; pull stderr: $pull_err"
+      [ -n "$agent_err" ] && ledger_fail="$ledger_fail; agent count stderr: $agent_err"
+      if [ -z "$pull_err" ] && [ -z "$agent_err" ]; then
+        ledger_fail="$ledger_fail; no transport error (pull rc=$pull_rc, agent count rc=$agent_count_rc) — the ledger itself is empty or short"
+      fi
+      return 2
+    fi
+    rm -f "$agent_errf"
+    return 0
+  }
+
+  ledger_stage; ledger_rc=$?
+  if [ "$ledger_rc" -ne 0 ]; then
+    record_collect_retry ledger "$ledger_fail"
+    ledger_retried=1
+    ledger_stage; ledger_rc=$?
+  fi
+
+  if [ "$ledger_rc" -eq 3 ]; then
     # QA-BUNKER-77: the agent vanished between the probe and the pull. Rows
     # already synced ⇒ the run survives as agent-gone (rc=0); nothing synced
-    # ⇒ genuine loss — keep the QA-BUNKER-45 abort.
+    # ⇒ genuine loss — keep the QA-BUNKER-45 abort. QA-CRIER-066-R2: both
+    # branches now name the retry, and the lost cells get explicit rows.
+    # QA-HERMES-CANOPY-54: name the port the pull dialed as well; the ssh
+    # stderr already rides $ledger_fail.
+    local pull_detail
+    pull_detail=$(collect_ssh_detail "$(agent_ssh_port "$agent")" "")
     if [ -s "$evidence.synced-$agent" ]; then
       rm -f "$tmp" "$errf"
-      emit_agent_gone "agent=$agent ($SERVER) unreachable at the evidence pull — battery rows were already synced by incremental collect ($evidence.synced-$agent); per-cell logs lost with the agent user"
+      emit_agent_gone "agent=$agent ($SERVER) unreachable at the evidence pull ($pull_detail; attempts=2: $ledger_fail) — battery rows were already synced by incremental collect ($evidence.synced-$agent); per-cell logs lost with the agent user"
       exit 0
     fi
-    local pull_reason="could not pull ~/qa-evidence.jsonl from agent=$agent ($SERVER) rc=$pull_rc: $(head -1 "$errf")"
     rm -f "$tmp" "$errf"
-    abort_collect "$pull_reason"
-    exit $?
+    abort_collect "$ledger_fail; $pull_detail; attempts=2 (pull retried once after the first failure)"
+    abort_rc=$?
+    emit_not_collected "evidence pull failed after retry (stage=ledger attempts=2: $ledger_fail)" local
+    persist_evidence || true
+    exit $abort_rc
+  fi
+
+  if [ "$ledger_rc" -eq 2 ]; then
+    local fail_detail
+    rm -f "$errf"
+    fail_detail="$ledger_fail; $(collect_ssh_detail "$(agent_ssh_port "$agent")" ""); attempts=2 (pull retried once after the first failure)"
+    fail_detail="$fail_detail; recovery: bunker destroy $agent --server $SERVER"
+    append_collect_row FAIL "$fail_detail"
+    printf '{"cell":"harness-failure","status":"INFO","detail":"harness abort after failed collect count-match: %s","attributed_host":"%s","host":"%s","collect_attempt":1,"ts":"%s"}\n' \
+      "$(json_one_line "$(printf '%s' "$fail_detail" | tr '\n\r\t' '   ' | cut -c1-300)")" "$SERVER" "$SERVER" \
+      "$(date -u +%FT%TZ)" >> "$evidence"
+    # QA-CRIER-066-R2 (B): the cells this run OWED must not disappear because the
+    # pull failed — one explicit row each, then the ledger is preserved in-repo.
+    emit_not_collected "evidence pull failed after retry (stage=ledger attempts=2: pulled=${pulled:-0} agent_lines=${agent_lines:-unknown})" local
+    persist_evidence || true
+    # Agent LEFT INTACT (no teardown, no logs pull): the ledger may still be
+    # recoverable on the agent, so the recovery hint names the manual destroy.
+    echo "COLLECT-FAIL rows=${pulled:-0} agent_lines=${agent_lines:-unknown} reason=$(printf '%s' "$fail_detail" | tr '\n' ' ' | cut -c1-240)" >&2
+    echo "RECOVERY: agent=$agent LEFT INTACT — ledger may be recoverable on the agent; manual teardown when done: bunker destroy $agent --server $SERVER" >&2
+    exit 2
   fi
   rm -f "$errf"
-
-  # Merge-dedupe on the row "ts" field: re-calling collect after a successful
-  # pull adds nothing (QA-BUNKER-77: helper shared with the RUNNING sync).
-  merge_agent_rows "$tmp"
-  local pulled
-  pulled=$(grep -c '^{' "$tmp" 2>/dev/null || true)
-  rm -f "$tmp"
   # QA-BUNKER-77: the agent's rows are on local disk — persist the already-
   # synced marker so a later unreachable collect grades agent-gone, not abort.
   mark_rows_synced "${pulled:-0}"
@@ -4054,11 +6604,64 @@ PY
   # row fixes: ci.log/native.log/res.log/disc.log died with the user).
   local logs_dir="$evidence.logs" log_note=""
   if pull_agent_logs; then
-    log_note="per-cell logs saved to $logs_dir"
+    # QA-CRIER-066-R2: keep a retry note the pull itself recorded — the caller
+    # must not overwrite "pulled on retry (attempts=2)" with the bland default.
+    [ -n "$log_note" ] || log_note="per-cell logs saved to $logs_dir"
+  fi
+  local disconnect_artifact="${evidence}.chaos-disconnect.log" disconnect_source="" disconnect_detail
+  disconnect_source=$(find "$logs_dir" -type f -name disc.log -print 2>/dev/null | sort | tail -1)
+  if [ -n "$disconnect_source" ] && [ -s "$disconnect_source" ] && cp "$disconnect_source" "$disconnect_artifact"; then
+    disconnect_detail="chaos-disconnect log captured at $disconnect_artifact ($(wc -c < "$disconnect_artifact") bytes)"
+  else
+    rm -f "$disconnect_artifact"
+    disconnect_detail="chaos-disconnect log unavailable/empty at $disconnect_artifact"
   fi
 
-  local detail="agent=$agent ($SERVER) — pulled ${pulled:-0} evidence row(s), merge-deduped by ts"
+  # QA-CRIER-066-R2 (B): cells this battery OWED that never came back get an
+  # explicit NOT-COLLECTED row. The roster is DERIVED from the battery's own
+  # cell() call sites (the ~/qa-run.sh that actually ran, else this generator's
+  # script text) — never a hand-typed list that can drift. Runs BEFORE the
+  # persistence copy, so the rows are inside the copied ledger.
+  local nc_count=0
+  emit_not_collected "row absent from the merged ledger after retry (pulled=${pulled:-0} agent_lines=${agent_lines:-unknown} stage=ledger attempts=$collect_attempts)" agent
+  nc_count=$(grep -c '"verdict":"NOT-COLLECTED"' "$evidence" 2>/dev/null || true)
+
+  # QA-CRIER-066-R3: the OK row carries BOTH counts (pulled=N agent_lines=M)
+  # so a closeout can prove the pull was complete without re-reading the agent.
+  local detail="agent=$agent ($SERVER) — pulled=${pulled:-0} agent_lines=${agent_lines:-unknown} evidence row(s), merge-deduped by ts"
+  [ "${ledger_retried:-0}" -eq 1 ] && detail="$detail; ledger pull retried once (attempts=2)"
+  [ "${nc_count:-0}" -gt 0 ] && detail="$detail; NOT-COLLECTED=${nc_count} cell(s)"
+  # QA-CRIER-066-R2 (C): name the IN-REPO evidence directory (the path a closeout
+  # must cite) EARLY — the row is cut at 300 chars, so a note placed after the
+  # log/disconnect segments is silently lost.
+  if test_repo >/dev/null 2>&1; then
+    detail="$detail; evidence dir: $(qa_evidence_persist_root "$(test_repo)" "$meta")/$tick_id"
+  else
+    detail="$detail; evidence dir: UNRESOLVED (no repo= in the launch record)"
+  fi
+  # QA-CRIER-066-R3: record WHERE the evidence landed, relative to this
+  # checkout — EARLY in the detail, before the long log/disconnect segments,
+  # so the 300-char row cut cannot eat it. Inside the checkout the OK row
+  # names the repo-relative path; outside it (/tmp, agent home, anything
+  # else) the OK row says so AND a named WARN row is appended below, making a
+  # closeout that cites a deletable path visible in the ledger. NOT a refusal
+  # — dogfood flows legitimately collect into /tmp. BUNKER_QA_REPO_ROOT
+  # overrides the checkout root (deployed copies live outside any checkout;
+  # tests pin it explicitly).
+  local ev_abs repo_root ev_outside=0
+  ev_abs=$(CDPATH= cd -- "$(dirname -- "$evidence")" 2>/dev/null && pwd)/$(basename -- "$evidence")
+  repo_root="${BUNKER_QA_REPO_ROOT:-$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)}"
+  case "$ev_abs" in
+    "$repo_root"/*)
+      detail="$detail; evidence repo-relative: ${ev_abs#"$repo_root"/}"
+      ;;
+    *)
+      ev_outside=1
+      detail="$detail; evidence OUTSIDE the checkout: $ev_abs"
+      ;;
+  esac
   [ -n "$log_note" ] && detail="$detail; $log_note"
+  detail="$detail; $disconnect_detail"
   if [ "$keep" = 1 ]; then
     detail="$detail; agent KEPT (launched with --keep) — destroy it manually"
   else
@@ -4079,16 +6682,168 @@ PY
     esac
   fi
   append_collect_row OK "$detail"
+  if [ "$ev_outside" -eq 1 ]; then
+    # QA-CRIER-066-R3: the named WARN row for an out-of-checkout evidence
+    # path — recorded AFTER the collect OK row so the ledger reads close
+    # first, then the location warning.
+    printf '{"cell":"evidence-outside-repo","status":"WARN","detail":"collect evidence %s resolves outside the checkout %s — a closeout citing it cites a deletable path","host":"%s","ts":"%s"}\n' \
+      "$ev_abs" "$repo_root" "$SERVER" "$(date -u +%FT%TZ)" >> "$evidence"
+  fi
+  # QA-CRIER-066-R2 (C): copy the merged ledger AND every per-cell log into the
+  # DURABLE OUT-OF-TREE root ~/.hermes/qa/evidence/<project>/<tick>/ (LORE-
+  # HYGIENE-20261122: an in-repo persist dirtied the repo-under-test on every
+  # run). Local file work only —
+  # nothing here depends on the JIT agent still being alive — and it runs after
+  # every row is written so the committed copy is complete. persist_evidence
+  # prints the single citable `EVIDENCE-DIR=<abs path>` line, and — QA-CRIER-066
+  # — certifies that exact copy with a manifest.json next to it plus ONE
+  # `EVIDENCE-SHA256=<hex> EVIDENCE-ROWS=<n>` line a closeout can record verbatim
+  # (read it back with `bunker-qa.sh verify-evidence <dir>`).
+  persist_evidence || true
   qa_remove_agent_lock "$agent" >/dev/null 2>&1 || true
   log "QA collect complete — evidence: $evidence"
   echo "COLLECTED agent=$agent rows=${pulled:-0} evidence=$evidence"
 }
 
+# QA-CRIER-075 (criterion 3): env-only self-test of the docker-lifecycle
+# safety gate (lines ~91-123). Prints machine-readable lines proving:
+#   (a) with BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=1 + HOST_BLOCK=0 the override
+#       ARMS the lifecycle cells (ENABLED=1 reaches the resolved state);
+#   (b) with the vars unset / HOST_BLOCK=auto the no-override path is a
+#       SKIPPED-attributable state: ENABLED=0 plus a REASON token and a
+#       HOST_KIND=controller|agent distinction (a controller on the live
+#       Hermes host is force-blocked; a disposable agent is merely default-off).
+# NO Docker, NO network, NO agent — it only reads the already-resolved gate
+# variables. Exit 0 when the resolved state is self-consistent, 3 on an
+# internal contradiction (e.g. a host block that failed to force-enable off).
+self_test_docker_lifecycle() {
+  local enabled="$BUNKER_QA_ENABLE_DOCKER_LIFECYCLE"
+  local block="$BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK"
+  local kind reason contradiction=""
+  case "$block" in
+    1) kind="controller" ;;
+    0) kind="agent" ;;
+    *) kind="unknown" ;;
+  esac
+  if [ "$block" = "1" ]; then
+    reason="controller-is-live-hermes-host"
+  elif [ "$enabled" = "1" ]; then
+    reason="none"
+  else
+    reason="default-off-opt-in-required"
+  fi
+  # Internal-consistency checks — any failure here means the gate itself is
+  # broken and the self-test must fail loudly (nonzero), never print OK.
+  case "$block" in
+    0|1) ;;
+    *) contradiction="host-block-not-boolean:$block" ;;
+  esac
+  if [ "$block" = "1" ] && [ "$enabled" != "0" ]; then
+    contradiction="host-block-did-not-force-disable"
+  fi
+  if [ "$kind" = "controller" ] && [ "$reason" != "controller-is-live-hermes-host" ]; then
+    contradiction="controller-reason-missing"
+  fi
+  echo "QA_DOCKER_LIFECYCLE_SELFTEST=1"
+  echo "QA_DOCKER_LIFECYCLE_INPUT_ENABLE=$_QA_DOCKER_LIFECYCLE_RAW_ENABLE"
+  echo "QA_DOCKER_LIFECYCLE_INPUT_HOST_BLOCK=$_QA_DOCKER_LIFECYCLE_RAW_HOST_BLOCK"
+  echo "QA_DOCKER_LIFECYCLE_ENABLED=$enabled"
+  echo "QA_DOCKER_LIFECYCLE_HOST_BLOCK=$block"
+  echo "QA_DOCKER_LIFECYCLE_HOST_KIND=$kind"
+  echo "QA_DOCKER_LIFECYCLE_REASON=$reason"
+  if [ -n "$contradiction" ]; then
+    echo "QA_DOCKER_LIFECYCLE_CONTRADICTION=$contradiction"
+    echo "QA_DOCKER_LIFECYCLE_SELFTEST_RESULT=FAIL"
+    return 3
+  fi
+  echo "QA_DOCKER_LIFECYCLE_SELFTEST_RESULT=OK"
+  return 0
+}
+
+fence_check() {
+  awk '
+    /^  cat <<EOF$/ { inside=1; start=NR; next }
+    inside && /^EOF$/ { inside=0; end=NR; fences++; next }
+    inside {
+      line=$0
+      for (i=1; i<=length(line); i++) {
+        if (substr(line, i, 1) != "$") continue
+        slashes=0
+        for (j=i-1; j>0 && substr(line, j, 1) == "\\"; j--) slashes++
+        if (slashes % 2 == 1) continue
+        token=substr(line, i)
+        if (token !~ /^\$[A-Za-z_{(]/) continue
+        if (token ~ /^\$(proj|artifact_expect|artifact_cmd|native_cmd|MAKE_URL|ACT_URL|install_cmd|agent|ci_cmd|qa_docker_lifecycle_enabled|qa_docker_lifecycle_host_block)([^[:alnum:]_]|$)/ ||
+            token ~ /^\$\{native_cmd:-\$native_cmd\}/ ||
+            token ~ /^\$DETECT_[A-Z_]+([^[:alnum:]_]|$)/) continue
+        printf "fence violation line=%d: unescaped %s\n", NR, token
+        violations++
+      }
+    }
+    END {
+      if (fences != 1 || start == 0 || end <= start) {
+        printf "fence violation: expected one cat <<EOF body, found %d\n", fences
+        violations++
+      }
+      printf "violations=%d\n", violations
+      exit violations != 0
+    }
+  ' "$0"
+}
+
+# Exercise the actual generated verdict ladder, without executing the battery.
+self_test_chaos_resource_classification() (
+  set -eu
+  local dir output fixture
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/qa-resource-selftest.XXXXXX")
+  trap 'rm -rf "$dir"' EXIT
+  "$0" __gen-remote selftest > "$dir/generated"
+  awk '/^cap_kill_cause\(\)/ {on=1} /^# native_runner_missing_cause/ {on=0} on {print}' "$dir/generated" > "$dir/helpers"
+  awk '/^cap_attr_note="\$\(cap_attr_note / {on=1} /^fi # QA-BUNKER-57 pip-absent/ {on=0} on {print}' "$dir/generated" > "$dir/ladder"
+  [ -s "$dir/helpers" ] && [ -s "$dir/ladder" ] || exit 1
+  # The environment classifiers are unrelated to these fixtures; use their
+  # generated implementations too, rather than duplicating the verdict logic.
+  awk '/^capped_fail_summary\(\)/ {on=1} /^# ── QA-CRIER-59 / {on=0} on {print}' "$dir/generated" >> "$dir/helpers"
+  for fixture in thread assertion kill floor; do
+    case "$fixture" in
+      thread|floor) printf 'runtime/cgo: pthread_create failed: Resource temporarily unavailable\nSIGABRT: abort\nFAIL\texample/cmd/server\n' > "$dir/res.log" ;;
+      assertion) printf '%s\n' '--- FAIL: TestBroken (0.00s)' 'FAIL example/cmd/server' > "$dir/res.log" ;;
+      kill) printf '%s\n' 'signal: killed' 'FAIL example/cmd/server' > "$dir/res.log" ;;
+    esac
+    output=$(LOGD="$dir" FIXTURE="$fixture" HELPERS="$dir/helpers" LADDER="$dir/ladder" bash -c '
+      source "$HELPERS"
+      cell() { printf "%s|%s|%s|%s\n" "$1" "$2" "$3" "${4:-}"; }
+      build_incomplete() { return 1; }; go_suite_env_failure() { return 1; }
+      suite_deps_missing() { return 1; }; native_runner_missing() { return 1; }
+      go_toolchain_oom() { return 1; }; go_panic_timeout() { return 1; }
+      cap_exempt_recheck() { return 1; }
+      CAP_KB=3145728; cap_seen=3145728; cap_note=applied; res_rc=1
+      CAP_EXEMPT_PKGS=""; [ "$FIXTURE" != floor ] || CAP_EXEMPT_PKGS="example/cmd/server=fixture"
+      source "$LADDER"
+    ')
+    case "$fixture:$output" in
+      'thread:chaos-resource|UNVERIFIED|cap artifact (3G ulimit -v), thread/pid exhaustion, NOT a repo verdict:'*'example/cmd/server'*) ;;
+      'assertion:chaos-resource|FAIL|'*'TestBroken'*) ;;
+      'kill:chaos-resource|UNVERIFIED|cap artifact (3G memory cap via ulimit -v), NOT a repo verdict:'*'signal: killed'*) ;;
+      'floor:chaos-resource|FAIL|'*'FAILS uncapped too'*) ;;
+      *) printf 'SELFTEST %s FAIL: %s\n' "$fixture" "$output" >&2; exit 1 ;;
+    esac
+    printf 'SELFTEST %s PASS\n' "$fixture"
+  done
+)
+
 case "${1:-}" in
+  --self-test-chaos-resource-classification) self_test_chaos_resource_classification ;;
+  __fence-check) fence_check ;;
   status) status ;;
   run) run "$2" "${@:3}" ;;
   launch) launch "$2" "${@:3}" ;;
   collect) collect "${@:2}" ;;
+  # QA-CRIER-066: pure-local read-back of a persisted QA run — no ssh, no bunker
+  # call, no repo checkout needed, so it still works long after the JIT agent is
+  # destroyed. Exits 0 only when the recomputed digest matches the manifest
+  # and/or --expect (and any --event JSON's evidence_sha256).
+  verify-evidence) shift; verify_evidence "$@" ;;
   # QA-BUNKER-REVIEW-3 safe probe: print the product root qa_repo_sanity would
   # sync/grade for <repo-dir> (stand-in board-symlink resolution, explicit
   # BUNKER_QA_SUBDIR override, or the named refusal) and exit — NO server
@@ -4119,5 +6874,15 @@ case "${1:-}" in
   # QA-9ROUTER-19/20: render with the REAL detection for $2, so a test can
   # assert what a battery run would actually ship (see the hook's comment).
   __gen-remote-detected) agent="${agent:-test-agent-0000}"; detect_cmds "$2" "${3:-test-agent-0000}"; build_remote_script "$2" "$DETECT_INSTALL" "$DETECT_CI" "$DETECT_NATIVE" ;;
-  *) echo "usage: bunker-qa.sh status | run <repo-dir> [--keep] | launch <repo-dir> [--keep] | collect --evidence <path> | resolve <repo-dir>" ;;
+  # QA-CRIER-62 test hook: print the REAL target-binding report for <repo-dir>
+  # (target/runner/repo-identity/evidence-project + verdict) so a selftest can
+  # prove the identity ladder and the fail-closed comparison without a host, a
+  # spawn or a network. rc mirrors the check: 0 bound, 3 target-invalid.
+  __target-bind) qa_target_binding_check "${2:?usage: bunker-qa.sh __target-bind <repo-dir>}" ;;
+  # QA-CRIER-075 criterion 3 test hook: print the resolved docker-lifecycle
+  # safety-gate state (env-only; NO Docker, NO network, NO agent) so a
+  # regression wrapper can prove the override arms the lifecycle cells and the
+  # no-override path records an attributable SKIPPED (controller vs agent).
+  --self-test-docker-lifecycle|__self-test-docker-lifecycle) self_test_docker_lifecycle ;;
+  *) echo "usage: bunker-qa.sh status | run <repo-dir> [--keep] | launch <repo-dir> [--keep] | collect --evidence <path> | verify-evidence <dir|evidence.jsonl> [--expect <hex>] [--event <json-file>] | resolve <repo-dir> | --self-test-docker-lifecycle" ;;
 esac
