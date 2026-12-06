@@ -163,15 +163,17 @@ func TestMON_Monitoring_UserdelHome_MailSpoolWarning(t *testing.T) {
 		},
 		{
 			// A still-present user record is never a confirmed delete:
-			// the mail-spool warning with the user resolvable and the
-			// home gone falls to the not_found fallback (absent-class),
-			// which is honest here because the home is gone.
-			name:       "nonforce/user_still_present_home_gone_not_found",
+			// the mail-spool warning with the user resolvable falls to
+			// the residue census, which refuses — a passwd entry that
+			// still exists is residue, and QA-BUNKER-103 bans every
+			// success-shaped answer (including idempotent not_found)
+			// while any of the four sources survives.
+			name:       "nonforce/user_still_present_home_gone_census_refuses",
 			force:      false,
 			userGone:   false,
 			homeGone:   true,
-			wantStatus: "not_found",
-			wantErrSub: "not found",
+			wantStatus: StatusUserdelFailed,
+			wantErrSub: "passwd entry still exists",
 		},
 	}
 
@@ -320,5 +322,96 @@ func TestMON_Monitoring_UserdelHome_MailSpoolWording_Narrow(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// ─── QA-BUNKER-103: refuseDestroyResidue residue-class matrix ─────────────
+// The post-delete census classes: clean (nil), passwd-only, home-partial,
+// run-dir-only. Every residue class must refuse (never a success row) and
+// carry caller identity; the clean case must pass. All through seams — no
+// root, no real host users, no live /run tree.
+
+// udh001StubRunRoot points runStateRoot at a temp dir, staging the per-agent
+// runtime dir when present=true.
+func udh001StubRunRoot(t *testing.T, agentID string, present bool) {
+	t.Helper()
+	root := t.TempDir()
+	if present {
+		if err := os.MkdirAll(filepath.Join(root, agentID), 0o755); err != nil {
+			t.Fatalf("stage run dir: %v", err)
+		}
+	}
+	orig := runStateRoot
+	runStateRoot = root
+	t.Cleanup(func() { runStateRoot = orig })
+}
+
+func TestRefuseDestroyResidue_CleanCasePasses(t *testing.T) {
+	const id = "udh001-res-clean"
+	username := "bunker-" + id
+	m := udh001Manager(t, nil, "")
+	udh001StubHost(t, username, true, true) // user gone, home gone
+	udh001StubRunRoot(t, id, false)         // run dir gone
+	if err := m.refuseDestroyResidue(id, username, "tests"); err != nil {
+		t.Fatalf("clean host must not refuse: %v", err)
+	}
+}
+
+func TestRefuseDestroyResidue_PasswdEntryOnly(t *testing.T) {
+	const id = "udh001-res-passwd"
+	username := "bunker-" + id
+	m := udh001Manager(t, nil, "")
+	udh001StubHost(t, username, false, true) // user STILL EXISTS, home gone
+	udh001StubRunRoot(t, id, false)
+	err := m.refuseDestroyResidue(id, username, "tests")
+	if err == nil {
+		t.Fatal("passwd residue must refuse (nil error)")
+	}
+	if !strings.Contains(err.Error(), "passwd entry still exists") {
+		t.Errorf("refusal must name the passwd residue: %v", err)
+	}
+}
+
+func TestRefuseDestroyResidue_HomePartial(t *testing.T) {
+	const id = "udh001-res-home"
+	username := "bunker-" + id
+	m := udh001Manager(t, nil, "")
+	udh001StubHost(t, username, true, false) // user gone, home SURVIVES
+	udh001StubRunRoot(t, id, false)
+	err := m.refuseDestroyResidue(id, username, "tests")
+	if err == nil {
+		t.Fatal("surviving home must refuse (nil error)")
+	}
+	if !strings.Contains(err.Error(), "still exists") {
+		t.Errorf("refusal must name the surviving path: %v", err)
+	}
+}
+
+func TestRefuseDestroyResidue_RunDirOnly(t *testing.T) {
+	const id = "udh001-res-rundir"
+	username := "bunker-" + id
+	m := udh001Manager(t, nil, "")
+	udh001StubHost(t, username, true, true) // user gone, home gone
+	udh001StubRunRoot(t, id, true)          // run dir SURVIVES
+	err := m.refuseDestroyResidue(id, username, "tests")
+	if err == nil {
+		t.Fatal("surviving run dir must refuse (nil error)")
+	}
+	if !strings.Contains(err.Error(), runStateRoot) {
+		t.Errorf("refusal must name the run-dir residue: %v", err)
+	}
+}
+
+func TestRefuseDestroyResidue_CarriesCaller(t *testing.T) {
+	const id = "udh001-res-caller"
+	username := "bunker-" + id
+	var buf bytes.Buffer
+	m := udh001Manager(t, &buf, "")
+	udh001StubHost(t, username, true, false) // home survives → the refusal logs
+	udh001StubRunRoot(t, id, false)
+	_ = m.refuseDestroyResidue(id, username, "ttl-reaper")
+	if !strings.Contains(buf.String(), `"caller"="ttl-reaper"`) &&
+		!strings.Contains(buf.String(), "caller=ttl-reaper") {
+		t.Errorf("refusal log must carry caller identity, got: %s", buf.String())
 	}
 }

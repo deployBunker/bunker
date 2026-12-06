@@ -544,6 +544,24 @@ qa_destroy_agent() {
     echo "destroy FAILED after 3 attempts (last rc=$drc) and the server list is unverifiable (list rc=$list_rc) — treating agent $id on $SERVER as LEAKED" >&2
     row="bunker destroy FAILED after 3 attempts (last rc=$drc); server list unverifiable (rc=$list_rc) — agent=$id server=$SERVER may hold a slot until the ~4h TTL reaps it; manual recovery: bunker destroy $id --server $SERVER"
   fi
+  # QA-BUNKER-103: the four-source residue census asserts the destroy's
+  # end state even when the registry list already says gone — passwd entry,
+  # home content, /run/bunker runtime dir. Any residue is a REAL leak and
+  # this cell emits its FAIL evidence row for it. The census script ships
+  # beside this driver (scripts/agent-residue-census.sh); if it is missing
+  # the census is skipped silently on the legacy deployed copy and the list
+  # re-check verdict stands alone.
+  if [ -z "$row" ]; then
+    census_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/agent-residue-census.sh"
+    if [ -f "$census_script" ]; then
+      census_rc=0
+      census_out=$(BUNKER_CENSUS_REGISTRY_LIST="$lst" bash "$census_script" "$id" "bunker-$id" 2>/dev/null) || census_rc=$?
+      if [ "$census_rc" -ne 0 ]; then
+        echo "CENSUS RESIDUE AFTER DESTROY: agent $id on $SERVER: $census_out" >&2
+        row="post-destroy census found residue: agent=$id server=$SERVER census=$census_out — destroy left host state behind (passwd/home/run dir); manual reclamation required"
+      fi
+    fi
+  fi
   if [ -n "$row" ] && [ -n "$evfile" ]; then
     printf '{"cell":"destroy-verify","status":"FAIL","detail":"%s","ts":"%s"}\n' \
       "$(printf '%s' "$row" | tr '\n' ' ' | cut -c1-300)" "$(date -u +%FT%TZ)" >> "$evfile"

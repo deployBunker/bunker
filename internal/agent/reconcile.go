@@ -1093,7 +1093,7 @@ func (m *AgentManager) destroyOrphan(ctx context.Context, agentID string) error 
 		_, err := fn(ctx, agentID, true)
 		return err
 	}
-	_, err := m.Destroy(ctx, agentID, true)
+	_, err := m.Destroy(WithDestroyCallerCtx(ctx, "reconcile"), agentID, true)
 	return err
 }
 

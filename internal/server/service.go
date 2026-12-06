@@ -532,6 +532,10 @@ func (s *bunkerdService) DestroyAgent(ctx context.Context, req *connect.Request[
 		s.logger.Warn("destroy requested WITHOUT a home archive (skip_archive); the home will be deleted with no copy",
 			"agent_id", req.Msg.AgentId, "force", req.Msg.Force)
 	}
+	// QA-BUNKER-103: the destroy-path structured logs carry caller identity.
+	// The label rides the context, NOT the option surface — the DF-BUNKER-81
+	// contract pins that ("default destroy passes no option").
+	ctx = agent.WithDestroyCallerCtx(ctx, "api")
 	resp, err := s.agentMgr.Destroy(ctx, req.Msg.AgentId, req.Msg.Force, opts...)
 	if err != nil {
 		s.logger.Error("destroy agent failed", "agent_id", req.Msg.AgentId, "error", err)

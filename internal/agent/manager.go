@@ -446,7 +446,7 @@ func (m *AgentManager) reapExpiredAgents() {
 			continue
 		}
 		m.logger.Info("TTL expired, destroying agent", "agent_id", rec.AgentID, "expires_at", rec.ExpiresAt)
-		if _, err := m.Destroy(context.Background(), rec.AgentID, false); err != nil {
+		if _, err := m.Destroy(WithDestroyCallerCtx(context.Background(), "ttl-reaper"), rec.AgentID, false); err != nil {
 			m.logger.Error("TTL reaper failed to destroy agent", "agent_id", rec.AgentID, "error", err)
 		}
 	}

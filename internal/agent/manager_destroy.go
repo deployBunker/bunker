@@ -170,6 +170,27 @@ type destroyOptions struct {
 	skipArchive bool
 }
 
+// destroyCallerKey carries the destroy's caller identity through the request
+// context (QA-BUNKER-103) instead of a DestroyOption: the DF-BUNKER-81
+// contract pins the option surface ("default destroy passes no option"),
+// so labeling the caller must not touch it.
+type destroyCallerKey struct{}
+
+// WithDestroyCallerCtx returns a context labeling the code path invoking
+// this destroy. The label lands in every destroy-path structured log line
+// (caller field). Unlabeled contexts resolve to "unknown".
+func WithDestroyCallerCtx(ctx context.Context, caller string) context.Context {
+	return context.WithValue(ctx, destroyCallerKey{}, caller)
+}
+
+// destroyCallerFromCtx resolves the caller label of this destroy.
+func destroyCallerFromCtx(ctx context.Context) string {
+	if v, ok := ctx.Value(destroyCallerKey{}).(string); ok && v != "" {
+		return v
+	}
+	return "unknown"
+}
+
 // SkipHomeArchive returns the option that skips the fail-closed home archive
 // for this destroy. It is the per-request equivalent of
 // `agent.destroy_home_policy: purge`, and it is IRREVERSIBLE: userdel -rf then
@@ -597,6 +618,7 @@ func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, 
 			opt(&dOpts)
 		}
 	}
+	caller := destroyCallerFromCtx(ctx)
 
 	// BNK-DF-001: the compensating actions of a destroy must never borrow the
 	// request deadline. The server hands Destroy the RPC request context,
@@ -637,7 +659,7 @@ func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, 
 			fmt.Errorf("invalid agent_id %q", agentID)
 	}
 
-	m.logger.Info("destroying agent", "agent_id", agentID)
+	m.logger.Info("destroying agent", "agent_id", agentID, "caller", caller, "force", force)
 
 	// Step 0.4: Stop and remove the agent's own container through ONLY that
 	// agent's rootless socket — BEFORE the dockerd stop below, so no
@@ -1166,6 +1188,9 @@ func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, 
 				m.portAlloc.Free(agentID)
 				m.logger.Info("freed port range", "agent_id", agentID)
 			}
+			if rerr := m.refuseDestroyResidue(agentID, username, caller); rerr != nil {
+				return &v1.DestroyAgentResponse{AgentId: agentID, Status: StatusUserdelFailed}, rerr
+			}
 			m.tracker.Unregister(agentID)
 
 			// MON-MONITORING-USERDELHOME-001 (B): this branch used to treat
@@ -1180,7 +1205,7 @@ func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, 
 			// ANY success-shaped answer, the home must be proven gone; a
 			// surviving home refuses the destroy (userdel_failed + a recorded
 			// refusal) so the reaper backs off and the operator reclaims it.
-			if rerr := m.refuseDestroySurvivingHome(agentID, username, uerr, out); rerr != nil {
+			if rerr := m.refuseDestroySurvivingHome(agentID, username, uerr, out, caller); rerr != nil {
 				if perr := m.persistDestroy(agentID); perr != nil {
 					m.logger.Warn("registry destroy append failed", "agent_id", agentID, "error", perr)
 				}
@@ -1232,7 +1257,7 @@ func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, 
 			// (B) closed on the non-force side — the destroy would log
 			// "agent destroyed" while /home/bunker-<id> survives. The same
 			// refusal guard applies: a surviving home can never complete.
-			if rerr := m.refuseDestroySurvivingHome(agentID, username, uerr, out); rerr != nil {
+			if rerr := m.refuseDestroySurvivingHome(agentID, username, uerr, out, caller); rerr != nil {
 				if perr := m.persistDestroy(agentID); perr != nil {
 					m.logger.Warn("registry destroy append failed", "agent_id", agentID, "error", perr)
 				}
@@ -1253,6 +1278,9 @@ func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, 
 	runDir := fmt.Sprintf("/run/bunker/%s", agentID)
 	if err := os.RemoveAll(runDir); err != nil && !os.IsNotExist(err) {
 		m.logger.Warn("failed to remove run dir", "dir", runDir, "error", err)
+	}
+	if err := m.refuseDestroyResidue(agentID, username, caller); err != nil {
+		return &v1.DestroyAgentResponse{AgentId: agentID, Status: StatusUserdelFailed}, err
 	}
 
 	// Step 4a: Clean up the actual rootless socket under /run/user/<uid>. A stale
@@ -1645,6 +1673,41 @@ func (m *AgentManager) destroyFailureEvidence(username string) string {
 	return "surviving state: " + strings.Join(parts, "; ")
 }
 
+// runStateRoot is the per-agent runtime-state directory root ("/run/bunker").
+// Package-level seam: tests point it at a temp dir so the residue refusal can
+// be exercised without touching the live /run tree.
+var runStateRoot = "/run/bunker"
+
+// refuseDestroyResidue fails closed when any post-delete state remains or
+// cannot be inspected. It preserves the registry record for retry.
+func (m *AgentManager) refuseDestroyResidue(agentID, username, caller string) error {
+	var residue []string
+	if _, err := lookupUser(username); err == nil {
+		residue = append(residue, "passwd entry still exists")
+	} else {
+		var absent user.UnknownUserError
+		if !errors.As(err, &absent) {
+			residue = append(residue, "passwd lookup unobservable: "+err.Error())
+		}
+	}
+	for _, path := range []string{filepath.Join(agentHomeRoot, username), filepath.Join(runStateRoot, agentID)} {
+		if _, err := os.Lstat(path); err == nil {
+			residue = append(residue, path+" still exists")
+		} else if !os.IsNotExist(err) {
+			residue = append(residue, path+" unobservable: "+err.Error())
+		}
+	}
+	if len(residue) == 0 {
+		return nil
+	}
+	err := fmt.Errorf("destroy of %s refused: %s. %s", agentID, strings.Join(residue, "; "), m.destroyFailureEvidence(username))
+	m.logger.Error("destroy refused: residual state", "agent_id", agentID, "caller", caller, "error", err)
+	if m.recordDestroyRefusalFn != nil {
+		m.recordDestroyRefusalFn(agentID, StatusUserdelFailed, err)
+	}
+	return err
+}
+
 // destroyMailSpoolWarningOutput recognizes the Debian/Ubuntu success-with-
 // warning shape: `userdel -rf` removes the user and the home, then exits
 // NONZERO with "userdel: <user> mail spool not found" because the mail
@@ -1667,14 +1730,14 @@ func destroyMailSpoolWarningOutput(out []byte) bool {
 // output text are never consulted here — that is the defect's lesson
 // (MON-MONITORING-USERDELHOME-001 A).
 func destroyDeleteConfirmedOnHost(username string) bool {
-	if _, err := lookupUser(username); err == nil {
-		return false // user record still present
+	_, err := lookupUser(username)
+	var absent user.UnknownUserError
+	if !errors.As(err, &absent) {
+		return false // present or unobservable is not proof of deletion
 	}
 	home := filepath.Join(agentHomeRoot, username)
-	if _, err := os.Stat(home); err == nil {
-		return false // home still exists: the delete did NOT complete
-	}
-	return true
+	_, err = os.Lstat(home)
+	return os.IsNotExist(err)
 }
 
 // refuseDestroySurvivingHome is the destroy path's final guard against the
@@ -1687,14 +1750,14 @@ func destroyDeleteConfirmedOnHost(username string) bool {
 // surviving-state evidence) so the reaper backs off and the operator path
 // reclaims the home. A nil return means the home is gone and the caller's
 // success-shaped answer is honest.
-func (m *AgentManager) refuseDestroySurvivingHome(agentID, username string, uerr error, out []byte) error {
+func (m *AgentManager) refuseDestroySurvivingHome(agentID, username string, uerr error, out []byte, caller string) error {
 	home := filepath.Join(agentHomeRoot, username)
 	if _, serr := os.Stat(home); serr != nil {
 		return nil // home gone: the success-shaped answer is honest
 	}
 	evidence := m.destroyFailureEvidence(username)
 	m.logger.Error("destroy refused: the user record is gone but the home directory SURVIVED on the host",
-		"agent_id", agentID, "username", username, "surviving_home", home,
+		"agent_id", agentID, "username", username, "caller", caller, "surviving_home", home,
 		"userdel_error", uerr, "output", strings.TrimSpace(string(out)),
 		"evidence", evidence)
 	if m.recordDestroyRefusalFn != nil {
