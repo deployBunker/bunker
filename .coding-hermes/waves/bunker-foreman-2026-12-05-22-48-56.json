@@ -1,0 +1,27 @@
+{
+  "tick_id": "bunker-foreman-2026-12-05-22-48-56",
+  "block": "QA-BUNKER-53-R3",
+  "block_reason": "RESUME-FIRST: last tick event (bunker-foreman-2026-12-05-18-00-03) names QA-BUNKER-53-R3 as next target, 36 ready rows remain",
+  "wave_id": "wave-bunker-foreman-2026-12-05-22-48-56",
+  "actual_outcome": "FAILED: all six clients exited 1; gateway did not answer session.create and none of the messages was sent. No worker commit or product change exists. Six board rows incorrectly remain in_progress and require reconciliation; GitReins task entries are uncommitted. Prior ownership preflight and board read ordering were not satisfied.",
+  "slots": 6,
+  "slots_derivation": "nproc=16, loadavg 6.62 -> 16 - ceil(6.62)=9 -> min(6,9)=6; six dispatches failed at gateway session.create, no work delivered", 
+  "worker_seat": {"model": "morph-kimik31", "provider": "morph", "authoritative": true},
+  "base_sha": "179b8b32",
+  "created_utc": "2026-12-06T03:48:56Z",
+  "rows": [
+    {"id": "QA-BUNKER-119", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-119", "branch": "wt/QA-BUNKER-119", "brief": "/tmp/brief-QA-BUNKER-119-bunker-foreman-2026-12-05-22-48-56.txt", "seam": ".hermes/scripts/bunker-qa.sh (sole owner of the qa.sh seam this wave)"},
+    {"id": "QA-BUNKER-100", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-100", "branch": "wt/QA-BUNKER-100", "brief": "/tmp/brief-QA-BUNKER-100-bunker-foreman-2026-12-05-22-48-56.txt", "seam": "gofmt debt (internal/agent/manager_spawn.go, internal/audit/interceptor.go) + lint gate (Makefile/.golangci.yml/ci.yml)"},
+    {"id": "QA-BUNKER-107", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-107", "branch": "wt/QA-BUNKER-107", "brief": "/tmp/brief-QA-BUNKER-107-bunker-foreman-2026-12-05-22-48-56.txt", "seam": "internal/server/exec_persistent_test.go"},
+    {"id": "QA-BUNKER-124", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-124", "branch": "wt/QA-BUNKER-124", "brief": "/tmp/brief-QA-BUNKER-124-bunker-foreman-2026-12-05-22-48-56.txt", "seam": "internal/cli/proc_lifecycle_test.go (+internal/cli/cp.go only if product bug)"},
+    {"id": "QA-BUNKER-125", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-125", "branch": "wt/QA-BUNKER-125", "brief": "/tmp/brief-QA-BUNKER-125-bunker-foreman-2026-12-05-22-48-56.txt", "seam": "internal/server/webdav/ overflow test"},
+    {"id": "QA-BUNKER-099", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-099", "branch": "wt/QA-BUNKER-099", "brief": "/tmp/brief-QA-BUNKER-099-bunker-foreman-2026-12-05-22-48-56.txt", "seam": "cmd/bunkerd test capability guards"}
+  ],
+  "independence_verification": "No depends_on edges between wave rows (verified from board rows). File seams disjoint: qa.sh script vs gofmt debt vs internal/server exec test vs internal/cli cp test vs internal/server/webdav overflow test vs cmd/bunkerd guards. Known overlaps checked: none share a file.",
+  "excluded_same_seam_rows": "QA-BUNKER-094/095/096/097/098/101/104/105/110/111/112/113/114/115/116/118/121/122/123/126/127 (all bunker-qa.sh seam, blocked behind QA-BUNKER-119 sync), QA-BUNKER-099-R2 (dup of 099), QA-BUNKER-128 (webdav seam shared with 125), QA-BUNKER-55-R2 (proc_lifecycle seam shared with 124), QA-BUNKER-102 (lint-gate seam shared with 100)",
+  "foreman_direct": [
+    {"id": "QA-BUNKER-42", "action": "NOT CLOSED: key parses and SSH succeeded to bunker-mvp and bunker-las-03, but full row acceptance remains unverified. GitReins create incorrectly replaced the earlier completed QA-BUNKER-42 lifecycle record in the uncommitted working tree; reconcile it against HEAD before proceeding."}
+  ],
+  "merge_order": ["QA-BUNKER-100", "QA-BUNKER-107", "QA-BUNKER-124", "QA-BUNKER-125", "QA-BUNKER-099", "QA-BUNKER-119"],
+  "judge_note": "INT-CI-093 (owner-routed 12-14): gitreins tier-1 go_tests wall fixed at 180s vs guards.test_timeout=1200 - Go-diff verdicts expected tier1-only FAIL spuriously; local gates are authoritative per repo precedent (e6879ab)."
+}

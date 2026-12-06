@@ -1,0 +1,33 @@
+{
+  "tick": "bunker-foreman-2026-12-05-15-25-10",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "INT-CI-101",
+  "wave_id": "wave-bunker-foreman-2026-12-05-15-25-10",
+  "wave_size": 0,
+  "slots": {
+    "nproc": 16,
+    "loadavg_1m": 5.93,
+    "formula": "max(1, min(6, nproc - ceil(loadavg))) = min(6, 10) = 6 slots",
+    "wave_budget": 12,
+    "path": "serial RESUME — no new dispatch: prior tick's worker already committed the fix"
+  },
+  "resume": {
+    "prior_tick": "bunker-foreman-2026-12-05-10-52-12",
+    "prior_manifest": ".coding-hermes/waves/bunker-foreman-2026-12-05-10-52-12.json",
+    "prior_worker_commit": "d92c5933 (wt/INT-CI-101, unpushed at tick start)",
+    "action": "verified commit, red-proofed, cherry-picked onto moving main as 6a176713, pushed, judged"
+  },
+  "workers": [],
+  "not_dispatched": [
+    {"row": "INT-CI-087", "reason": "deferred OWNER-ROUTE until 2026-12-14; external evaluator acceptance"},
+    {"row": "INT-CI-093", "reason": "deferred OWNER-ROUTE until 2026-12-14; fix lands in GitReins package, not bunker"}
+  ],
+  "evidence": {
+    "red_proof": "against pre-fix 8fcd745e manager_spawn.go, intci101_test.go fails to compile: startRootlessDockerd undefined (retry path did not exist)",
+    "local_gates": "go build ./... PASS; go vet ./internal/agent/ PASS; go test ./internal/agent/ -count=1 PASS (131s, pre-merge); targeted TestStartRootlessDockerd 4/4 PASS (re-run on merged tree)",
+    "push": "6a176713 pushed to origin/main, rev-list origin/main..HEAD = 0",
+    "remote_ci": "green as of tick start (3 recent runs success on main)"
+  },
+  "created_at_utc": "2026-12-05T15:40:00Z"
+}

@@ -1,0 +1,45 @@
+{
+  "tick": "bunker-foreman-2026-12-05-10-52-12",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "INT-CI-101",
+  "wave_id": "wave-bunker-foreman-2026-12-05-10-52-12",
+  "wave_size": 1,
+  "slots": {
+    "nproc": 16,
+    "loadavg_1m": 10.77,
+    "formula": "max(1, min(6, nproc - ceil(loadavg))) = max(1, min(6, 16-11)) = 5; only one non-deferred ready row exists",
+    "wave_budget": 12,
+    "path": "serial singleton: INT-CI-087 and INT-CI-093 are deferred OWNER-ROUTE until 2026-12-14"
+  },
+  "plan_review": {
+    "reviewer": "fresh COS Hermes",
+    "ruling": "RUN IT",
+    "plan": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-05-10-52-12/plan.md"
+  },
+  "base": {"ref": "origin/main", "sha": "8fcd745ed4f1746fd0d1dc3f57f678b9802a3ee8"},
+  "resume": {
+    "prior_tick": "bunker-foreman-2026-12-04-00-50-11",
+    "prior_manifest": ".coding-hermes/waves/bunker-foreman-2026-12-04-00-50-11.json",
+    "lifecycle": "INT-CI-101 inherited in_progress; adopted, not recreated",
+    "reason": "prior worker produced zero commits; worktree fast-forwarded to current main"
+  },
+  "workers": [
+    {
+      "row": "INT-CI-101",
+      "title": "regression E2E battery red on 52296574: spawn e2e-agent-2 failed at dockerd-start (systemd-run transient unit: Connection timed out)",
+      "worktree": "/home/kara/worktrees/bunker-INT-CI-101",
+      "branch": "wt/INT-CI-101",
+      "base_sha": "8fcd745ed4f1746fd0d1dc3f57f678b9802a3ee8",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-tick-2026-12-05-10-52-12/brief-INT-CI-101.txt",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "INT-CI-101 (inherited in_progress, adopted)"
+    }
+  ],
+  "not_dispatched": [
+    {"row": "INT-CI-087", "reason": "deferred OWNER-ROUTE until 2026-12-14; external evaluator acceptance"},
+    {"row": "INT-CI-093", "reason": "deferred OWNER-ROUTE until 2026-12-14; fix lands in GitReins package, not bunker"}
+  ],
+  "created_at_utc": "2026-12-05T10:56:00Z"
+}

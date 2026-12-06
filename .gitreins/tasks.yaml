@@ -3755,19 +3755,14 @@ tasks:
   created_at: '2026-09-30T14:52:15.429423+00:00'
   completed_at: '2026-09-30T15:37:38.591689+00:00'
 - id: QA-BUNKER-42
-  title: 'bunker-provisioner key rotation: local half done, remote install blocked'
+  title: bunker-provisioner ssh key restored + fleet ssh auth live
   criteria:
-  - "Local half: ELF masquerading as ~/.ssh/id_ed25519_bunker quarantined to ~/quarantine/,\
-    \ fresh provisioner keypair minted (ed25519, comment bunker-provisioner-rotated-20261001).\
-    \ Evidence: row updated with pub fingerprint + probe matrix. Remote half: pub\
-    \ key install on las-01/02/03/04 + cube requires one authenticated path (host\
-    \ console or password) \u2014 BLOCKED on operator. PASS (partial): key file is\
-    \ valid OpenSSH format, row documents exact remaining step + auth paths tried\
-    \ (tailscale ssh off on targets, gcr agent dead, s3 backup excludes private keys,\
-    \ master001+mvp hold no keys to targets)."
-  status: complete
-  created_at: '2026-10-01T03:29:49.272110+00:00'
-  completed_at: '2026-10-01T03:31:30.576108+00:00'
+  - ssh-keygen -y -f /home/kara/.ssh/id_ed25519_bunker exits 0 (valid 432-byte OpenSSH
+    ed25519 key); ssh -o BatchMode=yes -i /home/kara/.ssh/id_ed25519_bunker root@78.46.173.180
+    hostname prints bunker-mvp; ssh -o BatchMode=yes -i /home/kara/.ssh/id_ed25519_bunker
+    root@bunker-las-03 hostname prints bunker-las-03. Do NOT run any test suite.
+  status: in_progress
+  created_at: '2026-12-05T23:39:59.928891+00:00'
 - id: RELEASE-011-PREP
   title: v0.2.0 version-prep commit (RELEASE-011 step 2 + REV-BUNKER-018)
   criteria:
@@ -6392,3 +6387,48 @@ tasks:
   status: complete
   created_at: '2026-12-05T18:34:23.277836+00:00'
   completed_at: '2026-12-05T18:45:21.053380+00:00'
+- id: QA-BUNKER-119
+  title: Reconcile tracked vs deployed bunker-qa.sh
+  criteria:
+  - bash -n .hermes/scripts/bunker-qa.sh passes; git show HEAD:.hermes/scripts/bunker-qa.sh
+    contains BOTH the repo-side requirements.txt venv arm AND 5 spot-checked deployed-only
+    hunks; commit message carries the hunk classification table
+  status: in_progress
+  created_at: '2026-12-05T23:34:06.139206+00:00'
+- id: QA-BUNKER-100
+  title: gofmt-clean HEAD + enforce gofmt in gates
+  criteria:
+  - gofmt -l internal cmd empty; grep -i gofmt Makefile .golangci.yml .github/workflows/ci.yml
+    matches; go test ./internal/audit/ ./internal/agent/ -count=1 PASS
+  status: in_progress
+  created_at: '2026-12-05T23:34:08.012884+00:00'
+- id: QA-BUNKER-107
+  title: Hermetic nested go build in persistent-exec test
+  criteria:
+  - go test ./internal/server/ -run TestBuildAgentPersistentExecCommand -count=1 PASS
+    under a sabotaged ambient env; nested build env derived not inherited; no assertion
+    removed
+  status: in_progress
+  created_at: '2026-12-05T23:34:09.971510+00:00'
+- id: QA-BUNKER-124
+  title: Deterministic scp grandchild reap (cp SIGTERM)
+  criteria:
+  - go test ./internal/cli/ -run TestCpCommand_SIGTERMReapsSCPChild -count=5 PASS;
+    root cause (product vs test) named with evidence in commit message; full internal/cli
+    package PASS
+  status: in_progress
+  created_at: '2026-12-05T23:34:20.142771+00:00'
+- id: QA-BUNKER-125
+  title: webdav overflow post-state asserted
+  criteria:
+  - go test ./internal/server/webdav/ -count=5 PASS; post-overflow watching/vouched
+    state explicitly asserted; root cause named
+  status: in_progress
+  created_at: '2026-12-05T23:34:22.548008+00:00'
+- id: QA-BUNKER-099
+  title: Capability-aware skips in cmd/bunkerd tests
+  criteria:
+  - go test ./cmd/bunkerd/ -count=1 PASS; skip messages name the missing capability;
+    skip firing proven with captured output; no assertion weakened
+  status: in_progress
+  created_at: '2026-12-05T23:34:25.182927+00:00'
