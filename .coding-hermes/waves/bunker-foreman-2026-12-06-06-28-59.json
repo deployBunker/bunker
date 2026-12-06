@@ -1,0 +1,39 @@
+{
+  "tick_id": "bunker-foreman-2026-12-06-06-28-59",
+  "block": "QA-BUNKER-53-R3",
+  "block_reason": "RESUME-FIRST: last tick (bunker-foreman-2026-12-06-04-14-34) drove this block and explicitly deferred QA-BUNKER-53-R3 to 'next tick, after QA-BUNKER-119 settles'; 119 landed as 81dbabdd, so this tick dispatches it. Row is a P2 recurring load-flake in the webdav QA36 family (3rd recurrence of the QA-BUNKER-53 class).",
+  "wave_id": "wave-bunker-foreman-2026-12-06-06-28-59",
+  "slots": 1,
+  "slots_derivation": "nproc=16, loadavg 16.67 -> 16 - ceil(16.67)=17 -> max(1, min(6, -1)) = 1; WAVE_BUDGET=12; loaded box means 1 worker, not idle",
+  "serial_path_reason": "slots=1 (box loaded per formula). Block has exactly 1 ready implementation row (QA-BUNKER-53-R3) anyway; no second independent row fillable within slots.",
+  "worker_seat": {
+    "model": "morph-kimik31",
+    "provider": "morph",
+    "authoritative": true,
+    "source": "scheduler registration bunker-foreman project row"
+  },
+  "base_sha": "91d1a913",
+  "created_utc": "2026-12-06T06:33:00Z",
+  "rows": [
+    {
+      "id": "QA-BUNKER-53-R3",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-53-R3",
+      "branch": "wt/QA-BUNKER-53-R3",
+      "brief": "/tmp/brief-QA-BUNKER-53-R3-bf202612060629.txt",
+      "seam": "internal/server/webdav/content_identity_fallback_test.go (test-only fix; sole owner of the seam this wave)",
+      "gitreins_task": "QA-BUNKER-53-R3 (created+started in canonical checkout)",
+      "merge_order": 1
+    }
+  ],
+  "repopulate_pool": [],
+  "independence_verification": "Single dispatch row; no depends_on edges (row deps none); no other worker holds the webdav test seam (QA-BUNKER-124/125 worktrees idle, their rows on battery arm owned by bunker-qa lane).",
+  "constraints": [
+    "Do not widen the default eventsCoarseClockWindow (pin test bounds it to [20ms,1s])",
+    "Do not weaken the content-verification counter assertion",
+    "Do not weaken TestBFS046Cell03OverflowIsACountedFullRescanAndNeverQuiet (QA-BUNKER-125's merged test, same file)"
+  ],
+  "off_by_one": {
+    "discovery_probes": "go-test-wall-clock-window-load-flake -> not_found; load-sensitive-flaky-test-clock-window -> not_found",
+    "corpus_family_match": "0488-go-test-timing-boundary-flake (answer 590): razor-edge wall-clock assertion flakes under descheduling; fix = deterministic boundary by construction. Pattern folded into worker brief."
+  }
+}

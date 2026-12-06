@@ -2054,3 +2054,4 @@
 {"id":1795277313244536028,"timestamp":"2026-12-06 05:37:41.589702","event_type":"task_completed","task_id":"QA-BUNKER-107","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"bf16835e\"}"}
 {"id":1795277313244536029,"timestamp":"2026-12-06 05:42:35.113503","event_type":"task_created","task_id":"QA-BUNKER-129","actor":"foreman","tick_number":null,"detail":"{\"id\":\"QA-BUNKER-129\",\"status\":\"pending\"}"}
 {"id":1795277313244536030,"timestamp":"2026-12-06 06:17:52.549708","event_type":"task_completed","task_id":"QA-BUNKER-119","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"25b23c72\"}"}
+{"id":1795277313244536031,"timestamp":"2026-12-06 06:40:27.719225","event_type":"task_updated","task_id":"QA-BUNKER-53-R3","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
