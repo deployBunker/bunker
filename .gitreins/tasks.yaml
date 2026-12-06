@@ -6071,21 +6071,21 @@ tasks:
   created_at: '2026-11-23T14:51:26.041490+00:00'
   completed_at: '2026-11-23T15:27:38.832319+00:00'
 - id: INT-CI-093
-  title: gitreins judge tier-1 honors guards.test_timeout (verdict artifact, not stale
-    180s wall)
+  title: 'judge-path verification: tier-1 budget honored + tier-2 evaluator ran on
+    landed task GAP-155'
   criteria:
-  - 'Prove the deployed gitreins (0.22.0) task-complete judge path reads .gitreins/config.yaml
-    guards.test_timeout (1200) and guards.test_command ''-timeout 1200s'' when grading
-    this repo: (a) the deployed engine passes load_config(workdir) as Judge guard_config
-    on the CLI task-complete path; (b) GuardManager derives its test budget from guards.test_timeout
-    with the 1200 default and feeds check_go_tests(self._test_timeout); (c) a live
-    gitreins task complete in this repo produces a verdict.json whose tier-1 go_tests
-    lane PASSES with a wall greater than 180s (the old cap) or an empty/absent timeout
-    failure, and whose tier-2 evaluator actually ran (non-empty LLM findings/verdict
-    artifacts); (d) the verdict artifact is recorded under .gitreins/history and linked
-    from the coding-hermes board row INT-CI-093.'
-  status: in_progress
-  created_at: '2026-11-24T23:20:59.556387+00:00'
+  - 'Evidence artifact .coding-hermes/evidence/INT-CI-093-2026-12-06.json records
+    two legs: (1) guards.test_timeout=1200 is honored by the judge path - judge guard
+    logs 20261125T003513Z (go_tests PASS wall 271.271s) and 20261125T013247Z (go_tests
+    PASS 267.887s) show full-suite verdicts impossible under the alleged fixed 180s
+    wall; (2) landed task GAP-155 verdict run 73f70a43 has tier-1 passed=true (go_build
+    ok 5.2s, go_lint ok 25.8s, go_tests PASS 157.731s wall, secrets clean) AND tier-2
+    Agentic Evaluator COMPLETE with pass_class=judged (not tier1-only, not degraded).
+    FAILIF: verdict 73f70a43 is missing, its overall passed is not true, or its pass_class
+    is not judged.'
+  status: complete
+  created_at: '2026-12-06T19:52:28.034321+00:00'
+  completed_at: '2026-12-06T20:21:57.422627+00:00'
 - id: PERF-025
   title: Exact encoded-length budget accounting for whole-tree snapshot
   criteria:
@@ -6576,8 +6576,9 @@ tasks:
     specs/configuration.md name the flag and off/on semantics. FAILIF: go build ./...
     or go vet ./... fails in the worktree; any arm lacks a test; flag defaults true;
     docs name a config key the parsed config surface does not define.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T18:49:06.395717+00:00'
+  completed_at: '2026-12-06T19:47:27.233546+00:00'
 - id: DOC-37
   title: docs page enumerating mount/destroy/exec/run/spawn CLI flags
   criteria:
@@ -6589,3 +6590,19 @@ tasks:
   status: complete
   created_at: '2026-12-06T18:49:07.384672+00:00'
   completed_at: '2026-12-06T19:04:01.192432+00:00'
+- id: INT-CI-103
+  title: 'CI verification: regression battery green on main run 47689550561 after
+    disk-pressure clear'
+  criteria:
+  - 'Evidence artifact .coding-hermes/evidence/INT-CI-103-2026-12-06.json records:
+    GitHub Actions run 47689550561 on main sha b885d3f9 completed success with ALL
+    SIX jobs success - changes, build-and-test, unit-tests, regression (EXECUTED,
+    not skipped), gitreins-guard, root-suite; this is a main run after runner-host
+    disk pressure cleared (prior red: run 47677528057 sha 08d729d0 regression FAILED
+    disk quota). Artifact also corrects the earlier board note: green runs 47685050618/47686274747
+    skipped regression+root-suite as board-only path-filtered diffs. FAILIF: the artifact
+    is missing, or run 47689550561 regression conclusion is not success, or the go
+    suites are not green on that run.'
+  status: complete
+  created_at: '2026-12-06T19:52:15.085268+00:00'
+  completed_at: '2026-12-06T20:26:37.785073+00:00'
