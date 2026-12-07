@@ -6685,8 +6685,9 @@ tasks:
     anywhere in the diff or tests. FAILIF: the flat 30-second constant still bounds
     the single-file cp or pull scp child context, the pull failure stays unreported,
     any gate command exits non-zero, or the diff touches live-host paths.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T02:39:01.169479+00:00'
+  completed_at: '2026-12-07T04:01:45.731514+00:00'
 - id: QA-BUNKER-105
   title: BUNKER_QA_ORPHAN_TTL accepts bare seconds and watchdog aborts name the failing
     input
@@ -6717,8 +6718,9 @@ tasks:
     reason. FAILIF: a fixed short constant poll remains on any reap path in the three
     files, any of the five tests FAILs, the package suite exits non-zero, or a non-test
     production file changed without a one-line justification in the row note.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T03:52:42.952955+00:00'
+  completed_at: '2026-12-07T04:47:06.171738+00:00'
 - id: QA-BUNKER-131
   title: 'fsclient suite-load flake: load-model note + deterministic arm for the flaky
     assertion'
@@ -6733,5 +6735,6 @@ tasks:
     exits 0. FAILIF: the note is absent or lacks the named assertion or repro recipe,
     no determinism arm is present for the named assertion, the fsclient suite exits
     non-zero, or the fix is a bare sleep.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T03:52:53.378530+00:00'
+  completed_at: '2026-12-07T05:43:04.242218+00:00'
