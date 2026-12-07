@@ -43,7 +43,7 @@ func TestBFS062TheRecordNamesAndCountsTheFrameLimit(t *testing.T) {
 	frame := bfs062LegalFrame(t, bfs062MaxPathsPerEvent, bfs062PathMax-1, 1)
 	stream.line(frame)
 
-	if !waitFor(3*time.Second, func() bool {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool {
 		st := inv.State()
 		return st.FrameLimit != nil && st.FrameLimit.OverLimitTotal > 0
 	}) {
@@ -88,7 +88,7 @@ func TestBFS062TheRecordNamesAndCountsTheFrameLimit(t *testing.T) {
 		t.Fatalf("the server's declared max_event_bytes is not reported: %+v", st.Server)
 	}
 	// And the mount is still a mount: the declared poll carries the channel.
-	if !waitFor(3*time.Second, func() bool {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool {
 		s := inv.State()
 		return s.Mode == ModePoll && s.Mechanism == MechanismEvents && s.Available
 	}) {
@@ -130,7 +130,7 @@ func TestBFS062AnUnholdableDeclarationRefusesTheChannel(t *testing.T) {
 	defer cancel()
 	go func() { _ = inv.Run(ctx) }()
 
-	if !waitFor(3*time.Second, func() bool {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool {
 		st := inv.State()
 		return st.FrameLimit != nil && st.FrameLimit.OverLimitTotal > 0
 	}) {

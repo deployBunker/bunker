@@ -144,7 +144,7 @@ func TestBFS062ALegalOversizedFrameIsNamedCountedAndNotRetried(t *testing.T) {
 	// The fork in the road: the named condition, or the reconnect that must never
 	// happen on a deterministic input.
 	outcome := ""
-	if !waitFor(3*time.Second, func() bool {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool {
 		switch {
 		case bfs062Named(inv):
 			outcome = "named"
@@ -189,7 +189,7 @@ func TestBFS062ALegalOversizedFrameIsNamedCountedAndNotRetried(t *testing.T) {
 		t.Fatalf("`watch` streams served = %d, want 1: a second stream is the reconnect loop by another name", served)
 	}
 	// (3) The mount is not dead: the declared next mechanism carries the channel.
-	if !waitFor(3*time.Second, func() bool {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool {
 		s := inv.State()
 		return s.Mode == ModePoll && s.Mechanism == MechanismEvents && s.Available
 	}) {
@@ -219,7 +219,7 @@ func TestBFS062TheReaderFollowsTheDeclaration(t *testing.T) {
 	//     declaration, so it is read and applied.
 	_, invA, recA, streamA := bfs062Start(t, bfs062DeclaredDefault)
 	streamA.line(frame)
-	if !waitFor(5*time.Second, func() bool { return recA.dropped(bfs062FirstPath()) }) {
+	if !waitFor(hotBudget(t, 5*time.Second), func() bool { return recA.dropped(bfs062FirstPath()) }) {
 		t.Fatalf("a frame INSIDE the declared bound was not read: %s state=%+v", recA.summary(), invA.State())
 	}
 
@@ -227,7 +227,7 @@ func TestBFS062TheReaderFollowsTheDeclaration(t *testing.T) {
 	//     what the declaration + slack can hold, so they are refused once.
 	fxB, invB, recB, streamB := bfs062Start(t, 64<<10)
 	streamB.line(frame)
-	if !waitFor(3*time.Second, func() bool { return bfs062Named(invB) }) {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool { return bfs062Named(invB) }) {
 		t.Fatalf("the same frame under a smaller declaration produced no named condition: %+v", invB.State())
 	}
 	if recB.dropped(bfs062FirstPath()) {
@@ -250,7 +250,7 @@ func TestBFS062TheClassificationDoesNotFireOnOrdinaryFrames(t *testing.T) {
 	fx, inv, rec, stream := bfs062Start(t, bfs062DeclaredDefault)
 	stream.line(bfs060Invalidate(1, "src/main.go"))
 	stream.line(bfs060Heartbeat(2))
-	if !waitFor(3*time.Second, func() bool { return rec.dropped("src/main.go") }) {
+	if !waitFor(hotBudget(t, 3*time.Second), func() bool { return rec.dropped("src/main.go") }) {
 		t.Fatalf("an ordinary frame was not delivered: %s state=%+v", rec.summary(), inv.State())
 	}
 	time.Sleep(300 * time.Millisecond)
