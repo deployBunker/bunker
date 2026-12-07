@@ -6640,13 +6640,20 @@ tasks:
   created_at: '2026-12-06T23:36:23.656047+00:00'
   completed_at: '2026-12-07T00:20:32.958065+00:00'
 - id: BUNKER-001
-  title: slice-limits containment landing never converges on systemd-257 hosts (las-02/las-03)
+  title: slice-limits containment landing never converges on systemd-257 hosts
   criteria:
-  - 'PROOF: internal/agent contains a runtime-apply leg that invokes systemctl set-property
-    for the agent user slice with the resolved knob set after daemon-reload, and the
-    slice rollback path invokes systemctl revert for that slice; in the worker worktree,
-    go build ./... and go vet ./... and go test -count=1 ./internal/agent/ -run ''Slice|Landing|Containment''
-    all exit 0. FAILIF: the runtime-apply leg or the revert call is absent, or any
-    of those commands exits non-zero.'
-  status: in_progress
-  created_at: '2026-12-07T01:01:47.585393+00:00'
+  - 'PROOF: internal/agent/manager_spawn.go applyUserSliceLimits, after its daemon-reload
+    leg, issues sliceApplySystemctl set-property one invocation PER resolved knob
+    pair using the same sliceKnobs the drop-in was rendered from, and a non-zero per-pair
+    exit is logged as a warning and the loop continues; FAILIF: the per-pair set-property
+    loop is absent from applyUserSliceLimits or any non-zero pair aborts the remaining
+    pairs.'
+  - 'PROOF: the spawn rollback path removeUserSliceLimits issues systemctl revert
+    for the agent user slice before removing the hand-written drop-in directory; FAILIF:
+    no revert invocation exists in that rollback path.'
+  - 'PROOF: in the checkout at HEAD, go build ./... and go vet ./... and go test -count=1
+    ./internal/agent/ -run ''Slice|Landing|Containment'' all exit 0; FAILIF: any of
+    the three commands exits non-zero.'
+  status: complete
+  created_at: '2026-12-07T01:50:28.072399+00:00'
+  completed_at: '2026-12-07T02:11:40.070575+00:00'
