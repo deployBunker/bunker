@@ -1,0 +1,46 @@
+{
+  "tick_id": "bunker-foreman-2026-12-07-03-41-05",
+  "project": "deployBunker/bunker",
+  "created_utc": "2026-12-07T04:02:00Z",
+  "block": "RESUME OPS-012 (prev tick 02-29-33 manifest names it; advanced foreman-direct this tick: OPS-001 routing, OPS-005 stamp carry-forward, OPS-010 AC4, OPS-007 direction, OPS-012 redeploy-blocked note) — wave block = QA-BUNKER-131 (next ranked block whose ready rows are genuinely worker-eligible; OPS-012 ready rows are all misrouted/harness/owner-gated, see board_track)",
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "slots": 6,
+  "slots_calc": "max(1, min(6, 16 - ceil(9.56))) = 6; wave size 2 = structural independence cap, not slot cap",
+  "wave_size_reason": "QA-BUNKER-131 ready rows are 90% one seam (.hermes/scripts/bunker-qa.sh, contended: deployed copy stale per QA-BUNKER-129 + 3 live bunker-qa.sh battery processes) — only the two Go load-flake rows are mutually independent (internal/cli vs internal/fsclient, no depends_on edges, disjoint files)",
+  "base_sha": "ae4a15e3",
+  "rows": [
+    {
+      "id": "QA-BUNKER-55-R2",
+      "title": "clean-machine internal/cli reap tests miss 5.5s deadline under load — extend QA-BUNKER-55 deadline-derived poll budget to procbuild/tunnel/surface-connect",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-55-R2",
+      "branch": "wt/QA-BUNKER-55-R2",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-IASTjy5L/brief-QA-BUNKER-55-R2.txt",
+      "seam": "internal/cli/*_test.go (Go tests only)",
+      "depends_on": [],
+      "premise": "LIVE: procTestPollBudget has 17 refs in proc_lifecycle_test.go and 0 in procbuild_test.go/tunnel_test.go/surface_connect_test.go (grep at base ae4a15e3)."
+    },
+    {
+      "id": "QA-BUNKER-131",
+      "title": "internal/fsclient tests flake under concurrent full-suite load — load-model note + deterministic arm",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-QA-BUNKER-131",
+      "branch": "wt/QA-BUNKER-131",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-IASTjy5L/brief-QA-BUNKER-131.txt",
+      "seam": "internal/fsclient tests + docs/evidence/ (disjoint from row 1)",
+      "depends_on": [],
+      "premise": "LIVE per row evidence: standalone 41.8s ok vs in-suite ~59.9s fail; guard logs 20261207T015248 + 20261206T201010; judges ed9aceae/8b6a017c tier1-only FAIL."
+    }
+  ],
+  "path_reason": "Disjoint Go packages (internal/cli tests vs internal/fsclient tests+docs/evidence), no shared files, no depends_on edges. Every other ready row in the block rides the bunker-qa.sh seam, which is contended this tick (stale deployed copy + live battery).",
+  "worker_cmd_template": "cd <worktree> && hermes chat -q \"$(cat <brief>)\" -m morph-kimik31 --provider morph -s coding-hermes-worker --ignore-rules -Q --max-turns 1000 --run-budget 5400",
+  "merge_plan": "serial merge wt/* onto main, gates per merge (go build ./... && go vet ./... && go test -count=1 <touched pkgs>), zero-deletion count, push origin main, unpushed=0 verify; gitreins judges sequential in canonical repo after merges (lane free: DF-BUNKER-125 judge exited PASS 2bb9b25e)",
+  "board_track": [
+    "DF-BUNKER-125 close inherited from prev tick: judge PASS (2bb9b25e, graded ae4a15e3) -> boardctl bind --evidence-run-id 2bb9b25e --commit-hash ae4a15e3 -> complete + event",
+    "OPS-001 routing note (same misrouted class as OPS-002/003, verified: no gateway client in repo)",
+    "OPS-005 AC1 evidence event + carry-forward commit of prev tick's QA-BUNKER-105 gitreins completion stamp",
+    "OPS-010 AC4 evidence event (two consecutive ticks dispatched post marker-doctrine deletion)",
+    "OPS-007 direction (b) note + guard mandate folded into both worker briefs",
+    "OPS-012 redeploy-blocked note: 3 live bunker-qa.sh battery procs (scheduler-repo battery) — deploy deferred",
+    "CI observation: HEAD green (run 03:38:54Z), DF-BUNKER-125 battery in_progress (02:57:17Z, do-not-red dispatch), 01:19:16Z failure dispositioned by BUNKER-001 exact-head green 47734536943"
+  ]
+}

@@ -6668,8 +6668,9 @@ tasks:
     exists and records per-criterion verdicts including the 2026-12-07 Textfile test
     result with exit 0. FAILIF: any listed command exits non-zero, or the evidence
     file is absent.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T02:39:00.035919+00:00'
+  completed_at: '2026-12-07T03:33:49.147444+00:00'
 - id: DF-BUNKER-125
   title: cp/pull single-file proportional transfer budget replacing the flat 30s child
     kill
@@ -6701,3 +6702,36 @@ tasks:
     outside .hermes/scripts.'
   status: in_progress
   created_at: '2026-12-07T02:39:02.316322+00:00'
+- id: QA-BUNKER-55-R2
+  title: extend deadline-derived reap poll budgets to procbuild/tunnel/surface-connect
+    reap tests
+  criteria:
+  - 'PROOF at the graded tip: (a) no fixed ~5.5s reap/poll constant remains on the
+    reap paths of internal/cli/procbuild_test.go, internal/cli/tunnel_test.go and
+    internal/cli/surface_connect_test.go and each derives its reap wait from the test
+    deadline or a named proportional budget (procTestPollBudget-style per QA-BUNKER-55);
+    (b) go build ./... && go vet ./... && go test -count=1 ./internal/cli/ exits 0;
+    (c) TestCpCommand_SIGTERMReapsSCPChild, TestDeployCommand_SIGTERMReapsTarPipeChild,
+    TestTunnelCommand_SignalReapsSSHChild, TestTunnelCommand_SIGKILLReapsSSHChild
+    and TestSurfaceConnectCommand_SignalReapsSSHChild each PASS or SKIP with a named
+    reason. FAILIF: a fixed short constant poll remains on any reap path in the three
+    files, any of the five tests FAILs, the package suite exits non-zero, or a non-test
+    production file changed without a one-line justification in the row note.'
+  status: in_progress
+  created_at: '2026-12-07T03:52:42.952955+00:00'
+- id: QA-BUNKER-131
+  title: 'fsclient suite-load flake: load-model note + deterministic arm for the flaky
+    assertion'
+  criteria:
+  - 'PROOF at the graded tip: (a) docs/evidence/fsclient-load-flake.md exists and
+    names the flaky assertion, the load model (standalone ~41.8s ok vs in-suite ~59.9s
+    fail, guard logs guard-20261207T015248.178439Z.log + guard-20261206T201010.469403Z.log,
+    judge runs ed9aceae + 8b6a017c) and a repro recipe; (b) internal/fsclient carries
+    a determinism arm for that named assertion (retry-within-test, load-free fixture,
+    or a named load-isolation tag) that does not weaken the asserted behavior; (c)
+    go build ./... && go vet ./... && go test -count=1 -short ./internal/fsclient/
+    exits 0. FAILIF: the note is absent or lacks the named assertion or repro recipe,
+    no determinism arm is present for the named assertion, the fsclient suite exits
+    non-zero, or the fix is a bare sleep.'
+  status: in_progress
+  created_at: '2026-12-07T03:52:53.378530+00:00'
