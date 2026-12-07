@@ -6842,5 +6842,6 @@ tasks:
   - 'internal/hermes drain controller lands with tests: git grep -l ''drain'' -- cmd/bunkerd/main.go
     internal/hermes/ prints at least one path, go test ./internal/hermes/ -count=1
     exits 0, go build ./... exits 0'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T11:35:44.864588+00:00'
+  completed_at: '2026-12-07T15:58:28.662286+00:00'
