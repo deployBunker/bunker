@@ -572,8 +572,8 @@ func TestTunnelCommand_SignalReapsSSHChild(t *testing.T) {
 		}
 	})
 
-	sshPID = waitForPIDFile(t, sshPIDFile, 15*time.Second, cliLog)
-	grandchildPID = waitForPIDFile(t, grandchildPIDFile, 15*time.Second, cliLog)
+	sshPID = waitForPIDFile(t, sshPIDFile, procTestPollBudget(t), cliLog)
+	grandchildPID = waitForPIDFile(t, grandchildPIDFile, procTestPollBudget(t), cliLog)
 
 	// Premise: the fake ssh (and its grandchild) really are running, otherwise
 	// the assertions below would be vacuously true.
@@ -587,16 +587,20 @@ func TestTunnelCommand_SignalReapsSSHChild(t *testing.T) {
 		t.Fatalf("SIGTERM the CLI: %v", err)
 	}
 
+	// QA-BUNKER-55-R2: every reap wait below rides the test deadline via
+	// procTestPollBudget, not a fixed constant — a loaded host may legally
+	// stretch each step while the test still has most of its allowance left.
+	budget := procTestPollBudget(t)
 	waited := make(chan error, 1)
 	go func() { waited <- cli.Wait() }()
 	select {
 	case <-waited:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("the CLI did not exit within 10s of SIGTERM (log:\n%s)", readFileOr(cliLog))
+	case <-time.After(budget):
+		t.Fatalf("the CLI did not exit within %s of SIGTERM (log:\n%s)", budget, readFileOr(cliLog))
 	}
 
 	// The load-bearing assertion: nothing the CLI started may survive it.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(procTestPollBudget(t))
 	for _, child := range []struct {
 		name string
 		pid  int
@@ -727,8 +731,8 @@ func TestTunnelCommand_SIGKILLReapsSSHChild(t *testing.T) {
 		}
 	})
 
-	sshPID = waitForPIDFile(t, sshPIDFile, 15*time.Second, cliLog)
-	grandchildPID = waitForPIDFile(t, grandchildPIDFile, 15*time.Second, cliLog)
+	sshPID = waitForPIDFile(t, sshPIDFile, procTestPollBudget(t), cliLog)
+	grandchildPID = waitForPIDFile(t, grandchildPIDFile, procTestPollBudget(t), cliLog)
 
 	// Premise: the fake ssh (and its grandchild) really are running, otherwise
 	// the assertion below would be vacuously true.
@@ -744,18 +748,19 @@ func TestTunnelCommand_SIGKILLReapsSSHChild(t *testing.T) {
 		t.Fatalf("SIGKILL the CLI: %v", err)
 	}
 
+	budget := procTestPollBudget(t)
 	waited := make(chan error, 1)
 	go func() { waited <- cli.Wait() }()
 	select {
 	case <-waited:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("the CLI did not exit within 10s of SIGKILL (log:\n%s)", readFileOr(cliLog))
+	case <-time.After(budget):
+		t.Fatalf("the CLI did not exit within %s of SIGKILL (log:\n%s)", budget, readFileOr(cliLog))
 	}
 
 	// The load-bearing assertion: the ssh child — the process holding the
 	// docker-sock forward — must be gone even though the CLI had no chance to
 	// run a line of code after the signal.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(procTestPollBudget(t))
 	for {
 		if err := syscall.Kill(sshPID, 0); err != nil {
 			break // ESRCH: the parent-death backstop fired

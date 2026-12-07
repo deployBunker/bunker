@@ -883,8 +883,8 @@ wait
 		_ = os.Remove(localSock)
 	})
 
-	sshPID = waitForPIDFile(t, sshPIDFile, 15*time.Second, cliLog)
-	grandchildPID = waitForPIDFile(t, grandchildPIDFile, 15*time.Second, cliLog)
+	sshPID = waitForPIDFile(t, sshPIDFile, procTestPollBudget(t), cliLog)
+	grandchildPID = waitForPIDFile(t, grandchildPIDFile, procTestPollBudget(t), cliLog)
 
 	// Premise: the fake forwarder really is running and REALLY published the
 	// local socket (the READY line's evidence) — otherwise the signal below
@@ -894,7 +894,10 @@ wait
 			t.Fatalf("%s (pid %d) is not running before the signal: %v", name, pid, err)
 		}
 	}
-	deadline := time.Now().Add(15 * time.Second)
+	// QA-BUNKER-55-R2: the socket-publication wait rides the test deadline via
+	// procTestPollBudget, not a fixed constant — a loaded host may legally
+	// stretch the forwarder's startup while the test still has allowance left.
+	deadline := time.Now().Add(procTestPollBudget(t))
 	for {
 		if fi, err := os.Stat(localSock); err == nil && fi.Mode()&os.ModeSocket != 0 {
 			break
@@ -909,16 +912,17 @@ wait
 		t.Fatalf("SIGTERM the CLI: %v", err)
 	}
 
+	budget := procTestPollBudget(t)
 	waited := make(chan error, 1)
 	go func() { waited <- cli.Wait() }()
 	select {
 	case <-waited:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("the CLI did not exit within 10s of SIGTERM (log:\n%s)", readFileOr(cliLog))
+	case <-time.After(budget):
+		t.Fatalf("the CLI did not exit within %s of SIGTERM (log:\n%s)", budget, readFileOr(cliLog))
 	}
 
 	// The load-bearing assertion: nothing the CLI started may survive it.
-	gone := time.Now().Add(5 * time.Second)
+	gone := time.Now().Add(procTestPollBudget(t))
 	for _, child := range []struct {
 		name string
 		pid  int

@@ -464,10 +464,10 @@ func TestDeployCommand_SIGTERMReapsTarPipeChild(t *testing.T) {
 	if err := cli.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("SIGTERM the CLI: %v", err)
 	}
-	waitCLIExit(t, cli, 10*time.Second, h.cliLog)
+	waitCLIExit(t, cli, procTestPollBudget(t), h.cliLog)
 
-	waitForGone(t, "the tar-pipe ssh child", sshPID, 5*time.Second)
-	waitForGone(t, "the tar-pipe ssh grandchild", sshGrandchildPID, 5*time.Second)
+	waitForGone(t, "the tar-pipe ssh child", sshPID, procTestPollBudget(t))
+	waitForGone(t, "the tar-pipe ssh grandchild", sshGrandchildPID, procTestPollBudget(t))
 }
 
 // TestMountCommand_SIGINTReapsSSHFSAttempt is the GAP-084 acceptance test for
