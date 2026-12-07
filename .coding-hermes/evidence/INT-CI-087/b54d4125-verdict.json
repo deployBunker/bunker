@@ -1,0 +1,338 @@
+{
+  "task_id": "INT-CI-087",
+  "task_title": "Evidence closure: tier-2 poller self-match fixed upstream; three funded re-judges of INT-CI-086-V2 executed (2/3 PASS at d492f85d)",
+  "task_criteria": [
+    "Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are stored IN THIS REPO at .gitreins/history/2026-12-06/05966cb4/verdict.json, .gitreins/history/2026-12-06/235438a2/verdict.json and .gitreins/history/2026-12-06/864534bf/verdict.json (copied there from the detached judge worktree per the DF-085 worktree-judge recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49, and the third (864534bf) records a tier1 go_tests-only failure at an identical zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists in this tree and documents the /bin/sh -c wrapper self-match root cause, the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not the dir name), the -V verification-task pattern whose criteria forbid running the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. (3) The installed-build verification of that fix is recorded in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch, re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .gitreins/history/2026-12-06/58fc37cd/verdict.json independently grepped it at lines 976 and 2879. (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49, the runbook is absent, or row INT-CI-086-V2 is not complete."
+  ],
+  "passed": false,
+  "worktree": "/home/kara/deployBunker/bunker",
+  "branch": "main",
+  "commit": "1079afee44e58abd8452e4127d08a96291ed3f4b",
+  "pass_class": "degraded",
+  "tier2_skipped": false,
+  "working_tree_content_fingerprint": "99c21204dcdf006c2043ab4ccb6ce78e28bca0aa7e922df5b162c8b074c2d2c2",
+  "working_tree_dirty_path_count": 5,
+  "items": [
+    {
+      "criterion": "Evidence-closure task: this row requires NO code change and adds NO test... (1) three funded re-judge verdicts ... (2) runbook ... (3) installed-build verification ... (4) board row INT-CI-086-V2 complete ... FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d..., the runbook is absent, or row INT-CI-086-V2 is not complete.",
+      "status": "PASS",
+      "detail": "ARM 1: ls -la confirms all three files exist in this repo (.gitreins/history/2026-12-06/05966cb4/verdict.json 15802B, 235438a2/verdict.json 14326B, 864534bf/verdict.json 4923B). python3 json parse: 05966cb4 and 235438a2 each give task_id=INT-CI-086-V2, passed=True, commit=d492f85d89e9175ac4c98eec58a888c33fb96a49 (2 >= 'at least two'); 864534bf parses passed=False with tier1 go_tests-ONLY failure (lanes: go_build passed=true, go_lint passed=true, go_tests passed=false wall_seconds=416.223) and all three verdicts share working_tree_content_fingerprint 207f94b06e6c23f6663dee050df8595ce95a4e9470ab09bfbdbee0d48bb004bd (identical zero-product-diff tree); the box-load-25-32 / solo-'go test ./... -count=1' rc=0-in-4m27s disproof is recorded on .coding-hermes/board/tasks.jsonl row 1046 foreman_note ('run3 FAIL tier1 go_tests-only at 416s under box load 25-32 with ZERO product diff \u2014 disproven by solo go test ./... -count=1 rc=0 in 4m27s'). ARM 2: .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists (2064B) and contains the /bin/sh -c wrapper root cause ('pgrep -f excludes only its own PID, never its parent shell'), the exact-PID kill step ('Identify the wedged judge PID tree exactly... Kill the exact PIDs \u2014 never a blanket pattern kill'), 'ls -lt .gitreins/history/ date dirs are UTC-dated ... NOT the history dir name', the '<ROW>-V verification task whose criteria forbid running the suite (Do NOT run any test suite)', and upstream commits d8b50155 + faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. ARM 3: .coding-hermes/board/tasks.jsonl INT-CI-087 foreman_note states '/home/kara/.local/share/pipx/venvs/gitreins/lib/python3.14/site-packages/engine/evaluator.py contains neutralize_pgrep_selfmatch' and 'tick bunker-foreman-2026-12-03-10-47-42: re-verified live on the installed build'; .gitreins/history/2026-12-06/58fc37cd/verdict.json independently greps it ('found neutralize_pgrep_selfmatch at line 976 (def _neutralize_pgrep_selfmatch) and line 2879 (call site), grep -c = 2'). ARM 4: python3 json parse of .coding-hermes/board/tasks.jsonl line 1046 returns id=INT-CI-086-V2, status=complete, commit_hash=d492f85d89e9175ac4c98eec58a888c33fb96a49. No FAILIF condition met. No test suite was run, per the criterion's own prohibition; the only product-tree change is the INT-CI-087 row appended to .gitreins/tasks.yaml (git diff --stat: 3 files, 10 insertions, no code files). [resolution 0.26; .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md, verdict.json]",
+      "resolution_probability": 0.26,
+      "cited_path": ".coding-hermes/runbooks/gitreins-judge-wedge-recovery.md, verdict.json"
+    },
+    {
+      "criterion": "Derived: the appended .gitreins/tasks.yaml INT-CI-087 row is valid YAML that parses together with the whole file and cites the exact evidence paths and commit.",
+      "status": "PASS",
+      "detail": "python3 yaml.safe_load on .gitreins/tasks.yaml parses 524 tasks with no error; INT-CI-087 row found with 1 criterion whose text contains 05966cb4, 235438a2, 864534bf, 58fc37cd, gitreins-judge-wedge-recovery.md and d492f85d89e9175ac4c98eec58a888c33fb96a49 (all True).",
+      "derived": true
+    },
+    {
+      "criterion": "Derived: the change is evidence-only \u2014 no product code or test files were modified, matching the 'NO code change, NO test' requirement.",
+      "status": "PASS",
+      "detail": "git status --porcelain shows only M .coding-hermes/board/events.jsonl, M .coding-hermes/board/tasks.jsonl, M .gitreins/tasks.yaml plus untracked .coding-hermes/runbooks/ and .coding-hermes/waves/; git diff --stat: '3 files changed, 10 insertions(+)' with zero .go or test files touched.",
+      "derived": true
+    }
+  ],
+  "merge_recommendation": "needs_review",
+  "prescreen": {
+    "question": "For each numbered acceptance criterion of this task, is the repository's own code sufficient evidence that the criterion is satisfied?\n\n1. Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are stored IN THIS REPO at .gitreins/history/2026-12-06/05966cb4/verdict.json, .gitreins/history/2026-12-06/235438a2/verdict.json and .gitreins/history/2026-12-06/864534bf/verdict.json (copied there from the detached judge worktree per the DF-085 worktree-judge recipe); at le\u2026",
+    "band": "UNRESOLVED",
+    "probability": 0.26,
+    "missing_kind": "none",
+    "missing_kind_label": "nothing \u2014 the evidence already resolves it",
+    "evidence_quality": "the exact code path the question asks about is present",
+    "evidence_quality_position": 2,
+    "criteria": [
+      {
+        "criterion": "Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are stored IN THIS REPO at .gitreins/history/2026-12-06/05966cb4/verdict.json, .gitreins/history/2026-12-06/235438a2/verdict.json and .gitreins/history/2026-12-06/864534bf/verdict.json (copied there from the detached judge worktree per the DF-085 worktree-judge recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49, and the third (864534bf) records a tier1 go_tests-only failure at an identical zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists in this tree and documents the /bin/sh -c wrapper self-match root cause, the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not the dir name), the -V verification-task pattern whose criteria forbid running the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. (3) The installed-build verification of that fix is recorded in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch, re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .gitreins/history/2026-12-06/58fc37cd/verdict.json independently grepped it at lines 976 and 2879. (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49, the runbook is absent, or row INT-CI-086-V2 is not complete.",
+        "probability": 0.26,
+        "missing_kind": "none",
+        "evidence_quality": "the exact code path the question asks about is present",
+        "cited_path": ".coding-hermes/runbooks/gitreins-judge-wedge-recovery.md, verdict.json"
+      }
+    ],
+    "bundle_disclosure": "bundle clipped line-aligned: 17508 chars / 516 line(s) omitted (see the omission markers in the bundle); 2 candidate file(s) dropped for budget: probes/webdav-battery/client.go, docs/evidence/BFS-012-probes/write_shape_probe.py; state clipped to the worst-case wall: 52257 chars / 1692 line(s) omitted, 13038 tokens estimated (32831 at the densest measured rate); 7 manifest file(s) fell entirely outside the clipped state and are no longer claimed as evidence: internal/cli/run.go, docs/evidence/BFS-012-probes/estale_retry_experiment.py, cmd/bunker/args.go, internal/imagespec/proto.go, cmd/bunker/main.go",
+    "verdict": {
+      "question": "For each numbered acceptance criterion of this task, is the repository's own code sufficient evidence that the criterion is satisfied?\n\n1. Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are stored IN THIS REPO at .gitreins/history/2026-12-06/05966cb4/verdict.json, .gitreins/history/2026-12-06/235438a2/verdict.json and .gitreins/history/2026-12-06/864534bf/verdict.json (copied there from the detached judge worktree per the DF-085 worktree-judge recipe); at le\u2026",
+      "verdict": "UNRESOLVED",
+      "probability": 0.26,
+      "missing_kind": "none",
+      "missing_kind_probability": 0.38,
+      "evidence_quality": 2,
+      "evidence_quality_score": 1.74,
+      "evidence_quality_legend": {
+        "0": "the bundle only mentions the topic",
+        "1": "adjacent code: related, but not the code path the question asks about",
+        "2": "the exact code path the question asks about is present",
+        "3": "the exact code path is present together with its test"
+      },
+      "manifest": [
+        {
+          "file": "proto/bunker/v1/bunker.pb.go",
+          "provenance": "ast_exact",
+          "score": 1.0,
+          "bytes": 5526,
+          "truncated": false,
+          "source": "understand",
+          "lines": 141
+        },
+        {
+          "file": "scripts/test_qa_discover.py",
+          "provenance": "ast_exact",
+          "score": 1.0,
+          "bytes": 4814,
+          "truncated": false,
+          "source": "understand",
+          "lines": 106
+        },
+        {
+          "file": "internal/agent/run.go",
+          "provenance": "module_match",
+          "score": 0.95,
+          "bytes": 10146,
+          "truncated": false,
+          "source": "understand",
+          "lines": 221
+        },
+        {
+          "file": "docs/evidence/BFS-012-probes/conflict-arms.py",
+          "provenance": "ast_exact",
+          "score": 1.0,
+          "bytes": 12020,
+          "truncated": false,
+          "source": "understand",
+          "lines": 198
+        },
+        {
+          "file": "cmd/bunker/main_test.go",
+          "provenance": "module_match",
+          "score": 0.95,
+          "bytes": 7886,
+          "truncated": false,
+          "source": "understand",
+          "lines": 205
+        },
+        {
+          "file": "scripts/fm506-set-criteria.py",
+          "provenance": "ast_exact",
+          "score": 1.0,
+          "bytes": 3126,
+          "truncated": false,
+          "source": "understand",
+          "lines": 58
+        },
+        {
+          "file": "probes/webdav-battery/main.go",
+          "provenance": "ast_exact",
+          "score": 1.0,
+          "bytes": 4613,
+          "truncated": true,
+          "source": "understand",
+          "lines": 143
+        }
+      ],
+      "model": "typesafe/jev-1.13-20260917",
+      "request_id": "gen-dec-1796601379-kvcDp1OJn2hMdXeRyZ2B",
+      "provider": "TypeSafe",
+      "tokens_estimated": 13038,
+      "input_tokens": 13902,
+      "output_tokens": 96,
+      "cost_usd": 0.000583884,
+      "clipped": true,
+      "clip_disclosure": "bundle clipped line-aligned: 17508 chars / 516 line(s) omitted (see the omission markers in the bundle); 2 candidate file(s) dropped for budget: probes/webdav-battery/client.go, docs/evidence/BFS-012-probes/write_shape_probe.py; state clipped to the worst-case wall: 52257 chars / 1692 line(s) omitted, 13038 tokens estimated (32831 at the densest measured rate); 7 manifest file(s) fell entirely outside the clipped state and are no longer claimed as evidence: internal/cli/run.go, docs/evidence/BFS-012-probes/estale_retry_experiment.py, cmd/bunker/args.go, internal/imagespec/proto.go, cmd/bunker/main.go",
+      "chars_dropped": 69765,
+      "lines_dropped": 2208,
+      "dropped_files": [
+        "probes/webdav-battery/client.go",
+        "docs/evidence/BFS-012-probes/write_shape_probe.py"
+      ],
+      "budget_exhausted": true,
+      "seeds": [
+        {
+          "file": "proto/bunker/v1/bunker.pb.go",
+          "score": 0.0284,
+          "symbols": []
+        },
+        {
+          "file": "scripts/test_qa_discover.py",
+          "score": 0.0252,
+          "symbols": [
+            "test"
+          ]
+        },
+        {
+          "file": "probes/webdav-battery/report.go",
+          "score": 0.023,
+          "symbols": []
+        },
+        {
+          "file": "docs/evidence/BFS-012-probes/mkfixture.py",
+          "score": 0.0216,
+          "symbols": [
+            "evidence"
+          ]
+        },
+        {
+          "file": "internal/fsclient/state.go",
+          "score": 0.0215,
+          "symbols": []
+        },
+        {
+          "file": "internal/agent/manager_destroy.go",
+          "score": 0.0207,
+          "symbols": []
+        },
+        {
+          "file": "internal/cli/tls_refusal.go",
+          "score": 0.0207,
+          "symbols": []
+        },
+        {
+          "file": "internal/registry/registry.go",
+          "score": 0.0204,
+          "symbols": []
+        },
+        {
+          "file": "internal/cli/mount_iouring.go",
+          "score": 0.0199,
+          "symbols": []
+        },
+        {
+          "file": "internal/server/streaming_envelope.go",
+          "score": 0.0193,
+          "symbols": []
+        },
+        {
+          "file": "internal/fsclient/hotrefresh.go",
+          "score": 0.0186,
+          "symbols": []
+        },
+        {
+          "file": "internal/hostsetup/hostsetup.go",
+          "score": 0.0185,
+          "symbols": []
+        }
+      ],
+      "dependency_paths": {},
+      "named_paths_missing": [],
+      "abstain_reason": null,
+      "abstain_detail": null,
+      "abstain_action": null,
+      "attempts": [
+        "candidate 1/6: ok"
+      ],
+      "exit_code": 1,
+      "notes": [
+        "state clipped to the worst-case wall: 52257 chars / 1692 line(s) omitted, 13038 tokens estimated (32831 at the densest measured rate)",
+        "7 manifest file(s) fell entirely outside the clipped state and are no longer claimed as evidence: internal/cli/run.go, docs/evidence/BFS-012-probes/estale_retry_experiment.py, cmd/bunker/args.go, internal/imagespec/proto.go, cmd/bunker/main.go",
+        "bundle clipped line-aligned: 17508 chars / 516 line(s) omitted (see the omission markers in the bundle); 2 candidate file(s) dropped for budget: probes/webdav-battery/client.go, docs/evidence/BFS-012-probes/write_shape_probe.py; state clipped to the worst-case wall: 52257 chars / 1692 line(s) omitted, 13038 tokens estimated (32831 at the densest measured rate); 7 manifest file(s) fell entirely outside the clipped state and are no longer claimed as evidence: internal/cli/run.go, docs/evidence/BFS-012-probes/estale_retry_experiment.py, cmd/bunker/args.go, internal/imagespec/proto.go, cmd/bunker/main.go",
+        "token check: estimated=13038 reported=13902 chars=45634 chars/token=3.28",
+        "safety bound: 32831 tokens at the densest measured rate (1.39 chars/token) vs the 28000 ceiling"
+      ]
+    },
+    "abstained": false,
+    "abstain_reason": null
+  },
+  "context_stats": {
+    "diff_source": "working-tree",
+    "diff_bytes": 2644,
+    "prompt_bytes": 16630
+  },
+  "provenance": {
+    "model": "glm-5.3-flash",
+    "base_url_source": "GITREINS_LLM_BASE_URL",
+    "api_key_source": "GITREINS_LLM_API_KEY"
+  },
+  "review": {
+    "reviewer_email": "totalwindupflightsystems@gmail.com",
+    "reviewer_name": "totalwindupflightsystems",
+    "commit_author_email": "totalwindupflightsystems@gmail.com",
+    "commit_author_name": "totalwindupflightsystems",
+    "self_review": true,
+    "findings": [],
+    "summary": "",
+    "error": "unparseable reviewer reply: no parseable JSON object in reply: ''",
+    "raw_reply": "",
+    "retry": {
+      "count": 1,
+      "raw_reply": "",
+      "reduced_input": true,
+      "input": "reduced"
+    },
+    "review_state": {
+      "emitted": [],
+      "carried": [],
+      "summary": {
+        "new": 0,
+        "carried": 0,
+        "resolved": 71
+      }
+    }
+  },
+  "tier1": {
+    "passed": true,
+    "any_failed": false,
+    "summary": "  \u2713 secrets \u2014 clean (gitleaks + builtin cross-check; scope: working-tree); scanners: nice=nice -n 10\n  \u2713 go_build \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_lint \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_tests \u2014 passed",
+    "source": "guards",
+    "lanes": {
+      "go_build": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 2.094
+      },
+      "go_lint": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 16.571
+      },
+      "go_tests": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 164.467
+      },
+      "secrets": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 16.242
+      }
+    },
+    "total_wall_seconds": 199.374
+  },
+  "review_scope": "repo-read",
+  "criterion_source": "task+derived",
+  "summary": "Judge Result: INT-CI-087\n\nReview scope: repo-read (whole worktree; criteria source: task+derived)\n\nTier 2 (Agentic Evaluator): COMPLETE\n  \u2713 Evidence-closure task: this row requires NO code change and adds NO test... (1) three funded re-judge verdicts ... (2) runbook ... (3) installed-build verification ... (4) board row INT-CI-086-V2 complete ... FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d..., the runbook is absent, or row INT-CI-086-V2 is not complete.: ARM 1: ls -la confirms all three files exist in this repo (.gitreins/history/2026-12-06/05966cb4/verdict.json 15802B, 235438a2/verdict.json 14326B, 864534bf/verdict.json 4923B). python3 json parse: 05966cb4 and 235438a2 each give task_id=INT-CI-086-V2, passed=True, commit=d492f85d89e9175ac4c98eec58a888c33fb96a49 (2 >= 'at least two'); 864534bf parses passed=False with tier1 go_tests-ONLY failure (lanes: go_build passed=true, go_lint passed=true, go_tests passed=false wall_seconds=416.223) and all three verdicts share working_tree_content_fingerprint 207f94b06e6c23f6663dee050df8595ce95a4e9470ab09bfbdbee0d48bb004bd (identical zero-product-diff tree); the box-load-25-32 / solo-'go test ./... -count=1' rc=0-in-4m27s disproof is recorded on .coding-hermes/board/tasks.jsonl row 1046 foreman_note ('run3 FAIL tier1 go_tests-only at 416s under box load 25-32 with ZERO product diff \u2014 disproven by solo go test ./... -count=1 rc=0 in 4m27s'). ARM 2: .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists (2064B) and contains the /bin/sh -c wrapper root cause ('pgrep -f excludes only its own PID, never its parent shell'), the exact-PID kill step ('Identify the wedged judge PID tree exactly... Kill the exact PIDs \u2014 never a blanket pattern kill'), 'ls -lt .gitreins/history/ date dirs are UTC-dated ... NOT the history dir name', the '<ROW>-V verification task whose criteria forbid running the suite (Do NOT run any test suite)', and upstream commits d8b50155 + faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. ARM 3: .coding-hermes/board/tasks.jsonl INT-CI-087 foreman_note states '/home/kara/.local/share/pipx/venvs/gitreins/lib/python3.14/site-packages/engine/evaluator.py contains neutralize_pgrep_selfmatch' and 'tick bunker-foreman-2026-12-03-10-47-42: re-verified live on the installed build'; .gitreins/history/2026-12-06/58fc37cd/verdict.json independently greps it ('found neutralize_pgrep_selfmatch at line 976 (def _neutralize_pgrep_selfmatch) and line 2879 (call site), grep -c = 2'). ARM 4: python3 json parse of .coding-hermes/board/tasks.jsonl line 1046 returns id=INT-CI-086-V2, status=complete, commit_hash=d492f85d89e9175ac4c98eec58a888c33fb96a49. No FAILIF condition met. No test suite was run, per the criterion's own prohibition; the only product-tree change is the INT-CI-087 row appended to .gitreins/tasks.yaml (git diff --stat: 3 files, 10 insertions, no code files). [resolution 0.26; .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md, verdict.json]\n  \u2713 Derived: the appended .gitreins/tasks.yaml INT-CI-087 row is valid YAML that parses together with the whole file and cites the exact evidence paths and commit.: python3 yaml.safe_load on .gitreins/tasks.yaml parses 524 tasks with no error; INT-CI-087 row found with 1 criterion whose text contains 05966cb4, 235438a2, 864534bf, 58fc37cd, gitreins-judge-wedge-recovery.md and d492f85d89e9175ac4c98eec58a888c33fb96a49 (all True).\n  \u2713 Derived: the change is evidence-only \u2014 no product code or test files were modified, matching the 'NO code change, NO test' requirement.: git status --porcelain shows only M .coding-hermes/board/events.jsonl, M .coding-hermes/board/tasks.jsonl, M .gitreins/tasks.yaml plus untracked .coding-hermes/runbooks/ and .coding-hermes/waves/; git diff --stat: '3 files changed, 10 insertions(+)' with zero .go or test files touched.\n\nOverall: FAIL \u2717",
+  "evaluated_at": "2026-12-07T00:06:33.993580",
+  "version": "0.23.0",
+  "supersedes": null,
+  "superseded_by": null,
+  "evidence": {
+    "collected_at": "2026-12-07T00:06:34.350979+00:00",
+    "items": [
+      {
+        "name": "patch",
+        "label": "Landed commit patch",
+        "file": "commit.patch",
+        "bytes": 173900,
+        "truncated": false,
+        "source": "git show 1079afee44e5"
+      },
+      {
+        "name": "worktree",
+        "label": "Working-tree diff (graded)",
+        "file": "worktree.patch",
+        "bytes": 11022,
+        "truncated": false,
+        "source": "git diff HEAD (working tree)"
+      }
+    ],
+    "task_id": "INT-CI-087"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "tick": "bunker-foreman-2026-12-06-22-49-17",
+  "block": "INT-CI resume + clause-17 fill",
+  "mode": "serial-foreman-direct",
+  "reason": "block has exactly 1 ready row (INT-CI-087); wave requires >=2 mutually independent ready rows. Row shape is -V evidence-closure (premise satisfied by landed upstream evaluator fix neutralize_pgrep_selfmatch; remaining arms are read-only judge evidence), which the lane skill prescribes foreman-direct with full GitReins lifecycle.",
+  "slots_available": 6,
+  "wave_budget": 12,
+  "ci_observation": {"repo": "deployBunker/bunker", "runs_checked": 3, "conclusions": ["success", "success", "success"], "note": "observed-only, read-only gh run list at tick start"},
+  "rows": [
+    {
+      "task": "INT-CI-087",
+      "kind": "evidence-closure (-V pattern)",
+      "rejudge_task": "INT-CI-086-V2",
+      "judge_worktree": "/home/kara/worktrees/bunker-INT-CI-087-V2judge",
+      "judge_base": "d492f85d89e9175ac4c98eec58a888c33fb96a49",
+      "judges_planned": 3,
+      "sequential": true,
+      "recovery_link": ".coding-hermes/runbooks/gitreins-judge-wedge-recovery.md",
+      "worker_dispatched": false,
+      "worker_model_configured": "morph-kimik31",
+      "worker_provider_configured": "morph"
+    }
+  ],
+  "manifest_written_before_judges": true
+}

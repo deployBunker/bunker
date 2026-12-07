@@ -1,0 +1,99 @@
+{
+  "task_id": "INT-CI-086-V2",
+  "task_title": "Tree-true evidence re-judge of the INT-CI-086 rootless-installer immutable-pin fix at d492f85d (read-only arms, no suite runs)",
+  "task_criteria": [
+    "Read-only evidence closure at this checkout's graded tip d492f85d89e9175ac4c98eec58a888c33fb96a49 (the rootless-installer immutable-pin fix). Do NOT run any test suite; every arm is a grep or git fact. (1) internal/agent/rootless.go pins const rootlessInstallURL to the immutable https://raw.githubusercontent.com/docker/docker-install/ada7a567e59b3935bd601bb21e422da50e80e376/rootless-install.sh and no fetch path uses the mutable get.docker.com/rootless URL. (2) internal/supplychain/manifest.json artifact rootless-installer-template pins the same ada7a567e59b3935bd601bb21e422da50e80e376 commit URL with sha256 cfee984e1a9e5e337a692af12c543889f126e9b88b4d2f90445e10bc4255583b (the measured digest of the bytes at that pinned commit), and artifact rootless-installer pins the final rendered digest 9f227ab1eefb3e4df6b0f26345da8b2149fded68e4afc8a4e450f2f063c8bebc with a note that it matches the testdata fixture. (3) internal/agent/rootless_pin_test.go contains the negative control TestDownloadRootlessInstaller_RejectsBytesThatDoNotMatchThePin asserting supplychain.ErrChecksumMismatch, the positive control TestDownloadRootlessInstaller_AcceptsBytesMatchingThePin, and TestRootlessInstallerPinMatchesThePinnedBytes asserting the manifest digest equals the captured fixture hash. (4) internal/supplychain/supplychain_test.go contains TestVerifyChecksumPath_Table covering pinned-bytes-pass, one-byte-changed-mismatch, truncated-payload-mismatch and empty-payload-mismatch rows. (5) commit d492f85d89e9175ac4c98eec58a888c33fb96a49 is an ancestor of branch main in this repository. FAILIF any quoted constant, URL, digest or test name is absent from the tree at the graded tip, or the ancestry check fails."
+  ],
+  "passed": false,
+  "worktree": "/home/kara/worktrees/bunker-INT-CI-087-V2judge",
+  "branch": "",
+  "commit": "d492f85d89e9175ac4c98eec58a888c33fb96a49",
+  "pass_class": "tier1-only",
+  "tier2_skipped": true,
+  "working_tree_content_fingerprint": "207f94b06e6c23f6663dee050df8595ce95a4e9470ab09bfbdbee0d48bb004bd",
+  "working_tree_dirty_path_count": 3,
+  "items": [],
+  "review": {
+    "reviewer_email": "totalwindupflightsystems@gmail.com",
+    "reviewer_name": "totalwindupflightsystems",
+    "commit_author_email": "totalwindupflightsystems@gmail.com",
+    "commit_author_name": "totalwindupflightsystems",
+    "self_review": true,
+    "findings": [],
+    "summary": "The diff only appends a schema-consistent INT-CI-086-V2 task record to .gitreins/tasks.yaml (id/title/criteria/status/created_at, valid plain-scalar YAML, no code changes), and the files, digests, and commit it references are outside this diff so no defect can be evidenced.",
+    "review_state": {
+      "emitted": [],
+      "carried": [],
+      "summary": {
+        "new": 0,
+        "carried": 0,
+        "resolved": 0
+      }
+    }
+  },
+  "tier1": {
+    "passed": false,
+    "any_failed": true,
+    "summary": "  \u2713 secrets \u2014 clean (gitleaks + builtin cross-check; scope: working-tree); scanners: nice=nice -n 10\n  \u2713 go_build \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_lint \u2014 ok; scanners: nice=nice -n 10\n  \u2717 go_tests \u2014 FAIL",
+    "source": "guards",
+    "lanes": {
+      "go_build": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 3.11
+      },
+      "go_lint": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 24.112
+      },
+      "go_tests": {
+        "passed": false,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 416.223
+      },
+      "secrets": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 3.557
+      }
+    },
+    "total_wall_seconds": 447.002
+  },
+  "review_scope": "repo-read",
+  "summary": "Judge Result: INT-CI-086-V2\n\nReview scope: repo-read (whole worktree)\n\nOverall: FAIL \u2717",
+  "evaluated_at": "2026-12-06T23:28:54.005318",
+  "version": "0.23.0",
+  "supersedes": null,
+  "superseded_by": null,
+  "evidence": {
+    "collected_at": "2026-12-06T23:28:54.037917+00:00",
+    "items": [
+      {
+        "name": "patch",
+        "label": "Landed commit patch",
+        "file": "commit.patch",
+        "bytes": 37650,
+        "truncated": false,
+        "source": "git show d492f85d89e9"
+      },
+      {
+        "name": "worktree",
+        "label": "Working-tree diff (graded)",
+        "file": "worktree.patch",
+        "bytes": 2349,
+        "truncated": false,
+        "source": "git diff HEAD (working tree)"
+      }
+    ],
+    "task_id": "INT-CI-086-V2"
+  }
+}

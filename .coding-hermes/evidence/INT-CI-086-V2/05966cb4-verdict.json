@@ -1,0 +1,130 @@
+{
+  "task_id": "INT-CI-086-V2",
+  "task_title": "Tree-true evidence re-judge of the INT-CI-086 rootless-installer immutable-pin fix at d492f85d (read-only arms, no suite runs)",
+  "task_criteria": [
+    "Read-only evidence closure at this checkout's graded tip d492f85d89e9175ac4c98eec58a888c33fb96a49 (the rootless-installer immutable-pin fix). Do NOT run any test suite; every arm is a grep or git fact. (1) internal/agent/rootless.go pins const rootlessInstallURL to the immutable https://raw.githubusercontent.com/docker/docker-install/ada7a567e59b3935bd601bb21e422da50e80e376/rootless-install.sh and no fetch path uses the mutable get.docker.com/rootless URL. (2) internal/supplychain/manifest.json artifact rootless-installer-template pins the same ada7a567e59b3935bd601bb21e422da50e80e376 commit URL with sha256 cfee984e1a9e5e337a692af12c543889f126e9b88b4d2f90445e10bc4255583b (the measured digest of the bytes at that pinned commit), and artifact rootless-installer pins the final rendered digest 9f227ab1eefb3e4df6b0f26345da8b2149fded68e4afc8a4e450f2f063c8bebc with a note that it matches the testdata fixture. (3) internal/agent/rootless_pin_test.go contains the negative control TestDownloadRootlessInstaller_RejectsBytesThatDoNotMatchThePin asserting supplychain.ErrChecksumMismatch, the positive control TestDownloadRootlessInstaller_AcceptsBytesMatchingThePin, and TestRootlessInstallerPinMatchesThePinnedBytes asserting the manifest digest equals the captured fixture hash. (4) internal/supplychain/supplychain_test.go contains TestVerifyChecksumPath_Table covering pinned-bytes-pass, one-byte-changed-mismatch, truncated-payload-mismatch and empty-payload-mismatch rows. (5) commit d492f85d89e9175ac4c98eec58a888c33fb96a49 is an ancestor of branch main in this repository. FAILIF any quoted constant, URL, digest or test name is absent from the tree at the graded tip, or the ancestry check fails."
+  ],
+  "passed": true,
+  "worktree": "/home/kara/worktrees/bunker-INT-CI-087-V2judge",
+  "branch": "",
+  "commit": "d492f85d89e9175ac4c98eec58a888c33fb96a49",
+  "pass_class": "judged",
+  "tier2_skipped": false,
+  "working_tree_content_fingerprint": "207f94b06e6c23f6663dee050df8595ce95a4e9470ab09bfbdbee0d48bb004bd",
+  "working_tree_dirty_path_count": 3,
+  "items": [
+    {
+      "criterion": "Read-only evidence closure at this checkout's graded tip d492f85d89e9175ac4c98eec58a888c33fb96a49 (the rootless-installer immutable-pin fix). Do NOT run any test suite; every arm is a grep or git fact. (1) internal/agent/rootless.go pins const rootlessInstallURL to the immutable https://raw.githubusercontent.com/docker/docker-install/ada7a567e59b3935bd601bb21e422da50e80e376/rootless-install.sh and no fetch path uses the mutable get.docker.com/rootless URL. (2) internal/supplychain/manifest.json artifact rootless-installer-template pins the same ada7a567e59b3935bd601bb21e422da50e80e376 commit URL with sha256 cfee984e1a9e5e337a692af12c543889f126e9b88b4d2f90445e10bc4255583b (the measured digest of the bytes at that pinned commit), and artifact rootless-installer pins the final rendered digest 9f227ab1eefb3e4df6b0f26345da8b2149fded68e4afc8a4e450f2f063c8bebc with a note that it matches the testdata fixture. (3) internal/agent/rootless_pin_test.go contains the negative control TestDownloadRootlessInstaller_RejectsBytesThatDoNotMatchThePin asserting supplychain.ErrChecksumMismatch, the positive control TestDownloadRootlessInstaller_AcceptsBytesMatchingThePin, and TestRootlessInstallerPinMatchesThePinnedBytes asserting the manifest digest equals the captured fixture hash. (4) internal/supplychain/supplychain_test.go contains TestVerifyChecksumPath_Table covering pinned-bytes-pass, one-byte-changed-mismatch, truncated-payload-mismatch and empty-payload-mismatch rows. (5) commit d492f85d89e9175ac4c98eec58a888c33fb96a49 is an ancestor of branch main in this repository. FAILIF any quoted constant, URL, digest or test name is absent from the tree at the graded tip, or the ancestry check fails.",
+      "status": "PASS",
+      "detail": "All five arms verified by grep/git only, no suite run. (1) internal/agent/rootless.go:25 `const rootlessInstallURL = \"https://raw.githubusercontent.com/docker/docker-install/ada7a567e59b3935bd601bb21e422da50e80e376/rootless-install.sh\"`; the sole fetch is rootless.go:280 `curl -fsSL -o <templatePath> rootlessInstallURL`; repo-wide grep for get.docker.com/rootless in non-test .go/.json/.sh hits only prose comments (rootless_prereqs.go:9, supplychain.go:8) and the upstream doc header vendored inside the testdata fixture scripts (testdata/rootless-installer-{live,template}.sh:9) \u2014 no executable fetch path uses the mutable URL. (2) internal/supplychain/manifest.json artifact rootless-installer-template: variants[0].url is the ada7a567e59b3935bd601bb21e422da50e80e376 commit URL with sha256 cfee984e1a9e5e337a692af12c543889f126e9b88b4d2f90445e10bc4255583b; artifact rootless-installer: variants[0].sha256 9f227ab1eefb3e4df6b0f26345da8b2149fded68e4afc8a4e450f2f063c8bebc and the template note (manifest.json:19) ends \"...matches the testdata fixture.\" Corroboration: `sha256sum internal/agent/testdata/rootless-installer-template.sh` = cfee984e... and `sha256sum internal/agent/testdata/rootless-installer-live.sh` = 9f227ab1... \u2014 the manifest digests equal the measured fixture bytes. (3) rootless_pin_test.go:109 negative control with errors.Is(err, supplychain.ErrChecksumMismatch) at :121-122 (plus *MismatchError, artifact name, actual-digest and no-file-left assertions); :262 positive control; :288 TestRootlessInstallerPinMatchesThePinnedBytes compares supplychain.ArtifactDigest(ArtifactRootlessInstaller, ArchAny) against the sha256 of readPinnedInstallerFixture and against const pinnedLiveFixtureSHA256 = \"9f227ab1...\" (:394). (4) supplychain_test.go:59 TestVerifyChecksumPath_Table rows: \"valid: exact pinned bytes in memory\" (no wantErr), \"mismatch: one byte changed\" (tampered[last-2]='X'), \"mismatch: truncated payload\" (payload[:len-1]) and \"mismatch: empty payload\" (data nil) \u2014 each mismatch row sets wantErr ErrChecksumMismatch; the table additionally covers two ErrNotPinned rows and runs every row through both VerifyBytesWith and VerifyFileWith. (5) `git merge-base --is-ancestor d492f85d89e9175ac4c98eec58a888c33fb96a49 main` returned ANCESTOR_OF_MAIN=YES and `git branch --contains` lists main; HEAD is detached at exactly d492f85d89e9175ac4c98eec58a888c33fb96a49 (git rev-parse)."
+    }
+  ],
+  "failure_modes": [
+    {
+      "what": "The manifest digests are verified only against checked-in testdata fixture bytes (self-referential closure); nothing in the tree proves the pinned ada7a567... upstream commit still serves bytes hashing to cfee984e... \u2014 upstream drift or commit withdrawal would pass this read-only check.",
+      "where": "internal/supplychain/manifest.json (rootless-installer-template variant sha256)",
+      "trigger": "docker/docker-install rewrites history or deletes the pinned commit; the next live fetch fails the production checksum gate at download time",
+      "detected_by": "",
+      "covered_in_this_pr": false
+    }
+  ],
+  "not_reviewed": {
+    "reason": "Full coverage of the graded arms \u2014 every quoted constant, URL, digest and test name was grepped/read at the graded tip and the ancestry fact was established with git. The only surface deliberately not exercised is test execution, which the task itself forbids ('Do NOT run any test suite'), so no claim about runtime test outcomes is made.",
+    "areas": []
+  },
+  "merge_recommendation": "no_concerns_found",
+  "context_stats": {
+    "diff_source": "working-tree",
+    "diff_bytes": 2348,
+    "prompt_bytes": 14328
+  },
+  "provenance": {
+    "model": "glm-5.3-flash",
+    "base_url_source": "GITREINS_LLM_BASE_URL",
+    "api_key_source": "GITREINS_LLM_API_KEY"
+  },
+  "review": {
+    "reviewer_email": "totalwindupflightsystems@gmail.com",
+    "reviewer_name": "totalwindupflightsystems",
+    "commit_author_email": "totalwindupflightsystems@gmail.com",
+    "commit_author_name": "totalwindupflightsystems",
+    "self_review": true,
+    "findings": [],
+    "summary": "The diff is a purely additive tasks.yaml entry registering the INT-CI-086-V2 read-only re-judge task with valid YAML structure consistent with the surrounding entries; it contains no code, wiring, or test changes, and no defect can be evidenced from the diff alone.",
+    "review_state": {
+      "emitted": [],
+      "carried": [],
+      "summary": {
+        "new": 0,
+        "carried": 0,
+        "resolved": 0
+      }
+    }
+  },
+  "tier1": {
+    "passed": true,
+    "any_failed": false,
+    "summary": "  \u2713 secrets \u2014 clean (gitleaks + builtin cross-check; scope: working-tree); scanners: nice=nice -n 10\n  \u2713 go_build \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_lint \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_tests \u2014 passed",
+    "source": "guards",
+    "lanes": {
+      "go_build": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 4.027
+      },
+      "go_lint": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 28.586
+      },
+      "go_tests": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 400.46
+      },
+      "secrets": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 4.013
+      }
+    },
+    "total_wall_seconds": 437.086
+  },
+  "review_scope": "repo-read",
+  "criterion_source": "task",
+  "summary": "Judge Result: INT-CI-086-V2\n\nReview scope: repo-read (whole worktree; criteria source: task)\n\nTier 2 (Agentic Evaluator): COMPLETE\n  \u2713 Read-only evidence closure at this checkout's graded tip d492f85d89e9175ac4c98eec58a888c33fb96a49 (the rootless-installer immutable-pin fix). Do NOT run any test suite; every arm is a grep or git fact. (1) internal/agent/rootless.go pins const rootlessInstallURL to the immutable https://raw.githubusercontent.com/docker/docker-install/ada7a567e59b3935bd601bb21e422da50e80e376/rootless-install.sh and no fetch path uses the mutable get.docker.com/rootless URL. (2) internal/supplychain/manifest.json artifact rootless-installer-template pins the same ada7a567e59b3935bd601bb21e422da50e80e376 commit URL with sha256 cfee984e1a9e5e337a692af12c543889f126e9b88b4d2f90445e10bc4255583b (the measured digest of the bytes at that pinned commit), and artifact rootless-installer pins the final rendered digest 9f227ab1eefb3e4df6b0f26345da8b2149fded68e4afc8a4e450f2f063c8bebc with a note that it matches the testdata fixture. (3) internal/agent/rootless_pin_test.go contains the negative control TestDownloadRootlessInstaller_RejectsBytesThatDoNotMatchThePin asserting supplychain.ErrChecksumMismatch, the positive control TestDownloadRootlessInstaller_AcceptsBytesMatchingThePin, and TestRootlessInstallerPinMatchesThePinnedBytes asserting the manifest digest equals the captured fixture hash. (4) internal/supplychain/supplychain_test.go contains TestVerifyChecksumPath_Table covering pinned-bytes-pass, one-byte-changed-mismatch, truncated-payload-mismatch and empty-payload-mismatch rows. (5) commit d492f85d89e9175ac4c98eec58a888c33fb96a49 is an ancestor of branch main in this repository. FAILIF any quoted constant, URL, digest or test name is absent from the tree at the graded tip, or the ancestry check fails.: All five arms verified by grep/git only, no suite run. (1) internal/agent/rootless.go:25 `const rootlessInstallURL = \"https://raw.githubusercontent.com/docker/docker-install/ada7a567e59b3935bd601bb21e422da50e80e376/rootless-install.sh\"`; the sole fetch is rootless.go:280 `curl -fsSL -o <templatePath> rootlessInstallURL`; repo-wide grep for get.docker.com/rootless in non-test .go/.json/.sh hits only prose comments (rootless_prereqs.go:9, supplychain.go:8) and the upstream doc header vendored inside the testdata fixture scripts (testdata/rootless-installer-{live,template}.sh:9) \u2014 no executable fetch path uses the mutable URL. (2) internal/supplychain/manifest.json artifact rootless-installer-template: variants[0].url is the ada7a567e59b3935bd601bb21e422da50e80e376 commit URL with sha256 cfee984e1a9e5e337a692af12c543889f126e9b88b4d2f90445e10bc4255583b; artifact rootless-installer: variants[0].sha256 9f227ab1eefb3e4df6b0f26345da8b2149fded68e4afc8a4e450f2f063c8bebc and the template note (manifest.json:19) ends \"...matches the testdata fixture.\" Corroboration: `sha256sum internal/agent/testdata/rootless-installer-template.sh` = cfee984e... and `sha256sum internal/agent/testdata/rootless-installer-live.sh` = 9f227ab1... \u2014 the manifest digests equal the measured fixture bytes. (3) rootless_pin_test.go:109 negative control with errors.Is(err, supplychain.ErrChecksumMismatch) at :121-122 (plus *MismatchError, artifact name, actual-digest and no-file-left assertions); :262 positive control; :288 TestRootlessInstallerPinMatchesThePinnedBytes compares supplychain.ArtifactDigest(ArtifactRootlessInstaller, ArchAny) against the sha256 of readPinnedInstallerFixture and against const pinnedLiveFixtureSHA256 = \"9f227ab1...\" (:394). (4) supplychain_test.go:59 TestVerifyChecksumPath_Table rows: \"valid: exact pinned bytes in memory\" (no wantErr), \"mismatch: one byte changed\" (tampered[last-2]='X'), \"mismatch: truncated payload\" (payload[:len-1]) and \"mismatch: empty payload\" (data nil) \u2014 each mismatch row sets wantErr ErrChecksumMismatch; the table additionally covers two ErrNotPinned rows and runs every row through both VerifyBytesWith and VerifyFileWith. (5) `git merge-base --is-ancestor d492f85d89e9175ac4c98eec58a888c33fb96a49 main` returned ANCESTOR_OF_MAIN=YES and `git branch --contains` lists main; HEAD is detached at exactly d492f85d89e9175ac4c98eec58a888c33fb96a49 (git rev-parse).\n\nFailure modes (what can still go wrong):\n  \u2014 The manifest digests are verified only against checked-in testdata fixture bytes (self-referential closure); nothing in the tree proves the pinned ada7a567... upstream commit still serves bytes hashing to cfee984e... \u2014 upstream drift or commit withdrawal would pass this read-only check. (at internal/supplychain/manifest.json (rootless-installer-template variant sha256)); trigger: docker/docker-install rewrites history or deletes the pinned commit; the next live fetch fails the production checksum gate at download time; detected by: nothing \u2014 uncovered; NOT covered in this PR\n\nNot reviewed (coverage honesty):\n  basis: Full coverage of the graded arms \u2014 every quoted constant, URL, digest and test name was grepped/read at the graded tip and the ancestry fact was established with git. The only surface deliberately not exercised is test execution, which the task itself forbids ('Do NOT run any test suite'), so no claim about runtime test outcomes is made.\n\nOverall: PASS \u2713",
+  "evaluated_at": "2026-12-06T23:20:58.994173",
+  "version": "0.23.0",
+  "supersedes": null,
+  "superseded_by": null,
+  "evidence": {
+    "collected_at": "2026-12-06T23:20:59.019209+00:00",
+    "items": [
+      {
+        "name": "patch",
+        "label": "Landed commit patch",
+        "file": "commit.patch",
+        "bytes": 37650,
+        "truncated": false,
+        "source": "git show d492f85d89e9"
+      },
+      {
+        "name": "worktree",
+        "label": "Working-tree diff (graded)",
+        "file": "worktree.patch",
+        "bytes": 2349,
+        "truncated": false,
+        "source": "git diff HEAD (working tree)"
+      }
+    ],
+    "task_id": "INT-CI-086-V2"
+  }
+}
