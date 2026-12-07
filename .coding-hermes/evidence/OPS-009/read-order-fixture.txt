@@ -1,0 +1,4 @@
+$ bash scripts/test_acceptance_gate_read_order.sh
+direction canon-graded: PASS
+direction legacy-ignored: REJECT
+exit=0

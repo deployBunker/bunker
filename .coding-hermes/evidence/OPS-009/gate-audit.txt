@@ -1,0 +1,5 @@
+$ python3 /home/kara/.hermes/scripts/acceptance_gate.py audit /home/kara/worktrees/bunker-OPS-009
+info: generated-artifact (gitignored) path exempted: bunker/config.yaml
+
+audit: 200 open rows, 0 failing, 200 passing
+exit=0
