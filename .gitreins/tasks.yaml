@@ -6808,8 +6808,9 @@ tasks:
     or git diff --quiet -- .gitreins/tasks.yaml exits 1). PROOF: the tracked file
     is unmodified against HEAD at grading time with both probes clean; the OPS-001
     lifecycle stamps committed this tick demonstrate the ledger is writable and clean.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T10:22:03.877985+00:00'
+  completed_at: '2026-12-07T10:37:01.446983+00:00'
 - id: OPS-007
   title: "worker commits in linked worktrees skip the gitreins pre-commit hook \u2014\
     \ OPS-007"
@@ -6823,5 +6824,6 @@ tasks:
     and each carries a Tier 1 outcome line; git show -s 3b0d9225 message tail carries
     ''Tier 1 Guards: PASS''; board event 1795277313244540114 records the brief carrying
     the OPS-007 mandate verbatim.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T10:22:05.882533+00:00'
+  completed_at: '2026-12-07T10:41:04.171110+00:00'
