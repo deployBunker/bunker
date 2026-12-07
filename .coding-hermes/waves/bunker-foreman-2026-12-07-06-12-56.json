@@ -1,0 +1,37 @@
+{
+  "tick_id": "bunker-foreman-2026-12-07-06-12-56",
+  "project": "bunker-foreman",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "OPS-012",
+  "mode": "serial",
+  "slots": 1,
+  "slots_math": "nproc=16 loadavg1=39.93 ceil=40 -> max(1, min(6, 16-40)) = 1 (loaded box -> 1 worker, not idle)",
+  "wave_budget": 12,
+  "ownership_receipt": "clean porcelain, 0 foreign exact-cwd owners, no op state dirs; stale .git/ORIG_HEAD (old sha 165e20ace73e204d7857f7fb1aec39c2697e6afc) deleted per marker doctrine 2026-12-06",
+  "workers": [
+    {
+      "row": "OPS-010",
+      "arm": "AC2 (make test-sh regression fixtures, both directions)",
+      "worktree": "/home/kara/worktrees/bunker-OPS-010",
+      "branch": "wt/OPS-010",
+      "base_sha": "d9aea8d7",
+      "brief": "/home/kara/worktrees/wave-briefs-bf-20261207-061256/brief-OPS-010-AC2.md",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "OPS-010",
+      "dispatch": "background exec-script, liveness anchor = /proc/<pid>/cmdline + worktree writes"
+    }
+  ],
+  "path_reason": {
+    "OPS-001": "routed-out: gateway 429 admission control lives in coding-hermes-scheduler (verified by ticks 02-29-33/03-41-05); AC paths cmd/bunkerd+internal/hermes cannot host the fix; cross-file to scheduler board scheduled this tick",
+    "OPS-002": "routed-out: 502 circuit-breaker is scheduler spawn-path behavior, same class as OPS-001; cross-file scheduled",
+    "OPS-003": "routed-out: drain-timeout requeue is scheduler graceful-shutdown path; cross-file scheduled",
+    "OPS-005": "AC1 re-verified clean this tick (full porcelain empty); AC2/AC3 are foreman-harness owner arms, not repo-dispatchable; evidence event appended",
+    "OPS-006": "runnable census arm PASSED this tick (1047 rows read, pending=198); regression-harness arm belongs to the foreman-harness owner; evidence event appended",
+    "OPS-007": "advances via this wave: worker brief carries the arm-(b) guard mandate verbatim; guard log path lands on the row at close",
+    "OPS-009": "120-row dual-key board batch is worker-sized but the serial slot went to P1 OPS-010 on the loaded box; stays pending with premise measured (acceptance_gate legacy-key audit still reports the 0-failing artifact)",
+    "OPS-011": "long-horizon live probes (24h gateway.log window, owner wallet top-up arm) - monitor row, not tick-completable",
+    "OPS-012": "owner-gated: fleet-ops approval for the gitreins-repo battery run still outstanding per row note"
+  },
+  "merge_order": "single worker; merge wt/OPS-010 behind local gates, then board close"
+}
