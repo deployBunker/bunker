@@ -2132,3 +2132,4 @@
 {"id":1795277313244540117,"timestamp":"2026-12-07 10:36:47.431116","event_type":"task_completed","task_id":"OPS-005","actor":"foreman","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"0199fc07\"}","tick_number":null}
 {"id":1795277313244540118,"timestamp":"2026-12-07 10:36:48.628854","event_type":"task_completed","task_id":"OPS-007","actor":"foreman","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"d8ce0a25\"}","tick_number":null}
 {"id":1795277313244540119,"timestamp":"2026-12-07 10:44:37.640979","event_type":"task_created","task_id":"INT-CI-104","actor":"foreman","detail":"{\"id\":\"INT-CI-104\",\"status\":\"pending\"}","tick_number":null}
+{"id":1795277313244540120,"timestamp":"2026-12-07 10:49:37.709426","event_type":"task_created","task_id":"INT-CI-105","actor":"foreman","detail":"{\"id\":\"INT-CI-105\",\"status\":\"pending\"}","tick_number":null}
