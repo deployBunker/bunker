@@ -2099,3 +2099,6 @@
 {"id":1795277313244536073,"timestamp":"2026-12-07 02:11:14.703225","event_type":"task_created","task_id":"QA-BUNKER-131","actor":"foreman","detail":"{\"id\":\"QA-BUNKER-131\",\"status\":\"pending\"}","tick_number":null}
 {"id":1795277313244536074,"timestamp":"2026-12-07 02:11:14.752957","event_type":"task_created","task_id":"QA-BUNKER-131","actor":"foreman","detail":"{\"tick\":\"bunker-foreman-2026-12-07-00-37-35\",\"why\":\"disposition tracker for BUNKER-001 judge tier-1 fsclient load flake\"}","tick_number":null}
 {"id":1795277313244536075,"timestamp":"2026-12-07 02:11:32.410648","event_type":"task_completed","task_id":"BUNKER-001","actor":"foreman","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"6863f291\"}","tick_number":null}
+{"id":1795277313244536076,"timestamp":"2026-12-07 02:39:28.396056","event_type":"task_updated","task_id":"DF-BUNKER-125","actor":"foreman","detail":"{\"status\":\"in_progress\"}","tick_number":null}
+{"id":1795277313244536077,"timestamp":"2026-12-07 02:39:28.637912","event_type":"task_updated","task_id":"QA-BUNKER-105","actor":"foreman","detail":"{\"status\":\"in_progress\"}","tick_number":null}
+{"id":1795277313244536078,"timestamp":"2026-12-07 02:39:28.85797","event_type":"task_updated","task_id":"OPS-004","actor":"foreman","detail":"{\"status\":\"in_progress\"}","tick_number":null}

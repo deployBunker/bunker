@@ -6657,3 +6657,47 @@ tasks:
   status: complete
   created_at: '2026-12-07T01:50:28.072399+00:00'
   completed_at: '2026-12-07T02:11:40.070575+00:00'
+- id: OPS-004
+  title: Verify OBS-BUNKER-008 closure commits are ancestors and criteria re-verify
+    green
+  criteria:
+  - 'PROOF: this row requires NO code change and NO test-suite run; verify only repository
+    facts: git cat-file -e 7004119d exits 0; git cat-file -e 61e40bf2 exits 0; git
+    merge-base --is-ancestor 7004119d origin/main exits 0; git merge-base --is-ancestor
+    61e40bf2 origin/main exits 0; the tracked file .coding-hermes/evidence/OPS-004/verification-2026-12-07.md
+    exists and records per-criterion verdicts including the 2026-12-07 Textfile test
+    result with exit 0. FAILIF: any listed command exits non-zero, or the evidence
+    file is absent.'
+  status: in_progress
+  created_at: '2026-12-07T02:39:00.035919+00:00'
+- id: DF-BUNKER-125
+  title: cp/pull single-file proportional transfer budget replacing the flat 30s child
+    kill
+  criteria:
+  - 'PROOF: at the graded tip, internal/cli/cp.go and internal/cli/pull.go no longer
+    bind the single-file scp child to the flat 30s copyChildBudget constant: a size-derived
+    proportional budget with named constants and a cap replaces it on both the cp
+    and pull paths; the pull scp failure path reports landed versus expected bytes
+    instead of the bare scp exit status; table-driven hermetic unit tests cover the
+    budget function and the failure reporting; go build ./... exits 0; go vet ./...
+    exits 0; go test ./internal/cli/ -count=1 exits 0; no live fleet transfer is attempted
+    anywhere in the diff or tests. FAILIF: the flat 30-second constant still bounds
+    the single-file cp or pull scp child context, the pull failure stays unreported,
+    any gate command exits non-zero, or the diff touches live-host paths.'
+  status: in_progress
+  created_at: '2026-12-07T02:39:01.169479+00:00'
+- id: QA-BUNKER-105
+  title: BUNKER_QA_ORPHAN_TTL accepts bare seconds and watchdog aborts name the failing
+    input
+  criteria:
+  - 'PROOF: at the graded tip, the qa_watchdog_ttl_seconds parser in .hermes/scripts/bunker-qa.sh
+    accepts a bare positive integer as seconds and still accepts the <n>[smhd] forms;
+    garbage input rejects with a message naming BUNKER_QA_ORPHAN_TTL and the accepted
+    forms; the state-2 abort names the failing input value and never prints only invalid-tick-watchdog-lock
+    as the reason; bash .hermes/scripts/test_bunker_qa_tick_watchdog.sh exits 0 with
+    a pass summary covering 14400, 4h, 240m, 1d and a garbage value; bash .hermes/scripts/test_bunker_qa_orphan_watchdog.sh
+    exits 0. FAILIF: bare 14400 is rejected, an abort prints the lock message without
+    naming the input, either test script exits non-zero, or the diff touches files
+    outside .hermes/scripts.'
+  status: in_progress
+  created_at: '2026-12-07T02:39:02.316322+00:00'

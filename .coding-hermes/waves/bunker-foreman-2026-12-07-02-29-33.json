@@ -1,0 +1,43 @@
+{
+  "tick_id": "bunker-foreman-2026-12-07-02-29-33",
+  "project": "deployBunker/bunker",
+  "created_utc": "2026-12-07T02:45:00Z",
+  "block": "OPS-012 (primary; code rows misrouted to scheduler — routing notes this tick; wave filled per foreman clause 17)",
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "slots": 2,
+  "slots_calc": "max(1, min(6, 16 - ceil(13.34))) = 2",
+  "base_sha": "6005e4b6",
+  "rows": [
+    {
+      "id": "DF-BUNKER-125",
+      "title": "cp/pull single-file proportional transfer budget (P1 bug)",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-bunker-DF-BUNKER-125",
+      "branch": "wt/bunker-DF-BUNKER-125",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261207-0229/brief-DF-BUNKER-125.txt",
+      "seam": "internal/cli/cp.go + internal/cli/pull.go + internal/cli tests (Go)",
+      "depends_on": [],
+      "premise": "LIVE: copyChildBudget=30s flat at cp.go:506 bound at cp.go:246 and pull.go:157; GAP-144 proportional pattern exists for deploy only (cp.go:508-533); pull failure path returns bare error (pull.go:164-168)."
+    },
+    {
+      "id": "QA-BUNKER-105",
+      "title": "BUNKER_QA_ORPHAN_TTL bare-seconds acceptance + honest abort message (P4, complexity 1)",
+      "worktree": "/home/kara/worktrees/deployBunker/bunker-bunker-QA-BUNKER-105",
+      "branch": "wt/bunker-QA-BUNKER-105",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-fm-20261207-0229/brief-QA-BUNKER-105.txt",
+      "seam": ".hermes/scripts/bunker-qa.sh + .hermes/scripts/test_bunker_qa_tick_watchdog.sh (bash)",
+      "depends_on": [],
+      "premise": "LIVE: qa_watchdog_ttl_seconds parses only <n>[smhd]; bare 14400 -> state 2 -> misleading 'invalid tick watchdog lock'; 4h accepted."
+    }
+  ],
+  "path_reason": "Disjoint seams: Go client transport (internal/cli) vs bash QA harness (.hermes/scripts). No shared files, no depends_on edges.",
+  "worker_cmd_template": "cd <worktree> && hermes chat -q \"$(cat <brief>)\" -m morph-kimik31 --provider morph -s coding-hermes-worker --ignore-rules -Q --max-turns 1000 --run-budget 5400",
+  "merge_plan": "serial merge wt/* onto main, full gates (go build ./... && go vet ./... && go test ./...) per merge, then push origin main; gitreins judges sequential in main repo after merges",
+  "board_track": [
+    "OPS-004 -V evidence close (gitreins task + judge + flip + complete)",
+    "OPS-002/OPS-003 routing disposition notes (fix lives in coding-hermes-scheduler, not bunker)",
+    "OPS-005 AC1 re-verification evidence event",
+    "OPS-006 census-arm evidence event",
+    "OPS-010 AC3 marker-disposition event (ORIG_HEAD a422bdb6 cleared per marker doctrine)"
+  ]
+}
