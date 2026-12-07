@@ -2152,3 +2152,4 @@
 {"id":1795277313244540137,"timestamp":"2026-12-07 18:53:27.035444","event_type":"task_completed","task_id":"GAP-067","actor":"foreman","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"aa97e073\"}","tick_number":null}
 {"id":1795277313244540138,"timestamp":"2026-12-07 18:54:17.798717","event_type":"task_updated","task_id":"GAP-067","actor":"foreman","detail":"{\"status\":\"pending\"}","tick_number":null}
 {"id":1795277313244540139,"timestamp":"2026-12-07 18:54:17.862044","event_type":"task_updated","task_id":"QA-BUNKER-095","actor":"foreman","detail":"{\"status\":\"pending\"}","tick_number":null}
+{"id":1795277313244540140,"timestamp":"2026-12-07 21:54:24.146699","event_type":"task_created","task_id":"INT-CI-106","actor":"foreman","detail":"{\"id\":\"INT-CI-106\",\"status\":\"pending\"}","tick_number":null}
