@@ -6748,5 +6748,6 @@ tasks:
     still pass inside the same run. FAILIF: make test-sh exits non-zero, the FIXTURE_VERDICT
     line is absent or names a wrong verdict for any direction, or the classifier/fixture
     files are not tracked in the tree.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T06:29:55.310164+00:00'
+  completed_at: '2026-12-07T07:02:25.478038+00:00'
