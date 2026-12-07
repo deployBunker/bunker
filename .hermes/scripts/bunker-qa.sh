@@ -4770,7 +4770,15 @@ disconnect_log_valid() { # <log> — cut marker AND non-vacuous test counts are 
 # environment floor refusal is never a disconnect finding and must never
 # grade OK.
 go_toolchain_refusal_cause() { # <log> — print the line proving the go toolchain refused the module floor
-  grep -m1 -E '^go: (go\.mod requires go >= |this module requires go >= |download go[0-9]+(\.[0-9]+)* for .*: toolchain not available|invalid toolchain:|required toolchain .* is not installed)|^golang\.org/toolchain@.* module lookup' "\$1" 2>/dev/null | cut -c1-220
+  # QA-BUNKER-095 attempt 2: also classify the toolchain-module fetch/verify
+  # refusal shapes a GOTOOLCHAIN=auto switch can leave in the log — the
+  # mandatory sum-db verification refusing ("verifying module: checksum
+  # database disabled by GOSUMDB=off" / a proxy-blocked 'dial tcp' against
+  # the module path) and the GOPROXY=off module lookup — these must grade
+  # ENV-BLOCKED with the cause, never UNVERIFIED (the refusal lines exist
+  # only on paths where the suite never started; success runs print nothing
+  # matching).
+  grep -m1 -E '^go: (go\.mod requires go >= |this module requires go >= |download go[0-9]+(\.[0-9]+)* for .*: toolchain not available|invalid toolchain:|required toolchain .* is not installed)|^go: golang\.org/toolchain@.* (verifying module:|module lookup|dial tcp)|^golang\.org/toolchain@.* module lookup' "\$1" 2>/dev/null | cut -c1-220
 }
 go_toolchain_refusal() { # <log> — 0 when the log carries the toolchain-refusal signature (the suite never ran)
   [ -n "\$(go_toolchain_refusal_cause "\$1")" ]
@@ -4787,8 +4795,29 @@ go_toolchain_refusal() { # <log> — 0 when the log carries the toolchain-refusa
 # PATH/cached one and never downloads while GOPROXY=off. Harmless for non-Go
 # native_cmd values (npm/pytest/cargo ignore go env; the PATH prepend only
 # adds a go bin dir).
-qa_disconnect_toolchain_env() { # sets QA_DTC_GOTOOLCHAIN / QA_DTC_PATH_BIN / QA_DTC_NOTE for the repo this shell runs in
+qa_disconnect_toolchain_env() { # sets QA_DTC_GOTOOLCHAIN / QA_DTC_GOSUMDB / QA_DTC_PATH_BIN / QA_DTC_NOTE for the repo this shell runs in
   QA_DTC_GOTOOLCHAIN="auto"
+  # QA-BUNKER-095 attempt 2 (rework finding 2): the sum-db decision is
+  # ARM-SCOPED. On the auto arm the cut now pins GOSUMDB=sum.golang.org
+  # explicitly: GOTOOLCHAIN=auto serving a cached-but-unverified toolchain
+  # module goes through the toolchain download path, whose sum-db
+  # verification is MANDATORY and ignores GONOSUMDB/GOPRIVATE (measured
+  # 2026-12-07: GOSUMDB=off refused with the zip warm AND with the toolchain
+  # even extracted — "verifying module: checksum database disabled by
+  # GOSUMDB=off"), so the old leg-wide GOSUMDB=off defeated the leg's own
+  # cached-toolchain reuse on below-floor-bootstrapped agents. With
+  # GOSUMDB=sum.golang.org a cached toolchain (zip and/or extracted module)
+  # verifies LOCALLY against the module-cache records and the cut run gets
+  # real suite counts; a toolchain that ISN'T cached still refuses
+  # (GOPROXY=off 'download goX ...: toolchain not available', or a
+  # proxy-blocked dial the classifier now grades ENV-BLOCKED) — never a
+  # silent success. On the PIN arm a real local binary serves the floor and
+  # no module is fetched, so GOSUMDB=off stays (attempt-1 behavior, zero
+  # download attempts). The graded target repo still runs under the cut:
+  # GOPROXY=off + the dead HTTP(S) proxy still fail its network-dependent
+  # module fetches fast, and cached go modules verify against go.sum/ziphash
+  # locally without any sum-db network trip.
+  QA_DTC_GOSUMDB="sum.golang.org"
   QA_DTC_PATH_BIN=""
   QA_DTC_NOTE="GOTOOLCHAIN=auto + GOPROXY=off (no go.mod or no declared go/toolchain directive resolved)"
   [ -f go.mod ] || return 0
@@ -4821,9 +4850,10 @@ qa_disconnect_toolchain_env() { # sets QA_DTC_GOTOOLCHAIN / QA_DTC_PATH_BIN / QA
   _qa_dtc_v="\$( cd / 2>/dev/null && GOWORK=off "\$_qa_dtc_bin" version 2>/dev/null | sed 's/.*go\\([0-9][0-9.]*\\).*/\\1/' )"
   if [ -n "\$_qa_dtc_v" ] && [ "\$_qa_dtc_v" = "\$_qa_dtc_decl" ]; then
     QA_DTC_GOTOOLCHAIN="go\$_qa_dtc_decl"
-    QA_DTC_NOTE="pinned GOTOOLCHAIN=go\$_qa_dtc_decl (bootstrapped go \$_qa_dtc_bin is exactly the go.mod-declared toolchain; PATH prepends \$_qa_dtc_bin_dir; GOPROXY=off runs it offline with zero download attempts)"
+    QA_DTC_GOSUMDB="off"
+    QA_DTC_NOTE="pinned GOTOOLCHAIN=go\$_qa_dtc_decl (bootstrapped go \$_qa_dtc_bin is exactly the go.mod-declared toolchain; PATH prepends \$_qa_dtc_bin_dir; GOPROXY=off+GOSUMDB=off run it offline with zero download attempts)"
   else
-    QA_DTC_NOTE="GOTOOLCHAIN=auto + GOPROXY=off (bootstrapped \${_qa_dtc_v:-unknown} at \$_qa_dtc_bin vs declared \$_qa_dtc_decl — auto serves the newer local toolchain or a PATH/cached one, never downloads)"
+    QA_DTC_NOTE="GOTOOLCHAIN=auto + GOPROXY=off + GOSUMDB=sum.golang.org (bootstrapped \${_qa_dtc_v:-unknown} at \$_qa_dtc_bin vs declared \$_qa_dtc_decl — auto serves the newer local toolchain or a PATH/module-cache-cached one, never fetches over the network; a cached toolchain verifies locally, sum-db decision is arm-scoped QA-BUNKER-095 attempt 2)"
   fi
   QA_DTC_PATH_BIN="\$_qa_dtc_bin_dir"
   unset _qa_dtc_decl _qa_dtc_bin _qa_dtc_bin_dir _qa_dtc_v
@@ -4862,7 +4892,7 @@ qa_disconnect_toolchain_env
 if [ -n "\$QA_DTC_PATH_BIN" ]; then _disc_tc_path="\$QA_DTC_PATH_BIN:\$PATH"; else _disc_tc_path="\$PATH"; fi
 { echo NETWORK_CUT_APPLIED
   echo "TOOLCHAIN-PIN: \$QA_DTC_NOTE"
-  GOTOOLCHAIN="\$QA_DTC_GOTOOLCHAIN" PATH="\$_disc_tc_path" HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 GOFLAGS=-mod=mod GOPROXY=off GOSUMDB=off timeout \$disc_window bash -c "\${native_cmd:-$native_cmd}"
+  GOTOOLCHAIN="\$QA_DTC_GOTOOLCHAIN" PATH="\$_disc_tc_path" HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 GOFLAGS=-mod=mod GOPROXY=off GOSUMDB="\$QA_DTC_GOSUMDB" timeout \$disc_window bash -c "\${native_cmd:-$native_cmd}"
 } >\$LOGD/disc.log 2>&1; disc_rc=\$?
 unset _disc_tc_path
 # QA-BUNKER-56-R2: this whole ladder is AGENT-side — suite_dur/LOGD/disc_rc are
@@ -4883,6 +4913,21 @@ elif go_toolchain_refusal "\$LOGD/disc.log"; then
   # precedes every graded OK arm — the suite never ran, so "fails fast on
   # disconnect" would be a false green over a refusal log.
   cell chaos-disconnect INFO "ENV-BLOCKED: the go toolchain refused the module go.mod floor, so NO tests ran under the cut and the network cut was never exercised — environment, never network; explicitly NOT gradable OK (rc=\$disc_rc; QA-BUNKER-095): \$(go_toolchain_refusal_cause \$LOGD/disc.log)"
+elif [ \$disc_rc -ne 0 ] && grep -qE '^(--- FAIL|FAIL[[:space:]])' \$LOGD/disc.log 2>/dev/null; then
+  # QA-BUNKER-095 attempt 2 (rework finding 1): the red-suite FAIL arm takes
+  # PRECEDENCE over the counts gate below, not the other way round. An
+  # all-red \`go test ./...\` under the cut — every package fails — leaves only
+  # '--- FAIL:'/'FAIL <pkg>' lines and NO 'N passed'/'ok' counts, so the old
+  # order graded that RED record as UNVERIFIED 'lacks suite counts' and the
+  # failure never reached the evidence row. A nonzero suite exit whose log
+  # carries a failure record is graded FAIL naming the failing packages and
+  # tests, never UNVERIFIED. The counts-gate UNVERIFIED arm below stays for a
+  # TRUE absence of evidence (nonzero rc with neither counts nor FAIL
+  # markers); rc=124/127 and the infra-refusal classifiers keep their arms.
+  disc_fail_pkgs=\$(grep '^FAIL[[:space:]]' \$LOGD/disc.log 2>/dev/null | awk '{print \$2}' | sort -u | paste -sd, -)
+  disc_fail_tests=\$(grep '^--- FAIL' \$LOGD/disc.log 2>/dev/null | awk '{print \$3}' | sort -u | paste -sd, -)
+  disc_fail_line=\$(grep -m1 '^--- FAIL' \$LOGD/disc.log 2>/dev/null | head -1)
+  cell chaos-disconnect FAIL "suite RED under the cut: failing package(s) \${disc_fail_pkgs:-unknown}, failing test(s) \${disc_fail_tests:-unknown}, suite rc=\$disc_rc — the cut suite ran and left a failure record in disc.log; graded on the record, not the rc (QA-CONSENSUS-046 + QA-MUSTER-059): \$disc_fail_line"
 elif { [ \$disc_rc -eq 0 ] || [ \$disc_rc -eq 1 ]; } && ! disconnect_log_valid "\$LOGD/disc.log"; then
   cell chaos-disconnect UNVERIFIED "disconnect log lacks NETWORK_CUT_APPLIED or suite counts — the cut/result is unverified: \$(tail -3 \$LOGD/disc.log)"
 elif [ \$disc_rc -eq 0 ]; then cell chaos-disconnect INFO "passes with network cut (no network dep)"
