@@ -6639,3 +6639,14 @@ tasks:
   status: complete
   created_at: '2026-12-06T23:36:23.656047+00:00'
   completed_at: '2026-12-07T00:20:32.958065+00:00'
+- id: BUNKER-001
+  title: slice-limits containment landing never converges on systemd-257 hosts (las-02/las-03)
+  criteria:
+  - 'PROOF: internal/agent contains a runtime-apply leg that invokes systemctl set-property
+    for the agent user slice with the resolved knob set after daemon-reload, and the
+    slice rollback path invokes systemctl revert for that slice; in the worker worktree,
+    go build ./... and go vet ./... and go test -count=1 ./internal/agent/ -run ''Slice|Landing|Containment''
+    all exit 0. FAILIF: the runtime-apply leg or the revert call is absent, or any
+    of those commands exits non-zero.'
+  status: in_progress
+  created_at: '2026-12-07T01:01:47.585393+00:00'
