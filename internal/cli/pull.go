@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -154,7 +155,12 @@ Examples:
 			// Execute SCP: pull means the REMOTE source comes first and the
 			// LOCAL destination last.
 			scpArgs := buildPullSCPArgs(keyPath, port, userAtHost, remotePath, localDir, recursive)
-			scpCtx, cancelSCP := context.WithTimeout(childCtx, copyChildBudget)
+			// DF-BUNKER-125: budget the pull by the source's size. One bounded
+			// stat probe over the same SSH path sizes the transfer (the pull
+			// cannot stat a remote file locally); when the probe cannot answer,
+			// size 0 keeps the historic copyChildBudget floor.
+			remoteSize := probeRemoteSizeFn(keyPath, port, userAtHost, remotePath)
+			scpCtx, cancelSCP := context.WithTimeout(childCtx, singleFileCopyBudget(remoteSize))
 			scpCmd := newLongLivedCommand(scpCtx, "scp", scpArgs...)
 			scpCmd.Stdout = cmd.OutOrStdout()
 			scpCmd.Stderr = cmd.ErrOrStderr()
@@ -165,6 +171,12 @@ Examples:
 				if childCtx.Err() != nil {
 					return fmt.Errorf("scp: interrupted by a shutdown signal — the pull was stopped")
 				}
+				// DF-BUNKER-125: a killed or failed pull must say how much
+				// landed — the bare "scp: exit status 1" could not tell a
+				// killed tail from a success.
+				localDest := filepath.Join(localDir, filepath.Base(remotePath))
+				landed, landedErr := localFileSize(localDest)
+				reportPullFailureState(cmd.ErrOrStderr(), localDest, remoteSize, landed, landedErr)
 				return fmt.Errorf("scp: %w", scpErr)
 			}
 
