@@ -1,0 +1,28 @@
+{
+  "tick_id": "bunker-foreman-2026-12-07-09-13-05",
+  "block": "OPS-012",
+  "mode": "serial",
+  "slots_math": "nproc=16 loadavg1=25.27 -> ceil=26 -> 16-26<0 -> max(1,min(6,-10))=1 -> serial (box loaded)",
+  "wave_budget": 12,
+  "workers": [
+    {
+      "row": "OPS-001",
+      "worktree": "/home/kara/worktrees/bunker-OPS-001",
+      "branch": "wt/OPS-001",
+      "base_sha": "d9b99663",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "brief": "/tmp/brief-OPS-001.txt",
+      "launcher": "/tmp/launch-OPS-001.sh",
+      "pid": 1806775,
+      "extra_bindings": "brief carries the OPS-007 post-commit `gitreins guard --full --scope working-tree` mandate verbatim; a passing demonstration re-evidences OPS-007 arm (b) and its gitreins run binds the graded evidence",
+      "gitreins_task": "OPS-001 (created+started this tick, canonical registry id 6788)"
+    }
+  ],
+  "deferred_rows": [
+    "OPS-007: close this tick on the OPS-001 worker's guard demonstration + graded run (resume pointer)",
+    "OPS-005: AC verifies clean on tracked .gitreins/tasks.yaml (porcelain empty, diff exit 0); zero-edit close with completion debt",
+    "OPS-002/OPS-003: same seam family (gateway saturation handling) — serial queue behind OPS-001 by design; not independent (shared gateway admission seam)",
+    "OPS-006/OPS-011/OPS-012: infra/ops-facing rows, separate serial turns"
+  ]
+}
