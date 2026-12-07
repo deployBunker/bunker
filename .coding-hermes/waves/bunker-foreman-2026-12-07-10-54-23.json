@@ -1,0 +1,29 @@
+{
+  "tick_id": "bunker-foreman-2026-12-07-10-54-23",
+  "block": "OPS-012",
+  "selection": "resume-first: previous tick bunker-foreman-2026-12-07-09-13-05 drove block OPS-012 (OPS-001 landed, judged, closed)",
+  "slots": 1,
+  "slots_math": "max(1, min(6, nproc(16) - ceil(loadavg1 15.74) = 16-16=0)) = 1",
+  "path": "SERIAL (slots < 2; box loaded -- never idle)",
+  "rows": [
+    {
+      "row_id": "OPS-002",
+      "title": "[P2] gateway 502 timeout storm fails 7 bunker lane ticks in 3 days - should circuit-open and defer, not fail",
+      "worktree": "/home/kara/worktrees/bunker-OPS-002",
+      "branch": "wt/OPS-002",
+      "base_sha": "8cafa794",
+      "brief_path": "/tmp/brief-OPS-002.txt",
+      "worker_seat": "morph-kimik31@morph (mandated)",
+      "status_at_manifest": "pending",
+      "independent": "true: single row in wave; no depends_on edge among wave rows"
+    }
+  ],
+  "row_class": {
+    "OPS-011": "parked: live-host verification + owner arm (zai-glm 402 wallet top-up outstanding)",
+    "OPS-012": "parked: fleet-ops approval for bunker-qa.sh battery OUTSTANDING (foreman_note row repair 2026-12-01)",
+    "OPS-006": "foreign surface: foreman board read harness is fleet tooling, not bunker repo (only ciwiring_test.go references board paths)",
+    "OPS-003": "ready but same seam as OPS-002 (internal/hermes + cmd/bunkerd): slots=1 so serial; next row after OPS-002"
+  },
+  "presolve": "off-by-one class 109 err-circuit-breaker-pattern used in brief",
+  "lifecycle": "gitreins task create+start OPS-002 before dispatch"
+}
