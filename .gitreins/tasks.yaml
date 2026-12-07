@@ -6785,3 +6785,43 @@ tasks:
   status: complete
   created_at: '2026-12-07T07:26:11.740099+00:00'
   completed_at: '2026-12-07T08:13:26.559171+00:00'
+- id: OPS-001
+  title: 'gateway 429 admission ceiling: name and honor max 44 concurrent runs'
+  criteria:
+  - 'FAILIF: git grep -l -F -e ''max 44'' -- cmd/bunkerd/main.go internal/hermes/
+    prints no path (the admission ceiling is not named anywhere in the tick-failure
+    seam), or go test ./internal/hermes/ -count=1 exits nonzero, or the ceiling is
+    named with handling that cannot be traced to a tested admission path. PROOF: the
+    grep prints at least one path; the named ceiling is bound to admission logic (a
+    constant/limit with handling for concurrent-run saturation) with a passing test
+    in the touched package; go test ./internal/hermes/ -count=1 exits 0 on the published
+    tree.'
+  status: complete
+  created_at: '2026-12-07T09:18:48.375203+00:00'
+  completed_at: '2026-12-07T10:14:32.558498+00:00'
+- id: OPS-005
+  title: stale tracked .gitreins/tasks.yaml modification has blocked every bunker-foreman
+    tick since 11-09
+  criteria:
+  - 'FAILIF: the tracked file .gitreins/tasks.yaml carries a local uncommitted modification
+    at grading time (git status --porcelain -- .gitreins/tasks.yaml prints any line,
+    or git diff --quiet -- .gitreins/tasks.yaml exits 1). PROOF: the tracked file
+    is unmodified against HEAD at grading time with both probes clean; the OPS-001
+    lifecycle stamps committed this tick demonstrate the ledger is writable and clean.'
+  status: in_progress
+  created_at: '2026-12-07T10:22:03.877985+00:00'
+- id: OPS-007
+  title: "worker commits in linked worktrees skip the gitreins pre-commit hook \u2014\
+    \ OPS-007"
+  criteria:
+  - 'FAILIF: the OPS-001 worker''s mandated post-commit guard evidence is absent:
+    the gitreins guard log at .gitreins/logs/guard-20261207T094555.109265Z.log missing,
+    or it does not contain a ''Tier 1'' guard outcome line, or commit 3b0d9225dd792a15b8776fde96ffeecfe3028551''s
+    message (git show -s --format=%B) lacks a guard banner line near its tail, or
+    the pre-commit full-scope log .gitreins/logs/guard-20261207T094529.420390Z.log
+    is missing. PROOF: both named guard logs exist in the graded tree''s .gitreins/logs/
+    and each carries a Tier 1 outcome line; git show -s 3b0d9225 message tail carries
+    ''Tier 1 Guards: PASS''; board event 1795277313244540114 records the brief carrying
+    the OPS-007 mandate verbatim.'
+  status: in_progress
+  created_at: '2026-12-07T10:22:05.882533+00:00'
