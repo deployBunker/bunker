@@ -637,19 +637,20 @@ qa_tick_pid_alive() {
   [[ "$pid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null
 }
 
-qa_tick_watchdog_state() { # <agent-id>: 0=alive/legacy, 1=expired dead, 2=invalid, 3=recent dead
+qa_tick_watchdog_state() { # <agent-id>: 0=alive/legacy, 1=expired dead, 2=invalid (qa_tick_watchdog_reason names the failing input), 3=recent dead
   local id="$1" path tick_pid now age ttl
-  path=$(qa_agent_lock_path "$id") || return 2
+  qa_tick_watchdog_reason=""
+  path=$(qa_agent_lock_path "$id") || { qa_tick_watchdog_reason="agent=$id: agent lock path unavailable"; return 2; }
   # No controller-side lock is the explicitly supported legacy shape. Older
   # launch records remain collectible because there is no tick ownership to
   # evaluate; only a present lock can impose the watchdog policy.
   [ -f "$path" ] || return 0
   tick_pid=$(sed -n 's/^tick_pid=//p' "$path" 2>/dev/null | head -1)
-  [[ "$tick_pid" =~ ^[1-9][0-9]*$ ]] || return 2
+  [[ "$tick_pid" =~ ^[1-9][0-9]*$ ]] || { qa_tick_watchdog_reason="lock=$path tick_pid=$tick_pid is not a positive integer"; return 2; }
   qa_tick_pid_alive "$tick_pid" && return 0
   now=$(date -u +%s)
-  ttl=$(qa_watchdog_ttl_seconds) || return 2
-  age=$(qa_lock_age_seconds "$path" "$now") || return 2
+  ttl=$(qa_watchdog_ttl_seconds) || { qa_tick_watchdog_reason="BUNKER_QA_ORPHAN_TTL=${BUNKER_QA_ORPHAN_TTL-} — use <n> bare seconds (e.g. 14400) or <n>[smhd] (e.g. 4h)"; return 2; }
+  age=$(qa_lock_age_seconds "$path" "$now") || { qa_tick_watchdog_reason="lock=$path created=$(qa_lock_value "$path" created) is not a past UTC timestamp"; return 2; }
   [ "$age" -lt "$ttl" ] && return 3
   return 1
 }
@@ -658,16 +659,26 @@ qa_lock_value() { # <lock> <key>
   sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1
 }
 
-qa_watchdog_ttl_seconds() { # <ttl> -> seconds; invalid values are fail-closed
-  local ttl="${1:-${BUNKER_QA_ORPHAN_TTL:-2h}}" n unit
+qa_watchdog_ttl_seconds() { # <ttl> -> seconds; invalid values fail closed and the rejection names BUNKER_QA_ORPHAN_TTL
+  local ttl="${1-}" n unit
+  if [ "$#" -eq 0 ]; then
+    ttl="${BUNKER_QA_ORPHAN_TTL-2h}"   # QA-BUNKER-105: `-` makes an explicitly empty env value a hard reject
+  fi
   n="${ttl%[smhd]}"; unit="${ttl#$n}"
-  [[ "$n" =~ ^[1-9][0-9]*$ ]] || return 1
+  if [[ ! "$n" =~ ^[1-9][0-9]*$ ]]; then
+    printf 'invalid BUNKER_QA_ORPHAN_TTL=%s — use <n> bare seconds (e.g. 14400) or <n>[smhd] (e.g. 4h)\n' "$ttl" >&2
+    return 1
+  fi
   case "$unit" in
+    '') printf '%s\n' "$n" ;;   # QA-BUNKER-105: a bare positive integer is SECONDS (14400 == 4h equivalent)
     s) printf '%s\n' "$n" ;;
     m) printf '%s\n' "$((n * 60))" ;;
     h) printf '%s\n' "$((n * 3600))" ;;
     d) printf '%s\n' "$((n * 86400))" ;;
-    *) return 1 ;;
+    *)
+      printf 'invalid BUNKER_QA_ORPHAN_TTL=%s — use <n> bare seconds (e.g. 14400) or <n>[smhd] (e.g. 4h)\n' "$ttl" >&2
+      return 1
+      ;;
   esac
 }
 
@@ -6481,7 +6492,10 @@ PY
       exit $?
       ;;
     2)
-      abort_collect "invalid tick watchdog lock for agent=$agent — refusing agent communication"
+      # QA-BUNKER-105: name the failing INPUT (usually BUNKER_QA_ORPHAN_TTL) —
+      # never blame a well-formed lock, or the next collector hunts a lock that
+      # is fine instead of the env misconfiguration.
+      abort_collect "invalid tick watchdog input for agent=$agent — ${qa_tick_watchdog_reason:-reason unspecified} (BUNKER_QA_ORPHAN_TTL accepts <n> bare seconds or <n>[smhd]); refusing agent communication"
       exit $?
       ;;
     3)
