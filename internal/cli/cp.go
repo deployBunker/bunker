@@ -205,7 +205,7 @@ path as the second — is refused and names these same remedies.`,
 			agentUser := strings.SplitN(userAtHost, "@", 2)[0]
 
 			if cpShouldStreamViaDaemon(sshHost, sshPort, sshKey, localInfo.Size()) {
-				streamCtx, cancelStream := context.WithTimeout(childCtx, copyChildBudget)
+				streamCtx, cancelStream := context.WithTimeout(childCtx, singleFileCopyBudget(localInfo.Size()))
 				streamErr := cpStreamViaDaemon(streamCtx, client, token, agentID, localPath, remotePath, localInfo.Mode(), cmd.ErrOrStderr())
 				cancelStream()
 				if streamErr != nil {
@@ -243,7 +243,7 @@ path as the second — is refused and names these same remedies.`,
 			// Execute SCP. The agent user is resolved BEFORE scp so the
 			// failure path can name it in the ownership hint below.
 			scpArgs := buildSCPArgs(keyPath, port, localPath, userAtHost, remotePath, false)
-			scpCtx, cancelSCP := context.WithTimeout(childCtx, copyChildBudget)
+			scpCtx, cancelSCP := context.WithTimeout(childCtx, singleFileCopyBudget(localInfo.Size()))
 			scpCmd := newLongLivedCommand(scpCtx, "scp", scpArgs...)
 			scpCmd.Stdout = cmd.OutOrStdout()
 			scpCmd.Stderr = cmd.ErrOrStderr()
@@ -532,6 +532,40 @@ func deployCopyBudget(files int) time.Duration {
 	return budget
 }
 
+const (
+	// singleFilePerMBBudget is how much extra wall clock one megabyte of a
+	// SINGLE-file transfer is worth. Measured live 2026-11-24 on the fleet
+	// link (bunker-las-03 over tailscale, ~0.86–1.9 MB/s) while closing
+	// DF-BUNKER-125: the flat copyChildBudget truncated a 30MB `bunker cp`
+	// at 27,156,480 bytes after 33s — the CLI killed its own transfer
+	// mid-flight. The per-MB rate mirrors the GAP-144 deploy precedent
+	// (2s per source file) at the same order of magnitude.
+	singleFilePerMBBudget = 2 * time.Second
+	// maxSingleFileCopyBudget caps the scaled budget, so a wedged transfer
+	// still terminates instead of hanging the CLI forever (same ceiling as
+	// maxDeployCopyBudget).
+	maxSingleFileCopyBudget = 30 * time.Minute
+)
+
+// singleFileCopyBudget returns the deadline for one transfer child moving a
+// single file of size bytes (the cp stream path, the cp scp child, and the
+// pull scp child all share it — DF-BUNKER-125). A flat budget is wrong in
+// both directions: too small and a real file dies part-way (the measured
+// truncation), too large and a wedged transfer lingers. size <= 0 (unknown —
+// the pull probe could not stat the source) keeps the historic
+// copyChildBudget floor rather than guessing.
+func singleFileCopyBudget(size int64) time.Duration {
+	budget := copyChildBudget
+	if size > 0 {
+		mb := (size + 1<<20 - 1) >> 20
+		budget += time.Duration(mb) * singleFilePerMBBudget
+	}
+	if budget > maxSingleFileCopyBudget {
+		return maxSingleFileCopyBudget
+	}
+	return budget
+}
+
 // cpOwnershipProbeFunc is the injectable runner seam for the ownership probe:
 // tests substitute it to exercise every probe outcome without a live host.
 type cpOwnershipProbeFunc func(keyPath string, port uint32, userAtHost, remotePath string) (string, error)
@@ -582,6 +616,98 @@ func buildSSHProbeArgs(keyPath string, port uint32, userAtHost, remotePath strin
 // quotePOSIX single-quotes s for a remote POSIX shell.
 func quotePOSIX(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// Package-level so it can be stubbed in tests.
+var probeRemoteSizeFn = probeRemoteSize
+
+// probeRemoteSize runs ONE bounded ssh stat over the SAME SSH path the pull
+// transfer is about to use (same key, port, and user@host) and returns the
+// source file's size in bytes, so the pull's transfer budget can scale with
+// the bytes it must move (DF-BUNKER-125). Best-effort by contract: any
+// error — unreachable agent, timeout, unparseable output — yields 0 and the
+// budget keeps the copyChildBudget floor (the transfer will fail anyway if
+// the agent is unreachable).
+func probeRemoteSize(keyPath string, port uint32, userAtHost, remotePath string) int64 {
+	ctx, cancel := context.WithTimeout(context.Background(), cpProbeTimeout)
+	defer cancel()
+
+	out, err := exec.CommandContext(ctx, "ssh", buildSSHSizeArgs(keyPath, port, userAtHost, remotePath)...).Output()
+	if err != nil {
+		return 0
+	}
+	return parseRemoteSize(string(out))
+}
+
+// buildSSHSizeArgs constructs the ssh argv for the source-size probe: the
+// same connection options as buildSSHProbeArgs, with stat's %s instead of
+// its owner:group. The remote path is single-quoted for the remote POSIX
+// shell; a missing path prints nothing and still exits 0.
+func buildSSHSizeArgs(keyPath string, port uint32, userAtHost, remotePath string) []string {
+	return append([]string{
+		"-o", "StrictHostKeyChecking=no",
+		"-o", "UserKnownHostsFile=/dev/null",
+		"-o", "LogLevel=ERROR",
+		"-o", "ConnectTimeout=10",
+		"-o", "IdentitiesOnly=yes",
+	}, append(sshMultiplexArgs(keyPath, port, userAtHost),
+		"-i", keyPath,
+		"-p", fmt.Sprintf("%d", port),
+		userAtHost,
+		// %% escapes the literal % of stat's format string.
+		fmt.Sprintf("stat -c '%%s' -- %s 2>/dev/null || true", quotePOSIX(remotePath)),
+	)...)
+}
+
+// parseRemoteSize reads the single integer `stat -c %s` prints. Anything
+// else (an ssh banner, a stat error relayed to stdout, no output at all)
+// yields 0: an unmeasurable source must not be read as a zero-byte file.
+func parseRemoteSize(out string) int64 {
+	fields := strings.Fields(out)
+	if len(fields) != 1 {
+		return 0
+	}
+	n, err := strconv.ParseInt(fields[0], 10, 64)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
+
+// localFileSize stats one regular file and returns its size in bytes.
+func localFileSize(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	if info.IsDir() {
+		return 0, fmt.Errorf("destination is a directory")
+	}
+	return info.Size(), nil
+}
+
+// reportPullFailureState mirrors reportSCPFailureState for pulls
+// (DF-BUNKER-125): a budget-killed or failed pull must say how much landed
+// instead of a bare "scp: exit status 1" — the row measured a 60MB pull that
+// landed COMPLETE while reporting rc=1 with no detail, so the operator could
+// not tell a killed tail from a success. expected is the probed source size
+// (0 when the probe could not answer). It never fails the caller: the scp
+// error is what gets returned, this only adds context.
+func reportPullFailureState(w io.Writer, localDest string, expected, landed int64, landedErr error) {
+	var detail string
+	switch {
+	case landedErr != nil:
+		if expected > 0 {
+			detail = fmt.Sprintf("destination %s may be incomplete — expected %d bytes but the landed size could not be measured (%v)", localDest, expected, landedErr)
+		} else {
+			detail = fmt.Sprintf("destination %s may be incomplete — the landed size could not be measured (%v)", localDest, landedErr)
+		}
+	case expected > 0:
+		detail = fmt.Sprintf("%d of %d bytes landed, destination may be incomplete: %s", landed, expected, localDest)
+	default:
+		detail = fmt.Sprintf("%d bytes landed, destination may be incomplete (source size unavailable): %s", landed, localDest)
+	}
+	_, _ = fmt.Fprintf(w, "scp failed: %s — remove it or re-run the pull before using it\n", detail)
 }
 
 // cpDestinationHint runs the bounded ownership probe and turns its output
