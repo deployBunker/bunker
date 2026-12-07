@@ -6610,6 +6610,32 @@ tasks:
   title: 'Evidence closure: tier-2 poller self-match fixed upstream; three funded
     re-judges of INT-CI-086-V2 executed (2/3 PASS at d492f85d)'
   criteria:
-  - 'Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are committed IN THIS REPO at .coding-hermes/evidence/INT-CI-086-V2/05966cb4-verdict.json, .coding-hermes/evidence/INT-CI-086-V2/235438a2-verdict.json and .coding-hermes/evidence/INT-CI-086-V2/864534bf-verdict.json (tracked mirrors of the detached judge worktree history, copied per the DF-085 recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49, and the third (864534bf) records a tier1 go_tests-only failure at an identical zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists in this tree and documents the /bin/sh -c wrapper self-match root cause, the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not the dir name), the -V verification-task pattern whose criteria forbid running the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. (3) The installed-build verification of that fix is recorded in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch, re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json independently grepped it at lines 976 and 2879, with the follow-up all-items-PRES-prescreen-artifact verdict mirrored at .coding-hermes/evidence/INT-CI-087/b54d4125-verdict.json. (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49, the runbook is absent, or row INT-CI-086-V2 is not complete.'
-  status: in_progress
+  - 'Evidence-closure task: this row requires NO code change and adds NO test, because
+    the poller self-match defect it owns is fixed upstream in the gitreins engine;
+    every arm below is verified by reading files that live in this repository. Do
+    not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2
+    are committed IN THIS REPO at .coding-hermes/evidence/INT-CI-086-V2/05966cb4-verdict.json,
+    .coding-hermes/evidence/INT-CI-086-V2/235438a2-verdict.json and .coding-hermes/evidence/INT-CI-086-V2/864534bf-verdict.json
+    (tracked mirrors of the detached judge worktree history, copied per the DF-085
+    recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49,
+    and the third (864534bf) records a tier1 go_tests-only failure at an identical
+    zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go
+    test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md
+    exists in this tree and documents the /bin/sh -c wrapper self-match root cause,
+    the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not
+    the dir name), the -V verification-task pattern whose criteria forbid running
+    the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch
+    in engine/evaluator.py. (3) The installed-build verification of that fix is recorded
+    in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl
+    states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch,
+    re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json
+    independently grepped it at lines 976 and 2879, with the follow-up all-items-PRES-prescreen-artifact
+    verdict mirrored at .coding-hermes/evidence/INT-CI-087/b54d4125-verdict.json.
+    (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with
+    status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF
+    any of the three verdict.json files is missing from this repo, fewer than one
+    verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49,
+    the runbook is absent, or row INT-CI-086-V2 is not complete.'
+  status: complete
   created_at: '2026-12-06T23:36:23.656047+00:00'
+  completed_at: '2026-12-07T00:20:32.958065+00:00'

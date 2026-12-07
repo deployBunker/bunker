@@ -1,0 +1,150 @@
+{
+  "task_id": "INT-CI-087",
+  "task_title": "Evidence closure: tier-2 poller self-match fixed upstream; three funded re-judges of INT-CI-086-V2 executed (2/3 PASS at d492f85d)",
+  "task_criteria": [
+    "Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are committed IN THIS REPO at .coding-hermes/evidence/INT-CI-086-V2/05966cb4-verdict.json, .coding-hermes/evidence/INT-CI-086-V2/235438a2-verdict.json and .coding-hermes/evidence/INT-CI-086-V2/864534bf-verdict.json (tracked mirrors of the detached judge worktree history, copied per the DF-085 recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49, and the third (864534bf) records a tier1 go_tests-only failure at an identical zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists in this tree and documents the /bin/sh -c wrapper self-match root cause, the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not the dir name), the -V verification-task pattern whose criteria forbid running the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. (3) The installed-build verification of that fix is recorded in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch, re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json independently grepped it at lines 976 and 2879, with the follow-up all-items-PRES-prescreen-artifact verdict mirrored at .coding-hermes/evidence/INT-CI-087/b54d4125-verdict.json. (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49, the runbook is absent, or row INT-CI-086-V2 is not complete."
+  ],
+  "passed": true,
+  "worktree": "/home/kara/deployBunker/bunker",
+  "branch": "main",
+  "commit": "d77c7fae3867ee28281d1dbbcc7a07f9b786e10f",
+  "pass_class": "degraded",
+  "tier2_skipped": false,
+  "working_tree_content_fingerprint": "804870b9fbf5c83f4eaf9bbf9445752bbf3230343d73644a61248c9d1579e950",
+  "working_tree_dirty_path_count": 3,
+  "items": [
+    {
+      "criterion": "Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are committed IN THIS REPO at .coding-hermes/evidence/INT-CI-086-V2/05966cb4-verdict.json, .coding-hermes/evidence/INT-CI-086-V2/235438a2-verdict.json and .coding-hermes/evidence/INT-CI-086-V2/864534bf-verdict.json (tracked mirrors of the detached judge worktree history, copied per the DF-085 recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49, and the third (864534bf) records a tier1 go_tests-only failure at an identical zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists in this tree and documents the /bin/sh -c wrapper self-match root cause, the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not the dir name), the -V verification-task pattern whose criteria forbid running the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. (3) The installed-build verification of that fix is recorded in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch, re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json independently grepped it at lines 976 and 2879, with the follow-up all-items-PRES-prescreen-artifact verdict mirrored at .coding-hermes/evidence/INT-CI-087/b54d4125-verdict.json. (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49, the runbook is absent, or row INT-CI-086-V2 is not complete.",
+      "status": "PASS",
+      "detail": "No test suite run (the criterion forbids it); every arm verified by file reads. ARM 1: python3 json.load parsed all three files \u2014 05966cb4 (task_id=INT-CI-086-V2, passed=True, commit=d492f85d89e9175ac4c98eec58a888c33fb96a49), 235438a2 (passed=True, same commit), 864534bf (passed=False, pass_class=tier1-only, lanes secrets/go_build/go_lint passed, go_tests failed wall=416.223s) \u2014 2/3 PASS; git ls-files lists all three tracked. Identical zero-product-diff tree proven: working_tree_content_fingerprint = 207f94b06e6c23f6663dee050df8595ce95a4e9470ab09bfbdbee0d48bb004bd in all three verdicts. Box-load attribution + disproof on board row INT-CI-086-V2 (tasks.jsonl line 1046 foreman_note): 'run3 FAIL tier1 go_tests-only at 416s under box load 25-32 with ZERO product diff \u2014 disproven by solo go test ./... -count=1 rc=0 in 4m27s', echoed in the INT-CI-087 audit event (events.jsonl id 1795277313244536069). ARM 2: runbook exists (2064 bytes, 40 lines) and contains all required content \u2014 '/bin/sh -c' wrapper self-match root cause, 'Kill the exact PIDs \u2014 never a blanket pattern kill', 'Verdict saved: <id> is a save id, NOT the history dir name', '<ROW>-V verification task whose criteria forbid running the suite', commits d8b50155 + faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. ARM 3: INT-CI-087 foreman_note (tasks.jsonl line 861) states the installed evaluator 'contains neutralize_pgrep_selfmatch' and records 'tick bunker-foreman-2026-12-03-10-47-42: re-verified live'; 58fc37cd-verdict.json line 19 records the installed-build grep at line 976 (def) and 2879 (call site), grep -c=2; b54d4125-verdict.json mirrored with all 3 items PASS, tier1 passed=True, and the prescreen artifact (band=UNRESOLVED, probability 0.26, missing_kind=none) present. ARM 4: python3 parse of tasks.jsonl line 1046 \u2192 id=INT-CI-086-V2, status=complete, commit_hash=d492f85d89e9175ac4c98eec58a888c33fb96a49. No FAILIF met."
+    },
+    {
+      "criterion": "Derived: the diff touches only evidence/board bookkeeping files \u2014 no product code or test files are modified, so the row's own 'NO code change, adds NO test' property holds in the actual diff.",
+      "status": "PASS",
+      "detail": "git diff --name-only = .coding-hermes/board/events.jsonl, .coding-hermes/board/tasks.jsonl, .gitreins/tasks.yaml only; events.jsonl numstat +1/-0 (single task_completed event, id 1795277313244536070); no .go/.py/test files in the change set; 864534bf-verdict.json review.summary: 'The diff only appends a schema-consistent INT-CI-086-V2 task record to .gitreins/tasks.yaml ... no code changes'.",
+      "derived": true
+    },
+    {
+      "criterion": "Derived: the modified bookkeeping files remain machine-parseable \u2014 .gitreins/tasks.yaml parses as valid YAML and .coding-hermes/board/tasks.jsonl parses line-by-line as JSONL, with the flipped row recording status complete.",
+      "status": "PASS",
+      "detail": "python3 yaml.safe_load on .gitreins/tasks.yaml parses 524 tasks with no error; every non-empty line of .coding-hermes/board/tasks.jsonl json.loads cleanly (bad=0); flipped row 'Evidence closure: tier-2 poller self-match...' has status=complete and completed_at=2026-12-07T00:20:32.958065+00:00, matching the appended events.jsonl timestamp 2026-12-07T00:20:26.",
+      "derived": true
+    }
+  ],
+  "failure_modes": [
+    {
+      "what": "A downstream automation that keys on the top-level 'passed' field of the mirrored INT-CI-087 verdicts would read 58fc37cd/b54d4125 as failed even though tier1 passed and every evaluated item is PASS \u2014 the documented degraded-prescreen artifact (pass_class=degraded, prescreen UNRESOLVED 0.05/0.26 with missing_kind=none).",
+      "where": ".coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json and b54d4125-verdict.json (top-level passed=false)",
+      "trigger": "Any consumer re-deriving board state from evidence verdicts by the 'passed' field instead of per-item status + tier1.passed",
+      "detected_by": "python3 json parse of both files showing passed=False with all items PASS and tier1 passed=True; disclosed on board row INT-CI-087 (tasks.jsonl line 861: 'overall stamped False via pass_class=degraded ... the documented degraded signature')",
+      "covered_in_this_pr": true
+    }
+  ],
+  "not_reviewed": {
+    "reason": "Full coverage \u2014 every changed file read (tasks.yaml diff hunk, tasks.jsonl rows 861 and 1046, events.jsonl appended line), all eight evidence JSON files parsed programmatically, the runbook read in full, and parse/grep commands run against the modified files. The upstream-fix grep at installed-evaluator lines 976/2879 and commits d8b50155/faafb0fd live outside this worktree (pipx venv and the gitreins repo), so they are verified as recorded claims, not re-executed \u2014 but the criterion only requires them to be recorded in this tree, which they are. No test suite was run, as the criterion itself forbids.",
+    "areas": []
+  },
+  "merge_recommendation": "needs_review",
+  "context_stats": {
+    "diff_source": "working-tree",
+    "diff_bytes": 5137,
+    "prompt_bytes": 17665
+  },
+  "provenance": {
+    "model": "glm-5.3-flash",
+    "base_url_source": "GITREINS_LLM_BASE_URL",
+    "api_key_source": "GITREINS_LLM_API_KEY"
+  },
+  "review": {
+    "reviewer_email": "totalwindupflightsystems@gmail.com",
+    "reviewer_name": "totalwindupflightsystems",
+    "commit_author_email": "totalwindupflightsystems@gmail.com",
+    "commit_author_name": "totalwindupflightsystems",
+    "self_review": true,
+    "findings": [],
+    "summary": "",
+    "error": "unparseable reviewer reply: no parseable JSON object in reply: ''",
+    "raw_reply": "",
+    "retry": {
+      "count": 1,
+      "raw_reply": "",
+      "reduced_input": true,
+      "input": "reduced"
+    },
+    "review_state": {
+      "emitted": [],
+      "carried": [],
+      "summary": {
+        "new": 0,
+        "carried": 0,
+        "resolved": 71
+      }
+    }
+  },
+  "tier1": {
+    "passed": true,
+    "any_failed": false,
+    "summary": "  \u2713 secrets \u2014 clean (gitleaks + builtin cross-check; scope: working-tree); scanners: nice=nice -n 10\n  \u2713 go_build \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_lint \u2014 ok; scanners: nice=nice -n 10\n  \u2713 go_tests \u2014 passed",
+    "source": "guards",
+    "lanes": {
+      "go_build": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 2.149
+      },
+      "go_lint": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 26.182
+      },
+      "go_tests": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 164.351
+      },
+      "secrets": {
+        "passed": true,
+        "skipped": false,
+        "skip_reason": "",
+        "exit_code": null,
+        "wall_seconds": 17.286
+      }
+    },
+    "total_wall_seconds": 209.968
+  },
+  "review_scope": "repo-read",
+  "criterion_source": "task+derived",
+  "summary": "Judge Result: INT-CI-087\n\nReview scope: repo-read (whole worktree; criteria source: task+derived)\n\nTier 2 (Agentic Evaluator): COMPLETE\n  \u2713 Evidence-closure task: this row requires NO code change and adds NO test, because the poller self-match defect it owns is fixed upstream in the gitreins engine; every arm below is verified by reading files that live in this repository. Do not run any test suite. (1) The three funded re-judge verdicts of task INT-CI-086-V2 are committed IN THIS REPO at .coding-hermes/evidence/INT-CI-086-V2/05966cb4-verdict.json, .coding-hermes/evidence/INT-CI-086-V2/235438a2-verdict.json and .coding-hermes/evidence/INT-CI-086-V2/864534bf-verdict.json (tracked mirrors of the detached judge worktree history, copied per the DF-085 recipe); at least two parse with task_id INT-CI-086-V2, passed true, commit d492f85d89e9175ac4c98eec58a888c33fb96a49, and the third (864534bf) records a tier1 go_tests-only failure at an identical zero-product-diff tree, attributed to box load 25-32 and disproven by a solo go test run that exited 0 in 4m27s. (2) .coding-hermes/runbooks/gitreins-judge-wedge-recovery.md exists in this tree and documents the /bin/sh -c wrapper self-match root cause, the exact-PID kill procedure, the UTC-dated history-dir mapping (saved id is not the dir name), the -V verification-task pattern whose criteria forbid running the suite, and upstream fix commits d8b50155 and faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. (3) The installed-build verification of that fix is recorded in this tree: the INT-CI-087 foreman_note on .coding-hermes/board/tasks.jsonl states the installed pipx evaluator contains the string neutralize_pgrep_selfmatch, re-verified live by tick bunker-foreman-2026-12-03-10-47-42, and verdict .coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json independently grepped it at lines 976 and 2879, with the follow-up all-items-PRES-prescreen-artifact verdict mirrored at .coding-hermes/evidence/INT-CI-087/b54d4125-verdict.json. (4) The board .coding-hermes/board/tasks.jsonl records row INT-CI-086-V2 with status complete and commit_hash d492f85d89e9175ac4c98eec58a888c33fb96a49. FAILIF any of the three verdict.json files is missing from this repo, fewer than one verdict parses passed true at commit d492f85d89e9175ac4c98eec58a888c33fb96a49, the runbook is absent, or row INT-CI-086-V2 is not complete.: No test suite run (the criterion forbids it); every arm verified by file reads. ARM 1: python3 json.load parsed all three files \u2014 05966cb4 (task_id=INT-CI-086-V2, passed=True, commit=d492f85d89e9175ac4c98eec58a888c33fb96a49), 235438a2 (passed=True, same commit), 864534bf (passed=False, pass_class=tier1-only, lanes secrets/go_build/go_lint passed, go_tests failed wall=416.223s) \u2014 2/3 PASS; git ls-files lists all three tracked. Identical zero-product-diff tree proven: working_tree_content_fingerprint = 207f94b06e6c23f6663dee050df8595ce95a4e9470ab09bfbdbee0d48bb004bd in all three verdicts. Box-load attribution + disproof on board row INT-CI-086-V2 (tasks.jsonl line 1046 foreman_note): 'run3 FAIL tier1 go_tests-only at 416s under box load 25-32 with ZERO product diff \u2014 disproven by solo go test ./... -count=1 rc=0 in 4m27s', echoed in the INT-CI-087 audit event (events.jsonl id 1795277313244536069). ARM 2: runbook exists (2064 bytes, 40 lines) and contains all required content \u2014 '/bin/sh -c' wrapper self-match root cause, 'Kill the exact PIDs \u2014 never a blanket pattern kill', 'Verdict saved: <id> is a save id, NOT the history dir name', '<ROW>-V verification task whose criteria forbid running the suite', commits d8b50155 + faafb0fd implementing _neutralize_pgrep_selfmatch in engine/evaluator.py. ARM 3: INT-CI-087 foreman_note (tasks.jsonl line 861) states the installed evaluator 'contains neutralize_pgrep_selfmatch' and records 'tick bunker-foreman-2026-12-03-10-47-42: re-verified live'; 58fc37cd-verdict.json line 19 records the installed-build grep at line 976 (def) and 2879 (call site), grep -c=2; b54d4125-verdict.json mirrored with all 3 items PASS, tier1 passed=True, and the prescreen artifact (band=UNRESOLVED, probability 0.26, missing_kind=none) present. ARM 4: python3 parse of tasks.jsonl line 1046 \u2192 id=INT-CI-086-V2, status=complete, commit_hash=d492f85d89e9175ac4c98eec58a888c33fb96a49. No FAILIF met.\n  \u2713 Derived: the diff touches only evidence/board bookkeeping files \u2014 no product code or test files are modified, so the row's own 'NO code change, adds NO test' property holds in the actual diff.: git diff --name-only = .coding-hermes/board/events.jsonl, .coding-hermes/board/tasks.jsonl, .gitreins/tasks.yaml only; events.jsonl numstat +1/-0 (single task_completed event, id 1795277313244536070); no .go/.py/test files in the change set; 864534bf-verdict.json review.summary: 'The diff only appends a schema-consistent INT-CI-086-V2 task record to .gitreins/tasks.yaml ... no code changes'.\n  \u2713 Derived: the modified bookkeeping files remain machine-parseable \u2014 .gitreins/tasks.yaml parses as valid YAML and .coding-hermes/board/tasks.jsonl parses line-by-line as JSONL, with the flipped row recording status complete.: python3 yaml.safe_load on .gitreins/tasks.yaml parses 524 tasks with no error; every non-empty line of .coding-hermes/board/tasks.jsonl json.loads cleanly (bad=0); flipped row 'Evidence closure: tier-2 poller self-match...' has status=complete and completed_at=2026-12-07T00:20:32.958065+00:00, matching the appended events.jsonl timestamp 2026-12-07T00:20:26.\n\nFailure modes (what can still go wrong):\n  \u2014 A downstream automation that keys on the top-level 'passed' field of the mirrored INT-CI-087 verdicts would read 58fc37cd/b54d4125 as failed even though tier1 passed and every evaluated item is PASS \u2014 the documented degraded-prescreen artifact (pass_class=degraded, prescreen UNRESOLVED 0.05/0.26 with missing_kind=none). (at .coding-hermes/evidence/INT-CI-087/58fc37cd-verdict.json and b54d4125-verdict.json (top-level passed=false)); trigger: Any consumer re-deriving board state from evidence verdicts by the 'passed' field instead of per-item status + tier1.passed; detected by: python3 json parse of both files showing passed=False with all items PASS and tier1 passed=True; disclosed on board row INT-CI-087 (tasks.jsonl line 861: 'overall stamped False via pass_class=degraded ... the documented degraded signature'); covered in this PR\n\nNot reviewed (coverage honesty):\n  basis: Full coverage \u2014 every changed file read (tasks.yaml diff hunk, tasks.jsonl rows 861 and 1046, events.jsonl appended line), all eight evidence JSON files parsed programmatically, the runbook read in full, and parse/grep commands run against the modified files. The upstream-fix grep at installed-evaluator lines 976/2879 and commits d8b50155/faafb0fd live outside this worktree (pipx venv and the gitreins repo), so they are verified as recorded claims, not re-executed \u2014 but the criterion only requires them to be recorded in this tree, which they are. No test suite was run, as the criterion itself forbids.\n\nOverall: PASS \u2713",
+  "evaluated_at": "2026-12-07T00:32:05.398091",
+  "version": "0.23.0",
+  "supersedes": null,
+  "superseded_by": null,
+  "evidence": {
+    "collected_at": "2026-12-07T00:32:05.598928+00:00",
+    "items": [
+      {
+        "name": "patch",
+        "label": "Landed commit patch",
+        "file": "commit.patch",
+        "bytes": 120497,
+        "truncated": false,
+        "source": "git show d77c7fae3867"
+      },
+      {
+        "name": "worktree",
+        "label": "Working-tree diff (graded)",
+        "file": "worktree.patch",
+        "bytes": 56356,
+        "truncated": false,
+        "source": "git diff HEAD (working tree)"
+      }
+    ],
+    "task_id": "INT-CI-087"
+  }
+}
