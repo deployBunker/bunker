@@ -6751,3 +6751,36 @@ tasks:
   status: complete
   created_at: '2026-12-07T06:29:55.310164+00:00'
   completed_at: '2026-12-07T07:02:25.478038+00:00'
+- id: OPS-009
+  title: Dual-key acceptance harmonization to canon + read-order fixture
+  criteria:
+  - "Dual-key census reaches zero divergent among open rows. PROOF: from the repository\
+    \ root run: python3 scripts/board_dual_key_census.py \u2014 its final stdout line\
+    \ must exactly match open=N dual_key=N divergent=0 with divergent=0, exit code\
+    \ 0; the script must exist as a tracked file and resolve the repository root from\
+    \ its own file path so it is cwd-independent. FAILIF: the script is absent from\
+    \ the judged tree, exits nonzero, or its final line reports divergent greater\
+    \ than zero. Baseline measured at base commit c800202c: open=200 dual_key=107\
+    \ divergent=98."
+  - 'Gate audit zero failing. PROOF: the tracked evidence file .coding-hermes/evidence/OPS-009/gate-audit.txt
+    exists in the judged tree and contains the literal command python3 /home/kara/.hermes/scripts/acceptance_gate.py
+    audit plus a summary line matching audit: [0-9]+ open rows, 0 failing, [0-9]+
+    passing. FAILIF: that evidence file is absent, or its summary line shows failing
+    greater than zero.'
+  - "Read-order contract fixture passes in both directions. PROOF: from the repository\
+    \ root run: bash scripts/test_acceptance_gate_read_order.sh \u2014 exit code 0;\
+    \ the tracked fixture must feed payload A where acceptance is clean and acceptance_criteria\
+    \ is garbage expecting PASS, and payload B where acceptance is garbage and acceptance_criteria\
+    \ is clean expecting REJECT, printing both direction outcomes, and its captured\
+    \ output must be committed at .coding-hermes/evidence/OPS-009/read-order-fixture.txt.\
+    \ FAILIF: the fixture is absent, exits nonzero, tests only one direction, or the\
+    \ captured output file is absent. Note: the gate at /home/kara/.hermes/scripts/acceptance_gate.py\
+    \ already grades acceptance first (repaired before this task; the before-repair\
+    \ state is the historical 2026-11-25 baseline of 82 failing) \u2014 the fixture\
+    \ locks the existing contract, it does not perform the flip."
+  - 'Clean landing naming repaired counts. PROOF: git log -1 --format=%s at the graded
+    tip contains both the literal OPS-009 and the literal divergent=0; git status
+    --porcelain prints nothing. FAILIF: the tip subject lacks the row id or the counts,
+    or porcelain output is non-empty.'
+  status: in_progress
+  created_at: '2026-12-07T07:26:11.740099+00:00'

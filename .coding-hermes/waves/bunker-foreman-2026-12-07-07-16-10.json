@@ -1,0 +1,38 @@
+{
+  "tick_id": "bunker-foreman-2026-12-07-07-16-10",
+  "project": "bunker-foreman",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "OPS-012",
+  "resume": "last tick bunker-foreman-2026-12-07-06-12-56 named block OPS-012; block still has ready rows (done 3/12) -> resume, not re-sample",
+  "mode": "serial",
+  "slots": 1,
+  "slots_math": "nproc=16 loadavg1=31.12 ceil=32 -> max(1, min(6, 16-32)) = 1 (loaded box -> 1 worker, not idle)",
+  "wave_budget": 12,
+  "ownership_receipt": "root gate PASS (git root == registered workdir, origin == git@github.com:deployBunker/bunker.git); marker probe scripts/check-operation-markers.sh verdict live_present (ORIG_HEAD age 2217s from prev tick's completed wt/OPS-010 FF merge, two normal commits after it, NO state dir) -> marker NOT deleted, stands down on deletion only; porcelain was 1 untracked wave manifest (tick 06-12-56) -> adopted by sibling unblock agent commit c800202c, pushed, re-capture CLEAN; census: own session bash + inert 36h-old sleep 999999 orphan under systemd --user (no children, writes nothing); CI observed: 2 green board-only runs + 1 in_progress battery (06:41Z OPS-010 run, single runner, not re-dispatched), zero failures",
+  "workers": [
+    {
+      "row": "OPS-009",
+      "arm": "dual-key acceptance harmonization to canon + read-order fixture + zero-failing audit evidence",
+      "premise_verified": "gate grades acceptance (canon) first: probe1 canon-garbage/legacy-clean -> REJECT, probe2 canon-clean/legacy-garbage -> PASS; live audit 200 open rows 0 failing; live dual-key census open=200 dual_key=107 divergent=98 (expect 0) -> real work = harmonize 98 rows",
+      "worktree": "/home/kara/worktrees/bunker-OPS-009",
+      "branch": "wt/OPS-009",
+      "base_sha": "c800202c",
+      "brief": "/home/kara/worktrees/wave-briefs-bf-20261207-071610/brief-OPS-009.md",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gitreins_task": "OPS-009",
+      "dispatch": "background hermes chat from worktree, liveness anchor = /proc cmdline + worktree writes"
+    }
+  ],
+  "path_reason": {
+    "OPS-001": "routed-out: gateway 429 admission control lives in coding-hermes-scheduler repo (verified by ticks 02-29-33/03-41-05); cross-file scheduled last tick",
+    "OPS-002": "routed-out: 502 circuit-breaker is scheduler spawn-path behavior, same class as OPS-001",
+    "OPS-003": "routed-out: drain-timeout requeue is scheduler graceful-shutdown path",
+    "OPS-005": "AC2/AC3 are foreman-harness owner arms, not repo-dispatchable",
+    "OPS-006": "census arm passed last tick; regression-harness arm belongs to foreman-harness owner",
+    "OPS-007": "P3, in-block, dispatchable next tick (serial slot this tick went to P2 OPS-009)",
+    "OPS-011": "long-horizon live probes (24h gateway.log window, owner wallet arm) - monitor row, not tick-completable",
+    "OPS-012": "owner-gated: fleet-ops approval for gitreins-repo battery run still outstanding per row note"
+  },
+  "merge_order": "single worker; merge wt/OPS-009 FF behind local gates, then judge at merged tip, then boardctl + task complete + board-close commit + push"
+}
