@@ -6827,3 +6827,20 @@ tasks:
   status: complete
   created_at: '2026-12-07T10:22:05.882533+00:00'
   completed_at: '2026-12-07T10:41:04.171110+00:00'
+- id: OPS-002
+  title: 'gateway 502 timeout storm: circuit-open and defer, not fail'
+  criteria:
+  - 'internal/hermes hermes client circuit-breaker lands with tests: go test ./internal/hermes/
+    -count=1 exits 0, git grep ''circuit'' matches internal/hermes, cmd/bunkerd compiles
+    with go build ./...'
+  status: complete
+  created_at: '2026-12-07T10:59:33.439013+00:00'
+  completed_at: '2026-12-07T11:24:02.223477+00:00'
+- id: OPS-003
+  title: 'graceful-shutdown drain timeout: requeue in-flight work, not fail'
+  criteria:
+  - 'internal/hermes drain controller lands with tests: git grep -l ''drain'' -- cmd/bunkerd/main.go
+    internal/hermes/ prints at least one path, go test ./internal/hermes/ -count=1
+    exits 0, go build ./... exits 0'
+  status: in_progress
+  created_at: '2026-12-07T11:35:44.864588+00:00'
