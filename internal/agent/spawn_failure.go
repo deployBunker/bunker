@@ -591,6 +591,22 @@ func removeUserSliceLimits(ctx context.Context, agentID string, logger *slog.Log
 		return fmt.Errorf("lookup %s: %w", username, err)
 	}
 	sliceName := fmt.Sprintf("user-%s.slice", u.Uid)
+
+	// BUNKER-001: `systemctl set-property` persists its own control drop-in
+	// (system.control), which the RemoveAll below never touches — a recycled
+	// uid would otherwise inherit the previous agent's limits. Revert the
+	// runtime properties through the same seam as the apply leg, BEFORE the
+	// hand-written drop-in dir goes away. This is NOT the INT-CI-100
+	// daemon-reload concern (no full tree reload here); it is still
+	// BEST-EFFORT: a failed revert is warned, never fails the rollback —
+	// the slice itself is torn down with the user either way.
+	if out, err := sliceApplySystemctl(ctx, "systemctl", "revert", sliceName); err != nil {
+		logger.Warn("failed to revert user slice runtime properties (best-effort)",
+			"slice", sliceName, "error", err, "output_tail", tailBytes(out))
+	} else {
+		logger.Info("reverted user slice runtime properties", "slice", sliceName)
+	}
+
 	dropinDir := userSliceDropinDir(u.Uid)
 	if err := os.RemoveAll(dropinDir); err != nil && !os.IsNotExist(err) {
 		logger.Warn("failed to remove user slice drop-in", "slice", sliceName, "error", err)

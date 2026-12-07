@@ -17,8 +17,15 @@ import (
 // for a unit that the following userdel / cgroup teardown removes anyway.
 //
 // This test drives the real function through a PATH stub and asserts the
-// subprocess is never launched. It is non-root: lookupAgentUser and
-// systemdUnitDirRoot are the existing package seams.
+// subprocess never launches a daemon-reload. It is non-root: lookupAgentUser
+// and systemdUnitDirRoot are the existing package seams.
+//
+// BUNKER-001: teardown now issues exactly ONE systemctl call — the
+// best-effort `revert <slice>` that clears the system.control drop-in
+// `set-property` persists (a recycled uid must not inherit the previous
+// agent's limits). That call goes through the sliceApplySystemctl seam, so
+// the PATH stub still exercises it, and this test now pins BOTH halves:
+// revert is allowed (and asserted), daemon-reload is still forbidden.
 func TestRemoveUserSliceLimitsDoesNotDaemonReload(t *testing.T) {
 	const uid = "61337"
 
@@ -61,7 +68,10 @@ func TestRemoveUserSliceLimitsDoesNotDaemonReload(t *testing.T) {
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatalf("read systemctl log: %v", err)
 	}
-	if got := strings.TrimSpace(string(out)); got != "" {
-		t.Errorf("teardown must not run systemctl (daemon-reload is 15s of pure destroy cost on bunker-mvp); invoked: %q", got)
+	got := strings.TrimSpace(string(out))
+	// BUNKER-001: exactly the targeted revert — and the INT-CI-100
+	// prohibition holds: no daemon-reload in teardown, ever.
+	if got != "revert user-61337.slice" {
+		t.Errorf("teardown must run exactly `revert <slice>` (clears set-property's system.control drop-in) and NEVER daemon-reload (15s of pure destroy cost on bunker-mvp); invoked: %q", got)
 	}
 }

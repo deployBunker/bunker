@@ -1727,7 +1727,44 @@ func applyUserSliceLimits(ctx context.Context, u *user.User, cpuQuota float64, m
 	}
 	logger.Info("user slice daemon-reload complete",
 		"slice", sliceName, "elapsed_ms", time.Since(reloadStarted).Milliseconds())
+
+	// BUNKER-001: systemd-257 hosts — daemon-reload does not materialize slice
+	// cgroup attrs for an already-active slice; `set-property` does
+	// (live-proven 2026-12-06, bunker-las-03, systemd 257.13). Runtime-apply
+	// the SAME knob pairs the drop-in was built from. This leg is
+	// BEST-EFFORT: on systemd-255 hosts the reload path already converges, so
+	// a set-property failure must not regress them — the landing check
+	// (verifyContainmentLandingConverged) remains the single loud gate that
+	// decides spawn success. PERF-022: the leg's wall time is attributable
+	// from the phase table like the reload's.
+	setpropStarted := time.Now()
+	setpropArgs := make([]string, 0, len(sliceKnobs)+2)
+	setpropArgs = append(setpropArgs, "set-property", sliceName)
+	for _, k := range sliceKnobs {
+		setpropArgs = append(setpropArgs, k.Name+"="+k.Value)
+	}
+	if out, err := sliceApplySystemctl(ctx, "systemctl", setpropArgs...); err != nil {
+		logger.Warn("user slice set-property runtime apply failed (degradable)",
+			"slice", sliceName, "error", err,
+			"output_tail", tailBytes(out), "elapsed_ms",
+			time.Since(setpropStarted).Milliseconds())
+	} else {
+		logger.Info("user slice set-property runtime apply complete",
+			"slice", sliceName, "elapsed_ms", time.Since(setpropStarted).Milliseconds())
+	}
 	return content, nil
+}
+
+// tailBytes is the stderr-tail helper the best-effort legs log with: cgroup
+// failures only matter at the end of systemctl's output, and a full dump in a
+// warning line would bury the phase table. Last 256 bytes are enough.
+func tailBytes(b []byte) string {
+	const tailLen = 256
+	s := strings.TrimRight(string(b), "\n")
+	if len(s) <= tailLen {
+		return s
+	}
+	return "…" + s[len(s)-tailLen:]
 }
 
 // writeOwnerMarker stamps this daemon's restart-stable instance identity into
