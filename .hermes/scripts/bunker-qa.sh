@@ -4759,6 +4759,75 @@ disconnect_suite_counts() { # <log> — require evidence that tests actually ran
 disconnect_log_valid() { # <log> — cut marker AND non-vacuous test counts are required
   grep -q '^NETWORK_CUT_APPLIED$' "\$1" 2>/dev/null && disconnect_suite_counts "\$1"
 }
+# QA-BUNKER-095: a go suite under the offline cut can die with a TOOLCHAIN
+# refusal — "go: go.mod requires go >= X (running go Y; GOTOOLCHAIN=...)" or
+# "go: download goX for linux/amd64: toolchain not available" — before a
+# single test runs. The log then carries no suite counts, so the counts gate
+# would read the refusal as generic UNVERIFIED, and a native_cmd wrapper that
+# swallows the go exit would fall through to the final arm, which grades OK
+# "fails fast on disconnect" when the log carries no failure record — a false
+# green over a suite that never ran. Classified explicitly here: an
+# environment floor refusal is never a disconnect finding and must never
+# grade OK.
+go_toolchain_refusal_cause() { # <log> — print the line proving the go toolchain refused the module floor
+  grep -m1 -E '^go: (go\.mod requires go >= |this module requires go >= |download go[0-9]+(\.[0-9]+)* for .*: toolchain not available|invalid toolchain:|required toolchain .* is not installed)|^golang\.org/toolchain@.* module lookup' "\$1" 2>/dev/null | cut -c1-220
+}
+go_toolchain_refusal() { # <log> — 0 when the log carries the toolchain-refusal signature (the suite never ran)
+  [ -n "\$(go_toolchain_refusal_cause "\$1")" ]
+}
+# QA-BUNKER-095: resolve the toolchain env for the offline cut. The leg hard-
+# bound GOTOOLCHAIN on the go inherited from PATH; a repo whose go.mod declares
+# a newer toolchain than that go refused with "go.mod requires go >= X" instead
+# of producing suite counts. Pin the BOOTSTRAPPED toolchain: prepend its bin dir
+# to PATH so the bootstrapped go serves the cut, and when the bootstrapped
+# binary IS exactly the go.mod-declared toolchain, set GOTOOLCHAIN=go<declared>
+# — that named toolchain is satisfied by a real local binary, so GOPROXY=off
+# keeps the cut fully offline with zero download attempts. Otherwise stay on
+# GOTOOLCHAIN=auto + GOPROXY=off: auto serves the newer local toolchain or a
+# PATH/cached one and never downloads while GOPROXY=off. Harmless for non-Go
+# native_cmd values (npm/pytest/cargo ignore go env; the PATH prepend only
+# adds a go bin dir).
+qa_disconnect_toolchain_env() { # sets QA_DTC_GOTOOLCHAIN / QA_DTC_PATH_BIN / QA_DTC_NOTE for the repo this shell runs in
+  QA_DTC_GOTOOLCHAIN="auto"
+  QA_DTC_PATH_BIN=""
+  QA_DTC_NOTE="GOTOOLCHAIN=auto + GOPROXY=off (no go.mod or no declared go/toolchain directive resolved)"
+  [ -f go.mod ] || return 0
+  _qa_dtc_decl="\$( grep -E '^toolchain[[:space:]]' go.mod 2>/dev/null | awk '{print \$2}' | head -1 )"
+  [ -z "\$_qa_dtc_decl" ] && _qa_dtc_decl="\$( grep -E '^go[[:space:]]' go.mod 2>/dev/null | awk '{print \$2}' | head -1 )"
+  case "\$_qa_dtc_decl" in
+    ''|*[!0-9.]*)
+      QA_DTC_NOTE="GOTOOLCHAIN=auto + GOPROXY=off (go.mod present but no parseable go/toolchain directive)"
+      unset _qa_dtc_decl
+      return 0;;
+  esac
+  _qa_dtc_bin="\$HOME/tools/go/bin/go"
+  if [ ! -x "\$_qa_dtc_bin" ]; then
+    if [ -n "\${GO_EFFECTIVE_PATH:-}" ] && [ -x "\$GO_EFFECTIVE_PATH" ]; then
+      _qa_dtc_bin="\$GO_EFFECTIVE_PATH"
+    elif command -v go >/dev/null 2>&1; then
+      _qa_dtc_bin="\$(command -v go)"
+    else
+      QA_DTC_NOTE="no bootstrapped toolchain (\$HOME/tools/go), no GO_EFFECTIVE_PATH, no go on PATH (go.mod declares \$_qa_dtc_decl)"
+      unset _qa_dtc_decl
+      return 0
+    fi
+  fi
+  _qa_dtc_bin_dir="\$(dirname "\$_qa_dtc_bin")"
+  # read the bootstrapped binary's OWN version — a version-only probe in a
+  # neutral cwd with GOWORK=off, so a go.mod/go.work in the repo cwd cannot
+  # make auto report (or download) a different toolchain than the bootstrapped
+  # binary really is; the suite run env is governed by QA_DTC_GOTOOLCHAIN
+  # below, never by this probe binding.
+  _qa_dtc_v="\$( cd / 2>/dev/null && GOWORK=off "\$_qa_dtc_bin" version 2>/dev/null | sed 's/.*go\\([0-9][0-9.]*\\).*/\\1/' )"
+  if [ -n "\$_qa_dtc_v" ] && [ "\$_qa_dtc_v" = "\$_qa_dtc_decl" ]; then
+    QA_DTC_GOTOOLCHAIN="go\$_qa_dtc_decl"
+    QA_DTC_NOTE="pinned GOTOOLCHAIN=go\$_qa_dtc_decl (bootstrapped go \$_qa_dtc_bin is exactly the go.mod-declared toolchain; PATH prepends \$_qa_dtc_bin_dir; GOPROXY=off runs it offline with zero download attempts)"
+  else
+    QA_DTC_NOTE="GOTOOLCHAIN=auto + GOPROXY=off (bootstrapped \${_qa_dtc_v:-unknown} at \$_qa_dtc_bin vs declared \$_qa_dtc_decl — auto serves the newer local toolchain or a PATH/cached one, never downloads)"
+  fi
+  QA_DTC_PATH_BIN="\$_qa_dtc_bin_dir"
+  unset _qa_dtc_decl _qa_dtc_bin _qa_dtc_bin_dir _qa_dtc_v
+}
 # QA-MUSTER-025-R2-R2: size the cut from a COMPLETED SUCCESSFUL full-suite
 # baseline: the tests cell's measured wall time (TEST_RC=0, non-vacuous),
 # else the ci-pass native fallback (nat_rc=0). A passing act leg leaves
@@ -4780,11 +4849,22 @@ fi
 # QA-HERMES-DAGGER-13: GOPROXY=off makes module fetch fail fast instead of
 # blocking on the dead proxy; with the warm cache from the native run the
 # build succeeds offline, so the disconnect cut is exercised against a real
-# build. GOTOOLCHAIN=auto prevents a toolchain download attempt. These env
-# vars are harmless for non-Go native_cmd values (npm/pytest/cargo ignore them).
+# build. These env vars are harmless for non-Go native_cmd values (npm/pytest/
+# cargo ignore them).
+# QA-BUNKER-095: the cut used to hard-bind GOTOOLCHAIN on the go inherited from
+# PATH — a repo whose go.mod declares a newer toolchain than that go refused
+# with a "go.mod requires go >= X" refusal before a single test and the cell
+# graded off an empty log. qa_disconnect_toolchain_env resolves the env from go.mod and
+# the BOOTSTRAPPED toolchain instead: PATH prepends the bootstrapped bin dir,
+# GOTOOLCHAIN is pinned to the declared toolchain when the bootstrapped binary
+# IS it, else auto+GOPROXY=off (auto never downloads while GOPROXY=off).
+qa_disconnect_toolchain_env
+if [ -n "\$QA_DTC_PATH_BIN" ]; then _disc_tc_path="\$QA_DTC_PATH_BIN:\$PATH"; else _disc_tc_path="\$PATH"; fi
 { echo NETWORK_CUT_APPLIED
-  HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 GOFLAGS=-mod=mod GOPROXY=off GOSUMDB=off GOTOOLCHAIN=auto timeout \$disc_window bash -c "\${native_cmd:-$native_cmd}"
+  echo "TOOLCHAIN-PIN: \$QA_DTC_NOTE"
+  GOTOOLCHAIN="\$QA_DTC_GOTOOLCHAIN" PATH="\$_disc_tc_path" HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 GOFLAGS=-mod=mod GOPROXY=off GOSUMDB=off timeout \$disc_window bash -c "\${native_cmd:-$native_cmd}"
 } >\$LOGD/disc.log 2>&1; disc_rc=\$?
+unset _disc_tc_path
 # QA-BUNKER-56-R2: this whole ladder is AGENT-side — suite_dur/LOGD/disc_rc are
 # assigned by the rendered script (above), so their refs stay escaped for the
 # heredoc (36dbac06 un-escaped three of them and the generator's own set -u
@@ -4798,6 +4878,11 @@ native_dur=\$suite_dur
 # An empty subject is not a disconnect verdict: the probe may never have run.
 if [ ! -s "\$LOGD/disc.log" ]; then
   cell chaos-disconnect UNVERIFIED "disc.log is EMPTY — the disconnect cut has no subject log; suite execution is unverified"
+elif go_toolchain_refusal "\$LOGD/disc.log"; then
+  # QA-BUNKER-095: a toolchain refusal is an environment floor failure that
+  # precedes every graded OK arm — the suite never ran, so "fails fast on
+  # disconnect" would be a false green over a refusal log.
+  cell chaos-disconnect INFO "ENV-BLOCKED: the go toolchain refused the module go.mod floor, so NO tests ran under the cut and the network cut was never exercised — environment, never network; explicitly NOT gradable OK (rc=\$disc_rc; QA-BUNKER-095): \$(go_toolchain_refusal_cause \$LOGD/disc.log)"
 elif { [ \$disc_rc -eq 0 ] || [ \$disc_rc -eq 1 ]; } && ! disconnect_log_valid "\$LOGD/disc.log"; then
   cell chaos-disconnect UNVERIFIED "disconnect log lacks NETWORK_CUT_APPLIED or suite counts — the cut/result is unverified: \$(tail -3 \$LOGD/disc.log)"
 elif [ \$disc_rc -eq 0 ]; then cell chaos-disconnect INFO "passes with network cut (no network dep)"
