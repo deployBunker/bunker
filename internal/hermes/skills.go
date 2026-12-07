@@ -25,6 +25,12 @@ type SkillManager struct {
 	// hermesBin is the hermes CLI binary used to install skills.
 	// Defaults to "hermes" (resolved via PATH); tests override it with a stub.
 	hermesBin string
+
+	// admission bounds gateway-facing hermes launches to the gateway's
+	// fleet-wide concurrent-runs ceiling and turns 429 saturation into
+	// backoff/defer/retry instead of a failed tick. NIL ONLY in tests that
+	// build SkillManager by hand; NewSkillManager wires it.
+	admission *gatewayAdmission
 }
 
 // NewSkillManager creates a new SkillManager.
@@ -35,6 +41,7 @@ func NewSkillManager(cfg *config.Config, logger *slog.Logger) *SkillManager {
 		logger:    logger,
 		skillsDir: skillsDir,
 		hermesBin: "hermes",
+		admission: newGatewayAdmission(),
 	}
 }
 
@@ -120,18 +127,25 @@ func (sm *SkillManager) installCoreSkills(ctx context.Context, agentID, agentSki
 	}
 
 	for _, skill := range coreSkills {
-		cmd := exec.CommandContext(ctx, sm.hermesBin, "skill", "install", skill)
-		cmd.Dir = agentSkillsDir
-		cmd.Env = append(os.Environ(),
-			"HERMES_HOME="+agentSkillsDir,
-		)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			// Log but don't fail — hermes CLI may not be installed.
+		label := fmt.Sprintf("skill install %s", skill)
+		out, err := sm.admission.Run(ctx, label, func(ctx context.Context) (string, error) {
+			cmd := exec.CommandContext(ctx, sm.hermesBin, "skill", "install", skill)
+			cmd.Dir = agentSkillsDir
+			cmd.Env = append(os.Environ(),
+				"HERMES_HOME="+agentSkillsDir,
+			)
+			outBytes, cerr := cmd.CombinedOutput()
+			return string(outBytes), cerr
+		})
+		if err != nil {
+			// Log but don't fail — hermes CLI may not be installed. The
+			// admission layer already retried the gateway's 429 saturation
+			// rejections; anything left is a real failure, logged loudly.
 			sm.logger.Debug("skill install attempt",
 				"skill", skill,
 				"agent_id", agentID,
 				"error", err,
-				"output", strings.TrimSpace(string(out)),
+				"output", strings.TrimSpace(out),
 			)
 		} else {
 			sm.logger.Info("skill installed", "skill", skill, "agent_id", agentID)
