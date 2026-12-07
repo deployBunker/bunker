@@ -16,15 +16,21 @@ package agent
 // root, no real systemd:
 //
 //  1. TestBUNKER001_ApplyIssuesSetPropertyAfterReload — the apply path
-//     issues `systemctl set-property <slice> <knob pairs…>` through the
-//     sliceApplySystemctl seam, with the EXACT argv built from the SAME
-//     sliceKnobs the drop-in content was rendered from, AFTER the
-//     daemon-reload leg.
+//     issues `systemctl set-property <slice> <Name>=<Value>` THROUGH the
+//     sliceApplySystemctl seam ONE CALL PER KNOB PAIR, in sliceKnobs order
+//     and with the SAME sliceKnobs the drop-in content was rendered from,
+//     AFTER the daemon-reload leg. (Rework-1: systemd's set-property
+//     assignment parser rejects the range form of Limit* — "soft:hard" — so
+//     an atomic single call carries the whole knob list; one rejected
+//     pair starved every good pair. Bunker-las-03 journal, 2026-12-06:
+//     "Unknown assignment: LimitNOFILE=65536:65536", swap/high never
+//     applied.)
 //
 //  2. TestBUNKER001_SetPropertyFailureIsWarningOnly — a non-zero
 //     set-property exit does NOT fail the stage: content is still returned,
 //     error is nil (reload failure semantics unchanged: still
-//     errSliceApplyWrite-wrapped, content riding along).
+//     errSliceApplyWrite-wrapped, content riding along), and the remaining
+//     pairs' calls are still issued (TestBUNKER001_FailingKnobDoesNotStarveOtherPairs).
 //
 //  3. TestBUNKER001_RevertInRollbackCleanup — removeUserSliceLimits issues
 //     `systemctl revert <slice>` through the same seam (set-property
@@ -125,16 +131,19 @@ func TestBUNKER001_ApplyIssuesSetPropertyAfterReload(t *testing.T) {
 	}
 
 	calls := fake.snapshot()
-	if len(calls) != 2 {
-		t.Fatalf("the apply issued %d seam calls, want exactly 2 (daemon-reload then set-property): %v", len(calls), calls)
+	if len(calls) != 1+len(bunker001Knobs) {
+		t.Fatalf("the apply issued %d seam calls, want exactly %d (daemon-reload then one set-property per knob pair): %v",
+			len(calls), 1+len(bunker001Knobs), calls)
 	}
-	wantReload := "systemctl daemon-reload"
-	wantSetProp := "systemctl set-property user-4242.slice MemorySwapMax=0 MemoryHigh=8388608"
-	if calls[0] != wantReload {
-		t.Fatalf("call 1 = %q, want %q (the reload leg must run first)", calls[0], wantReload)
+	if calls[0] != "systemctl daemon-reload" {
+		t.Fatalf("call 1 = %q, want %q (the reload leg must run first)", calls[0], "systemctl daemon-reload")
 	}
-	if calls[1] != wantSetProp {
-		t.Fatalf("call 2 = %q, want %q (one arg per knob pair, from the SAME sliceKnobs)", calls[1], wantSetProp)
+	for i, k := range bunker001Knobs {
+		want := "systemctl set-property user-4242.slice " + k.Name + "=" + k.Value
+		if calls[i+1] != want {
+			t.Fatalf("set-property call %d = %q, want %q (one call per knob pair, in sliceKnobs order)",
+				i+1, calls[i+1], want)
+		}
 	}
 
 	// The drop-in content is what was written to disk AND returned — the
@@ -170,8 +179,9 @@ func TestBUNKER001_SetPropertyFailureIsWarningOnly(t *testing.T) {
 		if err != nil {
 			t.Fatalf("a failed set-property must not fail the stage: %v", err)
 		}
-		if fake.setPropsSeen != 1 {
-			t.Fatalf("the set-property leg ran %d times, want 1: %v", fake.setPropsSeen, fake.snapshot())
+		if fake.setPropsSeen != len(bunker001Knobs) {
+			t.Fatalf("a per-knob rejection must still issue a set-property call for EVERY pair: ran %d, want %d: %v",
+				fake.setPropsSeen, len(bunker001Knobs), fake.snapshot())
 		}
 	})
 
@@ -194,6 +204,64 @@ func TestBUNKER001_SetPropertyFailureIsWarningOnly(t *testing.T) {
 			t.Fatalf("a set-property call followed a failed reload — the legs are mis-ordered: %v", fake.calls)
 		}
 	})
+}
+
+// 2b. the exact live failure shape: one REJECTED pair (the Limit* range
+// form systemd's set-property parser cannot parse) must not starve the
+// OTHER pairs — their calls are still issued, the leg still warns only,
+// and the returned content keeps riding the full knob set.
+func TestBUNKER001_FailingKnobDoesNotStarveOtherPairs(t *testing.T) {
+	u := bunker001SliceFixture(t)
+	failingPair := "LimitNOFILE=65536:65536"
+	knobs := []SystemdKnob{
+		{Name: "MemorySwapMax", Value: "0"},
+		{Name: "LimitNOFILE", Value: "65536:65536"},
+		{Name: "MemoryHigh", Value: "8388608"},
+	}
+
+	var mu sync.Mutex
+	var calls []string
+	bunker001StubCtl(t, func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		line := strings.TrimSpace(name + " " + strings.Join(args, " "))
+		mu.Lock()
+		calls = append(calls, line)
+		mu.Unlock()
+		if strings.Contains(line, failingPair) {
+			// The live bunker-las-03 failure: systemd's assignment
+			// parser rejects the pair with exit 1.
+			return []byte("Unknown assignment: " + failingPair), errors.New("exit status 1")
+		}
+		return []byte(""), nil
+	})
+
+	content, err := applyUserSliceLimits(context.Background(), u, 2.0, 4<<30, 0, 0, 0, knobs, testLogger())
+	if err != nil {
+		t.Fatalf("a rejected knob must warn and continue, not fail the leg: %v", err)
+	}
+
+	mu.Lock()
+	got := append([]string(nil), calls...)
+	mu.Unlock()
+	// One reload, then one set-property per pair in sliceKnobs order —
+	// the rejected middle pair must not prevent the pairs before AND
+	// after it from being applied.
+	want := []string{
+		"systemctl daemon-reload",
+		"systemctl set-property user-4242.slice MemorySwapMax=0",
+		"systemctl set-property user-4242.slice " + failingPair,
+		"systemctl set-property user-4242.slice MemoryHigh=8388608",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("the leg issued %d calls, want %d: %v", len(got), len(want), got)
+	}
+	for i, w := range want {
+		if got[i] != w {
+			t.Fatalf("call %d = %q, want %q", i+1, got[i], w)
+		}
+	}
+	if !strings.Contains(content, failingPair) {
+		t.Fatalf("the returned content lost the rejected pair: %q", content)
+	}
 }
 
 // 3. the rollback cleanup issues revert, best-effort

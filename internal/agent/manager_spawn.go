@@ -1737,21 +1737,30 @@ func applyUserSliceLimits(ctx context.Context, u *user.User, cpuQuota float64, m
 	// (verifyContainmentLandingConverged) remains the single loud gate that
 	// decides spawn success. PERF-022: the leg's wall time is attributable
 	// from the phase table like the reload's.
+	// BUNKER-001 rework-1: one set-property call PER knob pair. systemd's
+	// set-property assignment parser rejects the range form of Limit*
+	// ("soft:hard" — live-instrumented on bunker-las-03: the atomic single
+	// call failed on `Unknown assignment: LimitNOFILE=65536:65536` and the
+	// whole list, MemorySwapMax/MemoryHigh included, was never applied).
+	// Keep the BEST-EFFORT semantics: a pair whose set-property rejects is a
+	// warning naming the pair, and the remaining pairs still run — the
+	// landing check (verifyContainmentLandingConverged) remains the single
+	// loud gate that decides spawn success. PERF-022: the leg's wall time is
+	// attributable from one phase-table line covering the whole leg.
 	setpropStarted := time.Now()
-	setpropArgs := make([]string, 0, len(sliceKnobs)+2)
-	setpropArgs = append(setpropArgs, "set-property", sliceName)
 	for _, k := range sliceKnobs {
-		setpropArgs = append(setpropArgs, k.Name+"="+k.Value)
+		pair := k.Name + "=" + k.Value
+		if out, err := sliceApplySystemctl(ctx, "systemctl", "set-property", sliceName, pair); err != nil {
+			logger.Warn("user slice set-property runtime apply failed (degradable)",
+				"slice", sliceName,
+				"knob", pair,
+				"error", err,
+				"output_tail", tailBytes(out))
+			continue
+		}
 	}
-	if out, err := sliceApplySystemctl(ctx, "systemctl", setpropArgs...); err != nil {
-		logger.Warn("user slice set-property runtime apply failed (degradable)",
-			"slice", sliceName, "error", err,
-			"output_tail", tailBytes(out), "elapsed_ms",
-			time.Since(setpropStarted).Milliseconds())
-	} else {
-		logger.Info("user slice set-property runtime apply complete",
-			"slice", sliceName, "elapsed_ms", time.Since(setpropStarted).Milliseconds())
-	}
+	logger.Info("user slice set-property runtime apply complete",
+		"slice", sliceName, "elapsed_ms", time.Since(setpropStarted).Milliseconds())
 	return content, nil
 }
 
