@@ -1240,17 +1240,17 @@ tasks:
   created_at: '2026-09-11T13:13:39.797969+00:00'
   completed_at: '2026-09-11T13:32:17.905106+00:00'
 - id: GAP-067
-  title: '[Bane 09-02] Containment-exposure feature flag + system-info marker'
+  title: containment-exposure feature flag + system-info marker
   criteria:
-  - containment.disclosure flag settable globally in config and via BUNKERD_CONTAINMENT_DISCLOSURE,
-    HIDDEN by default (zero behavioral difference off); probe allowlist (uname/hostname/uptime/free/df/id/whoami/os-release/lsb_release)
-    appends marker line, exit code unchanged, non-probe commands unmodified; BUNKER_SANDBOX=1
-    in agent sessions when on, absent when off; env override beats config file; config.yaml
-    + config.example.yaml + README + specs updated; strict allowlist matcher table-driven
-    unit tests; live E2E flag on/off on bunker-mvp; VERIFY-PASS evidence committed
-  status: complete
-  created_at: '2026-11-12T09:58:51.356771+00:00'
-  completed_at: '2026-11-12T10:43:19.164137+00:00'
+  - 'PROOF at graded tip: go build ./... && go vet ./... exit 0 in the repo; config
+    carries containment.disclosure flag with env override BUNKERD_CONTAINMENT_DISCLOSURE
+    (env beats file, covered by a test); table-driven tests cover the probe allowlist
+    matcher and prove flag-off output is byte-identical and flag-on probes end with
+    a greppable marker line without altering exit codes; BUNKER_SANDBOX=1 injected
+    with flag on. FAILIF: any named gate nonzero, marker changes exit codes, or non-probe
+    commands (ls/echo) are modified.'
+  status: in_progress
+  created_at: '2026-12-07T16:28:12.587555+00:00'
 - id: GAP-070
   title: 'Durable agent registry: persist + reconcile + compact + idempotent destroy'
   criteria:
@@ -6845,3 +6845,15 @@ tasks:
   status: complete
   created_at: '2026-12-07T11:35:44.864588+00:00'
   completed_at: '2026-12-07T15:58:28.662286+00:00'
+- id: QA-BUNKER-095
+  title: bunker-qa.sh disconnect leg toolchain pinning
+  criteria:
+  - 'PROOF at graded tip: .hermes/scripts/bunker-qa.sh pins the bootstrapped toolchain
+    and sets GOTOOLCHAIN from the target go.mod (or GOTOOLCHAIN=auto with GOPROXY=off)
+    instead of unconditional GOTOOLCHAIN=local, verified offline by a bash -n plus
+    a scratch-repo disconnect-leg probe whose output shows real suite-count parsing
+    (not ''go.mod requires go >='') and a graded OK/FAIL/HANG verdict path. FAILIF:
+    the disconnect leg still hard-sets GOTOOLCHAIN=local or verdicts degrade to UNVERIFIED
+    when suites actually ran.'
+  status: in_progress
+  created_at: '2026-12-07T16:28:14.028558+00:00'

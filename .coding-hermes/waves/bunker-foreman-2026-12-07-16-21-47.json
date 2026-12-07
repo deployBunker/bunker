@@ -1,0 +1,41 @@
+{
+  "tick": "bunker-foreman-2026-12-07-16-21-47",
+  "wave_id": "bunker-foreman-2026-12-07-16-21-47",
+  "created_utc": "2026-12-07T16:30:00Z",
+  "slots_policy": "slots=max(1,min(6,nproc-ceil(loadavg1)))=5 (nproc=16, load1=10.08 at compose time)",
+  "wave_size": 2,
+  "wave_size_reason": "2 feature rows chosen; tier-2 judges are sequential in one checkout (~26 min each) and the 2h tick bound cannot carry more big-feature judge+merge legs; cross-block fill per foreman clause 17 (primary block INFRA-ACCESS-001 has no code rows - foreman-direct verification leg instead)",
+  "resume_note": "last tick handoff resumed OPS-012; all 4 rows owner-gated/foreign 3rd tick running -> no eligible rows, next ranked DRIVE block INFRA-ACCESS-001 taken per block doctrine",
+  "rows": [
+    {
+      "row": "GAP-067",
+      "block": "GAP-188",
+      "worktree": "/home/kara/worktrees/bunker-GAP-067",
+      "branch": "wt/GAP-067",
+      "brief": "/tmp/brief-GAP-067-bunker.txt",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "depends_on": [],
+      "seam": "internal/agent exec builder + internal/config + config.example.yaml + README + specs"
+    },
+    {
+      "row": "QA-BUNKER-095",
+      "block": "QA-BUNKER-131",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-095",
+      "branch": "wt/QA-BUNKER-095",
+      "brief": "/tmp/brief-QA-BUNKER-095-bunker.txt",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "depends_on": [],
+      "seam": ".hermes/scripts/bunker-qa.sh (harness)"
+    }
+  ],
+  "foreman_direct": [
+    {"row": "INFRA-ACCESS-001", "work": "arms 1/2/4: 10x10 fresh-connection window both addresses, ssh config preference + 10x echo OK, on-host ss -ltn; arm 3 (two QA battery runs) owner-gated per OPS-012 policy"},
+    {"row": "INT-CI-104", "work": "run verify_steps: confirm superseding green heads on main; close evidence-only if verified"},
+    {"row": "INT-CI-105", "work": "run verify_steps: confirm superseding green heads; close evidence-only if verified"},
+    {"row": "QA-BUNKER-42", "work": "local rotation probe arm only (ssh-keygen -lf on the key file); key replacement/install is owner-gated credential work"},
+    {"row": "CI-dec48f0d", "work": "triage failure run at 15:18Z (dec48f0d residue commit); file INT-CI row if not covered"}
+  ],
+  "merge_plan": "serial merges gated per bunker skill: gofmt-d check, go build ./..., go vet ./..., targeted/bounded go test, gitreins guard; gitreins task create+start before dispatch, judge after merge, boardctl update --status complete --evidence-run-id, then lifecycle complete"
+}
