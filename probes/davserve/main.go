@@ -95,6 +95,13 @@ func main() {
 		fmt.Fprintf(os.Stderr, "davserve: %v\n", err)
 		os.Exit(1)
 	}
+	// The signal handler is registered BEFORE the URL=/ROOT=/WATCH= lines
+	// print, so a signal sent after the lines are read can never race the
+	// registration: once the lines are visible, the handler is guaranteed to
+	// be in place.
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+
 	fmt.Printf("URL=%s\n", s.URL)
 	fmt.Printf("ROOT=%s\n", s.Root)
 	if resolved != nil {
@@ -106,8 +113,6 @@ func main() {
 	}
 	os.Stdout.Sync()
 
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	<-sig
 	_ = s.Close()
 }

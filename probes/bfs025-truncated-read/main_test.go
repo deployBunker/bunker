@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"os"
@@ -355,6 +356,132 @@ func TestMainSetupRefusals(t *testing.T) {
 			t.Errorf("refusal does not name the work dir:\n%s", out)
 		}
 	})
+}
+
+// TestWriteFailureReport pins the diagnostic report main() prints before its
+// exit 1: the ARMS FAIL banner plus one line per recorded check failure.
+func TestWriteFailureReport(t *testing.T) {
+	saved := failures
+	defer func() { failures = saved }()
+	failures = []string{"SILENT TRUNCATION: the splice reader received 5 of 82 bytes with rc=0"}
+
+	var buf bytes.Buffer
+	writeFailureReport(&buf)
+	for _, want := range []string{
+		"\nBFS-025 ARMS: FAIL\n",
+		"  - SILENT TRUNCATION: the splice reader received 5 of 82 bytes with rc=0\n",
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("report missing %q:\n%q", want, buf.String())
+		}
+	}
+}
+
+// overrideProcMounts swaps in a /proc/mounts source for the duration of fn,
+// restoring the production read afterwards.
+func overrideProcMounts(t *testing.T, content []byte, err error) {
+	t.Helper()
+	saved := readProcMounts
+	readProcMounts = func() ([]byte, error) { return content, err }
+	t.Cleanup(func() { readProcMounts = saved })
+}
+
+// TestIsMountSourceFailures covers the injection-seam paths a real host cannot
+// produce: a mount table that cannot be read claims nothing (no guess), and a
+// table that names the directory is reported as a mount.
+func TestIsMountSourceFailures(t *testing.T) {
+	t.Run("an unreadable mount table claims nothing", func(t *testing.T) {
+		overrideProcMounts(t, nil, errors.New("/proc unavailable"))
+		got, err := isMount("/any/bfs025/path")
+		if err != nil {
+			t.Fatalf("isMount: %v", err)
+		}
+		if got {
+			t.Errorf("isMount = true on a failed read, want false")
+		}
+	})
+	t.Run("a table naming the directory is reported", func(t *testing.T) {
+		overrideProcMounts(t, []byte("/dev/fuse /mnt/bfs025-leftover fuse rw,nosuid 0 0\n"), nil)
+		got, err := isMount("/mnt/bfs025-leftover")
+		if err != nil {
+			t.Fatalf("isMount: %v", err)
+		}
+		if !got {
+			t.Errorf("isMount = false for a listed mountpoint, want true")
+		}
+	})
+}
+
+// TestRunSetupRefusals drives run()'s pre-mount refusal paths without /dev/fuse:
+// every one must stop before any arm runs, with the named reason, and must not
+// leave a check failure behind (a refusal is an environment error, not a
+// measured defect).
+func TestRunSetupRefusals(t *testing.T) {
+	setup := func(t *testing.T) string {
+		t.Helper()
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "tree"), 0o755); err != nil {
+			t.Fatalf("mkdir tree: %v", err)
+		}
+		return dir
+	}
+
+	t.Run("a tree whose target path is a directory refuses", func(t *testing.T) {
+		dir := setup(t)
+		// The probe writes tree/target.txt as its first file; a directory
+		// already at that path makes the WriteFile refuse.
+		if err := os.MkdirAll(filepath.Join(dir, "tree", "target.txt"), 0o755); err != nil {
+			t.Fatalf("mkdir target: %v", err)
+		}
+		if err := run(dir, false); err == nil {
+			t.Fatalf("run() with a directory at the target path succeeded, want a refusal")
+		}
+		if len(failures) != 0 {
+			t.Errorf("a setup refusal recorded check failures: %v", failures)
+		}
+	})
+
+	t.Run("a mountpoint path that cannot be created refuses", func(t *testing.T) {
+		dir := setup(t)
+		if err := os.WriteFile(filepath.Join(dir, "mnt"), []byte("x"), 0o644); err != nil {
+			t.Fatalf("write mnt file: %v", err)
+		}
+		if err := run(dir, false); err == nil {
+			t.Fatalf("run() with a file at the mountpoint path succeeded, want a refusal")
+		}
+	})
+
+	t.Run("a leftover mount on the mountpoint refuses with the fusermount hint", func(t *testing.T) {
+		dir := setup(t)
+		mnt := filepath.Join(dir, "mnt")
+		overrideProcMounts(t, []byte("fuse "+mnt+" fuse rw,nosuid 0 0\n"), nil)
+		err := run(dir, false)
+		if err == nil {
+			t.Fatalf("run() over a leftover mountpoint succeeded, want a refusal")
+		}
+		if !strings.Contains(err.Error(), "already a mountpoint") || !strings.Contains(err.Error(), "fusermount") {
+			t.Errorf("refusal = %v, want the leftover-mount hint naming fusermount", err)
+		}
+	})
+}
+
+// TestMainReportsFailingArms drives main's diagnostic path: a work dir whose
+// tree path cannot be created makes run() refuse, and main must print the ARMS
+// FAIL report (banner plus any recorded failures) and exit 1 — the shape an
+// operator sees when an arm measures a defect.
+func TestMainReportsFailingArms(t *testing.T) {
+	work := t.TempDir()
+	// MkdirAll cannot make a directory where a regular file stands.
+	if err := os.WriteFile(filepath.Join(work, "tree"), []byte("x"), 0o644); err != nil {
+		t.Fatalf("write tree file: %v", err)
+	}
+	code, out := runMainHelper(t, "--work", work)
+	if code != 1 {
+		t.Fatalf("main() with an unusable tree exited %d, want 1:\n%s", code, out)
+	}
+	if !strings.Contains(out, "BFS-025 ARMS: FAIL") {
+		t.Errorf("output missing the FAIL banner:\n%s", out)
+	}
 }
 
 // TestRunArmsPass drives the WHOLE probe in-process: real WebDAV endpoint, real
