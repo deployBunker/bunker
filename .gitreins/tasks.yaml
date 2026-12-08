@@ -6857,3 +6857,21 @@ tasks:
     when suites actually ran.'
   status: in_progress
   created_at: '2026-12-07T16:28:14.028558+00:00'
+- id: GAP-175
+  title: Unit tests for probes/bfs025-truncated-read, probes/davserve, probes/h3client
+  criteria:
+  - go test ./probes/... -count=1 exits 0 with ok lines and no [no test files] for
+    the three packages; git grep -c '^func Test' shows >=1 test per package; per-package
+    statement coverage >=80 percent with numbers quoted; tests table-driven per internal/hostsetup
+    pattern; committed on wt/GAP-175
+  status: in_progress
+  created_at: '2026-12-08T19:31:39.197369+00:00'
+- id: GAP-183
+  title: Pinned Python dependency manifest for tools/bunker-shim.py
+  criteria:
+  - 'tools/requirements-shim.txt exists with pinned versions; git grep -c requirements-shim.txt
+    -- tools README.md >= 1; fresh venv /tmp/shimdep2 from the manifest runs tools/test_bunker_shim.py
+    to exit 0 printing ALL SHIM TESTS PASS and tools/test_bunker_shim_instances.py
+    to exit 0 printing INSTANCES: PASS; committed on wt/GAP-183'
+  status: in_progress
+  created_at: '2026-12-08T19:31:45.373259+00:00'

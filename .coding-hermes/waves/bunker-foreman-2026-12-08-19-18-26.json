@@ -1,0 +1,45 @@
+{
+  "wave_id": "bunker-foreman-2026-12-08-19-18-26",
+  "tick_id": "bunker-foreman-2026-12-08-19-18-26",
+  "created_utc": "2026-12-08T19:35:00Z",
+  "block": "GAP-188",
+  "block_reason": "Selection correction: the last tick's harvested events mention GAP-067 but do not explicitly name a block; mapping that task to GAP-188 and claiming resume-first was an inference, not the explicit block event required by the prompt. Selection and higher-priority eligible rows require reconciliation.",
+  "slots": 6,
+  "slots_math": "nproc=16, loadavg1=6.28 -> max(1, min(6, 16-7)) = 6; WAVE_BUDGET=12 not binding",
+  "wave_size": 2,
+  "status": "incomplete",
+  "outcomes": "Both candidates pushed to their own wt branches; no merge, passing GitReins task-bound verdict, or block closure. GAP-175 initial 76.3% was reworked and independently verified at 81.1%, 97.9%, 95.6%; GAP-183 fresh venv both shim tests passed. Task completion calls were refused because rows remain nonterminal.",
+  "wave_size_reason": "Two rows selected with disjoint expected paths. Other ready rows were not exhaustively classified; the earlier claim that these were the only independent code rows was unsupported. Higher-priority eligibility and block selection require reconciliation.",
+  "workers": [
+    {
+      "row": "GAP-175",
+      "worktree": "/home/kara/worktrees/bunker-GAP-175",
+      "branch": "wt/GAP-175",
+      "base_sha": "708d42c6",
+      "brief": "/tmp/brief-GAP-175-191826.txt",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "seam": "probes/bfs025-truncated-read, probes/davserve, probes/h3client (test files only, stdlib-only)"
+    },
+    {
+      "row": "GAP-183",
+      "worktree": "/home/kara/worktrees/bunker-GAP-183",
+      "branch": "wt/GAP-183",
+      "base_sha": "708d42c6",
+      "brief": "/tmp/brief-GAP-183-191826.txt",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "seam": "tools/requirements-shim.txt (new), tools/bunker-shim.py header, README.md"
+    }
+  ],
+  "foreman_direct": [
+    {
+      "row": "GAP-067",
+      "action": "Preflight observations only: bunker-mvp reachable and battery script present; full live battery and flag-off/flag-on probe matrix NOT run",
+      "reason": "live-host row; worker would produce zero diff; foreman-executed per bunker foreman-ops"
+    }
+  ],
+  "deferred": [
+    {"row": "GAP-125", "reason": "P0 DECISION row - owner answers required (owner-gated)"}
+  ]
+}
