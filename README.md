@@ -1558,6 +1558,15 @@ make build
 # Run tests
 go test ./... -short
 
+# Run the MCP shim tests (tools/bunker-shim.py) in a clean venv built from the
+# pinned manifest — the shim needs the mcp 1.x line; the ambient mcp on some
+# hosts is 2.x, where FastMCP was renamed to MCPServer and the shim aborts at
+# import (GAP-183):
+python3 -m venv /tmp/shimdep2
+/tmp/shimdep2/bin/pip install -r tools/requirements-shim.txt
+/tmp/shimdep2/bin/python tools/test_bunker_shim.py          # ALL SHIM TESTS PASS
+/tmp/shimdep2/bin/python tools/test_bunker_shim_instances.py # INSTANCES: PASS
+
 # Verify README/CHANGELOG against the newest release tag — documented CLI
 # commands must exist in that tag or be marked "requires a build from HEAD"
 make docs-check

@@ -54,6 +54,11 @@ import subprocess
 import sys
 import time
 
+# The shim speaks the mcp 1.x FastMCP API. On hosts with the ambient mcp 2.x
+# this import aborts (FastMCP was renamed to MCPServer in 2.x); build the
+# environment from tools/requirements-shim.txt, which pins mcp==1.30.0 plus
+# its transitive set (GAP-183):
+#   python3 -m venv /tmp/shimdep2 && /tmp/shimdep2/bin/pip install -r tools/requirements-shim.txt
 from mcp.server.fastmcp import FastMCP
 
 MCP = FastMCP("bunker-shim")
