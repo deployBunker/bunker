@@ -39,10 +39,10 @@ func TestHelperProcess(t *testing.T) {
 
 // helperProc is one live child running the real main().
 type helperProc struct {
-	stdout io.Reader         // the child's stdout (URL=/ROOT=/WATCH= lines)
-	stderr *strings.Builder  // the child's stderr (refusal messages)
-	wait   chan error        // receives the child's wait result
-	cmd    *exec.Cmd         // for signalling a serving child
+	stdout io.Reader        // the child's stdout (URL=/ROOT=/WATCH= lines)
+	stderr *strings.Builder // the child's stderr (refusal messages)
+	wait   chan error       // receives the child's wait result
+	cmd    *exec.Cmd        // for signalling a serving child
 }
 
 // runMainHelper re-executes this test binary as a child that runs main() with
@@ -125,13 +125,13 @@ func (h *helperProc) readLines(t *testing.T, n int) []string {
 	return got
 }
 
-// signalInterrupt sends SIGINT, the signal an operator's Ctrl-C produces. The
-// settle delay keeps the signal from racing the child's signal.Notify
-// registration, which happens just AFTER the URL=/ROOT=/WATCH= lines print —
-// an SIGINT delivered in that window terminates an unhandled-signal child.
+// signalInterrupt sends SIGINT, the signal an operator's Ctrl-C produces. No
+// settle delay is needed: main() registers its signal.Notify BEFORE printing
+// the URL=/ROOT=/WATCH= lines, so once readLines has consumed the WATCH line
+// the handler is guaranteed to be in place and the signal cannot fall through
+// to the unhandled-signal default.
 func (h *helperProc) signalInterrupt(t *testing.T) {
 	t.Helper()
-	time.Sleep(250 * time.Millisecond)
 	if err := h.cmd.Process.Signal(os.Interrupt); err != nil {
 		t.Fatalf("signal: %v", err)
 	}

@@ -44,6 +44,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,6 +65,16 @@ const (
 
 var failures []string
 
+// writeFailureReport prints the ARMS FAIL banner and every recorded check
+// failure. main() follows it with exit 1; extracting it keeps the diagnostic
+// path testable without os.Exit in the test process.
+func writeFailureReport(w io.Writer) {
+	fmt.Fprintf(w, "\nBFS-025 ARMS: FAIL\n")
+	for _, f := range failures {
+		fmt.Fprintf(w, "  - %s\n", f)
+	}
+}
+
 func main() {
 	work := flag.String("work", "", "work directory (default: a fresh mktemp -d)")
 	keep := flag.Bool("keep", false, "keep the mount (do not unmount at the end)")
@@ -83,10 +94,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err := run(dir, *keep); err != nil {
-		fmt.Fprintf(os.Stderr, "\nBFS-025 ARMS: FAIL\n")
-		for _, f := range failures {
-			fmt.Fprintf(os.Stderr, "  - %s\n", f)
-		}
+		writeFailureReport(os.Stderr)
 		os.Exit(1)
 	}
 	fmt.Printf("\nBFS-025 ARMS: PASS (work dir %s)\n", dir)
@@ -360,11 +368,17 @@ func errnoOf(err error) any {
 	return err
 }
 
+// readProcMounts is the injection seam for isMount's source. Production reads
+// /proc/mounts; tests override it to reach the paths a fixture host cannot
+// produce (a mount-table read failure, a table that names the probe's own
+// mountpoint).
+var readProcMounts = func() ([]byte, error) { return os.ReadFile("/proc/mounts") }
+
 // isMount reports whether dir is already a mountpoint, read from /proc/mounts
 // rather than by stat(2): stat'ing a stale FUSE mountpoint blocks on a dead
 // daemon, which is exactly the state this check exists to catch.
 func isMount(dir string) (bool, error) {
-	raw, err := os.ReadFile("/proc/mounts")
+	raw, err := readProcMounts()
 	if err != nil {
 		// /proc is the honest source; without it, no claim rather than a guess.
 		return false, nil
