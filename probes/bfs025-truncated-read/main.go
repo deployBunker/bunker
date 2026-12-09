@@ -69,9 +69,9 @@ var failures []string
 // failure. main() follows it with exit 1; extracting it keeps the diagnostic
 // path testable without os.Exit in the test process.
 func writeFailureReport(w io.Writer) {
-	fmt.Fprintf(w, "\nBFS-025 ARMS: FAIL\n")
+	_, _ = fmt.Fprintf(w, "\nBFS-025 ARMS: FAIL\n")
 	for _, f := range failures {
-		fmt.Fprintf(w, "  - %s\n", f)
+		_, _ = fmt.Fprintf(w, "  - %s\n", f)
 	}
 }
 

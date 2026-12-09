@@ -76,7 +76,11 @@ func runMainHelper(t *testing.T, args ...string) *helperProc {
 			return
 		}
 		_ = cmd.Process.Kill()
-		<-wait
+		if err := <-wait; err != nil {
+			// The child was killed by this cleanup, so a non-nil error
+			// (typically "signal: killed") is expected; log, don't fail.
+			t.Logf("helper killed by cleanup: %v", err)
+		}
 	})
 	return h
 }
@@ -165,7 +169,7 @@ func TestMainServesTheTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET %s: %v", url, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	served, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read body: %v", err)
