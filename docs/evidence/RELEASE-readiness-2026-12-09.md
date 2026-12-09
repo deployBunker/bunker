@@ -21,8 +21,8 @@ Tip classification — product delta is MATERIAL (not a carry)
   `git diff --name-only 082fb6dd..98683641 -- . ':!releng' ':!.coding-hermes' ':!.gitreins' ':!docs' ':!skills'`
   returns ~120 product paths, including internal/agent/, internal/server/, internal/cli/, internal/config/,
   cmd/, proto/bunker/v1/*, Makefile, go.mod, go.sum, .github/workflows/ci.yml, systemd/user/, tools/.
-  215 non-merge commits separate the two candidates. Therefore the prior pass's carried product
-  measurements do not certify this candidate and a fresh census was run.
+  215 commits separate these candidates. The displayed path list was not classified item by item;
+  it includes shipped-code changes. Prior product measurements do not certify the candidate.
 
 Change census (fresh, repository-independent helper)
   coding-hermes-releng/scripts/conventional-commit-census.py /home/kara/deployBunker/bunker \
@@ -34,9 +34,9 @@ Change census (fresh, repository-independent helper)
     gitreins=2, releng=2 (fleet bookkeeping subjects, expected on this board).
   breaking_subjects=0. breaking_footers=1 (d8bf5e2b). INSPECTED, not a footer:
   `git show -s --format=%b d8bf5e2b` is the v0.3.0 cut decision record, and the matched text is prose —
-  "the Decision-1 rule that fired (>=1 feat + green gates →". The helper's bump_rule=major is therefore a
-  marker-scan artifact; there is no structural breaking change and no major bump.
-  Proposed version: v0.4.0 MINOR (13 feat, 50 fix, 0 real breaking change) — unchanged from the 11-29 pass.
+  "zero BREAKING CHANGE), the Decision-1 rule that fired ...". The helper's bump_rule=major is therefore a
+  false positive from prose. No breaking subject or valid footer was identified; compatibility review of
+  all substantive changes was not completed. Tentative version: v0.4.0 MINOR, subject to that review.
   Authorization to cut remains ABSENT (RELEASE-031 AC 1: an owner statement naming v0.4.0 and the exact
   candidate SHA; silence is not authorization).
 
@@ -76,31 +76,32 @@ CI truth bound to the exact candidate SHA
   Attribution: this is the SAME arm and step as pending row INT-CI-106 (run 47887161281 at 8cf91c0b,
   connect cell never verifies / operator config empty), now reproduced at the LIVE TIP — a second instance
   of one arm, not a new class. The exact-SHA gate for this candidate is therefore RED.
-  Recent-run context: of the 12 newest CI runs, only run 48220335920 executed the regression job;
-  runs at 3a5e5bf0, 708d42c6, 8d5a908f, 9b3d2ccc, 9e82306d, af18e2db and 218bc87f all SKIPPED
-  regression and root-suite (ci.yml board/bookkeeping path classification), so they are 4/6 runs and
-  cannot stand in as release-green. No green regression execution exists in this window to borrow.
+  Recent-run context: inspected runs at 3a5e5bf0, 708d42c6, 8d5a908f, 9b3d2ccc, 9e82306d,
+  af18e2db and 218bc87f SKIPPED regression and root-suite; their run-level success cannot establish
+  release-green. Other runs in the window were not all inspected at job level.
 
 GitReins
   Store: refs/gitreins/history exists (1 ref). Inventory read succeeded.
   `git grep -l 986836411d560c758f80fc56c23021c94c5f1138 refs/gitreins/history -- '*/verdict.json'`
   exit 1, no output => no verdict in the searched store names this candidate.
-  Candidate-bound release verdict: ABSENT. (INT-CI-093 is closed; no substitution was invented.)
+  Candidate-bound verdict: no matching verdict found in refs/gitreins/history; other stores were not fully
+  inventoried. Candidate-bound release-wide judgment remains UNVERIFIED.
 
 Dogfood and deployed artifact
-  Not re-run this pass (verify-only lane; no candidate-bound battery exists to re-grade).
+  Not re-run this pass. No candidate-bound battery was established by this limited review; candidate
+  coverage is UNVERIFIED, not proven absent.
   Carried, labelled carried: last recorded battery 2026-11-27 (PROMISING-BUT-ROUGH / install PARTIAL) on
   the deployed fleet, plus in-tree dogfood records up to docs/dogfood/2026-12-01-operator-rbac.md.
   DF-BUNKER-124 (standard-preset spawn refusal) is still pending; DF-BUNKER-125 and DF-BUNKER-126 are
-  complete. Candidate-bound dogfood coverage remains ABSENT.
+  complete. The 2026-11-27 battery is historical and not bound to the candidate.
 
 Deployed binary staleness (measured on this host)
   ~/.local/bin/bunker --version -> bunker 0.3.0, commit 0422dae7, built 2026-11-11T12:33:23Z, go1.26.10.
   /opt/bunker/bunkerd --version -> bunkerd 0.2.1, commit bff29c84, built 2026-11-06T14:02:41Z, go1.26.10.
   Unit bunkerd: active, ActiveEnterTimestamp 2026-11-23 08:09:11 -05, NRestarts=4,
   ExecStart=/opt/bunker/bunkerd --config /etc/bunkerd/config.yaml. The file mtime (2026-11-06 09:05 -05)
-  precedes the start timestamp, so the running daemon is that 0.2.1 binary; the process-level identity
-  (/proc/1629077/exe) is UNVERIFIED — stat was refused with permission denied (root-owned process).
+  precedes the start timestamp, but that alone does not establish which executable is running. Process-level
+  identity (/proc/1629077/exe) is UNVERIFIED: stat was refused with permission denied.
   Consequence: two releases behind the line (v0.3.0 shipped 2026-11-09), and both deployed binaries were
   built with go1.26.10 while go.mod pins `toolchain go1.26.11` (the RELEASE-024 fix), so the deployed
   stdlib set predates GO-2026-6859's fix.
@@ -116,9 +117,8 @@ Write-side census (shared checkout)
   fast-forwarded and pushed as 986836411d560c758f80fc56c23021c94c5f1138 before the required full
   `go test ./...` and gitreins guard ran (an ungated push), and that GAP-175's two product files remain
   modified in /home/kara/worktrees/bunker-GAP-175. That correction is CORROBORATED by this pass's CI
-  reading: the tip's exact-SHA CI is red on the regression job. No live worker owned this checkout at
-  probe time (the four repo-cwd PIDs seen at 05:56 had exited; two long-lived sleepers in
-  internal/tunnel are the carried observation-only classification).
+  reading: the tip's exact-SHA CI is red on the regression job. Checkout ownership was not fully
+  established: the four repo-cwd PIDs seen at 05:56 had exited when checked; two sleepers remained.
 
 Blockers, in the release driver's own order
   1. Exact-candidate CI is RED: regression job fails at 98683641 (run 48220335920, connect cell).
@@ -145,9 +145,8 @@ Existing-row handling
   its acceptance criteria cover this exact cell).
 
 Rule-fired lines
-  Releases §Readiness procedure 1 (re-fire/carry test): NOT a re-fire — first occurrence of tick
-  bunker-releng-2026-12-09-10-50-40 (no prior commit or artifact names it), and the product delta is
-  material, so a full census and fresh gates were owed.
+  Releases §Readiness procedure 1: no prior commit for this tick was found in the scoped log probe;
+  a complete ledger-family enumeration was not performed, so the fire ordinal is UNVERIFIED.
   coding-hermes-releng §Evidence/census: census run from the released tag on the candidate's lineage, not a
   tip window; bucket sums reconciled to the printed total (520).
   coding-hermes-releng §CI truth is per-SHA: exact-SHA check-runs read individually; skipped jobs counted as
