@@ -6877,3 +6877,15 @@ tasks:
   status: complete
   created_at: '2026-12-08T19:31:45.373259+00:00'
   completed_at: '2026-12-10T22:15:00.752259+00:00'
+- id: INT-CI-105
+  title: 'regression battery red on 3b0d9225: runner-host class (disk quota + 25m
+    timeout)'
+  criteria:
+  - 'PROOF: the file .gitreins/logs/intci105-evidence.txt exists in the checkout and
+    contains all of: ''PASS=37 FAIL=0'', ''disk quota exceeded'', ''has timed out
+    after 25 minutes'', ''47802641237 conclusion=success'', ''47799477328 conclusion=success''.
+    FAILIF: the file is missing or any of those strings is absent (evidence gathered
+    at HEAD 462c37c0df7391d0a1b7dac020ef3ce16e8c6b90, 2026-12-10T22:53Z).'
+  status: complete
+  created_at: '2026-12-10T22:54:02.635016+00:00'
+  completed_at: '2026-12-10T23:02:10.128023+00:00'
