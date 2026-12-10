@@ -1,0 +1,50 @@
+{
+  "wave_id": "bunker-foreman-2026-12-08-20-45-40",
+  "tick_id": "bunker-foreman-2026-12-08-20-45-40",
+  "created_utc": "2026-12-08T20:57:30Z",
+  "kind": "wave-resume-rework",
+  "recovers": "bunker-foreman-2026-12-08-20-17-30",
+  "block": "GAP-188 (inherited label from ticks 19-18-26/20-17-30; reconciled this tick: GAP-175 and GAP-183 are standalone P2 rows with delivered implementations. GAP-188 itself - container-mode socket-free persistent exec path - is untouched and NOT part of this wave)",
+  "slots": 6,
+  "slots_math": "nproc=16, loadavg1=3.60 -> max(1, min(6, 16-4)) = 6; WAVE_BUDGET=12 not binding",
+  "wave_size": 2,
+  "wave_size_reason": "Two independent rows resume in parallel: GAP-175 via one rework worker (judge 2026-12-08/d013d042 rejected tier-1 errcheck on two new fmt.Fprintf calls in writeFailureReport; the 2-line fix authored by the prior foreman sits uncommitted in the worktree; worker folds it in plus 2 wave-introduced test-file findings and commits), GAP-183 via foreman integration path (implementation landed and fresh-venv tests passed at 40098415; remaining work is overlay release + rebase + gates + FF merge + push + judge + close = integration/verification, no new worker). Seams disjoint: probes/* vs tools/+README.",
+  "workers": [
+    {
+      "row": "GAP-175",
+      "worktree": "/home/kara/worktrees/bunker-GAP-175",
+      "branch": "wt/GAP-175",
+      "base_sha": "773f2aa3",
+      "local_tip": "a0efdd78",
+      "origin_tip": "1c625f53 (pre-rebase worker push; local branch is tick 20-17-30's rebase of it)",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "brief": "/tmp/bunker-204540-gap175-rework.txt",
+      "launcher": "/home/kara/.hermes/cache/scratch/bunker-tick-204540/launch-gap175.sh",
+      "log": "/tmp/bunker-204540-gap175-worker.log",
+      "scope": "commit prior foreman's 2-line Fprintf fix + fix 2 wave-introduced errcheck findings in probes/davserve/main_test.go (line 79 <-wait receive, line 168 resp.Body.Close). Pre-existing debt (5 findings at base 773f2aa3: bfs025 main.go srv/f/r/w Close, davserve main.go os.Stdout.Sync) explicitly OUT of scope.",
+      "seam": "probes/bfs025-truncated-read, probes/davserve, probes/h3client"
+    },
+    {
+      "row": "GAP-183",
+      "worktree": "/home/kara/worktrees/bunker-GAP-183",
+      "branch": "wt/GAP-183",
+      "base_sha": "708d42c6",
+      "delivered_tip": "40098415",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "session_prior": "bfd28a84-06bf-40d8-863f-c2df00b0dbfa (implementation worker seat per 20-17-30 manifest; not independently re-verified - disclosed)",
+      "mode": "foreman-integration (no new worker dispatched)",
+      "scope": "overlay backup + release (worktree .gitreins/tasks.yaml re-create artifact, reconciled against canonical registry) -> rebase onto main -> gates (go build/vet + fresh venv /tmp/shimdep2 shim tests) -> FF merge -> push -> judge -> boardctl close -> task complete",
+      "seam": "tools/requirements-shim.txt (new), tools/bunker-shim.py, README.md"
+    }
+  ],
+  "merge_order": ["GAP-183 first (ready now)", "GAP-175 after its worker lands, rebased onto post-183 main"],
+  "judge_discipline": "sequential judges from canonical root (never two judges in one checkout); FF merges only so main HEAD == graded tip; per row: gitreins judge mints run -> boardctl update --status complete --evidence-run-id <bare> --commit-hash <graded tip> -> gitreins task complete, all before the next row's merge",
+  "owner_census": "no live hermes workers; PIDs 3434430/3462477 are sleep 999999 (74h/34h old) cwd'd in internal/tunnel, classified observation-only (no children, no writer activity); canonical tree clean except the inherited untracked manifest",
+  "inherited_manifest": ".coding-hermes/waves/bunker-foreman-2026-12-08-20-17-30.json (untracked; committed with this tick's bookkeeping)",
+  "ci_at_start": "gh run list deployBunker/bunker: last 3 on main all success (latest success on 773f2aa3 at 2026-12-08T20:10:54Z)",
+  "ci_health_mandate": "no failing runs to flag; INT-CI filing not needed",
+  "correction": "INCOMPLETE: inherited GAP-188 block label was expressly inferred and has not been reconciled; GAP-175 and GAP-183 are not established as members of that block. Do not merge, push, or close either as GAP-188 work. GAP-175 rework worker was stopped before commit; exact session local-da23a2ce269e3f3fbb894651f96996b3a93e28325c0928d97915296153eafa84 served z-ai/glm-5.3-flashx at api.commandcode.ai. Preserve the uncommitted code and lifecycle overlay in /home/kara/worktrees/bunker-GAP-175. GAP-183 was rebased locally to bac8489057ea130539316c6eadd351ae930c3570, not pushed or merged; its lifecycle overlay was backed up at /home/kara/.hermes/cache/scratch/bunker-tick-204540/gap183-worktree-tasks-overlay-backup.yaml. No full merged-tree gate, GitReins completion, board update, or block acceptance was performed. Resume only after reconciling ownership, block membership and existing lifecycle criteria.",
+  "status": "incomplete"
+}

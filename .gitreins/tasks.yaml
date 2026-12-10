@@ -6864,8 +6864,9 @@ tasks:
     the three packages; git grep -c '^func Test' shows >=1 test per package; per-package
     statement coverage >=80 percent with numbers quoted; tests table-driven per internal/hostsetup
     pattern; committed on wt/GAP-175
-  status: in_progress
+  status: complete
   created_at: '2026-12-08T19:31:39.197369+00:00'
+  completed_at: '2026-12-10T22:29:23.638825+00:00'
 - id: GAP-183
   title: Pinned Python dependency manifest for tools/bunker-shim.py
   criteria:
@@ -6873,5 +6874,6 @@ tasks:
     -- tools README.md >= 1; fresh venv /tmp/shimdep2 from the manifest runs tools/test_bunker_shim.py
     to exit 0 printing ALL SHIM TESTS PASS and tools/test_bunker_shim_instances.py
     to exit 0 printing INSTANCES: PASS; committed on wt/GAP-183'
-  status: in_progress
+  status: complete
   created_at: '2026-12-08T19:31:45.373259+00:00'
+  completed_at: '2026-12-10T22:15:00.752259+00:00'

@@ -1,0 +1,45 @@
+{
+  "wave_id": "bunker-foreman-2026-12-08-20-17-30",
+  "tick_id": "bunker-foreman-2026-12-08-20-17-30",
+  "created_utc": "2026-12-08T20:30:00Z",
+  "kind": "wave-recovery",
+  "recovers": "bunker-foreman-2026-12-08-19-18-26",
+  "block": "GAP-188",
+  "resume_evidence": "Prior tick's audit event 1795277313244540149 names block GAP-188, wave bunker-foreman-2026-12-08-19-18-26, result=incomplete; both candidate branches verified present on origin at the manifest's tips; local tips identical.",
+  "slots": 6,
+  "slots_math": "nproc=16, loadavg1=5.19 -> max(1, min(6, 16-6)) = 6; WAVE_BUDGET=12 not binding",
+  "wave_size": 2,
+  "wave_size_reason": "Recovery of the prior wave's two rows; implementation already delivered and pushed by workers, so no new worker dispatch — this wave verifies, judges (task-bound), merges serially behind gates, and closes.",
+  "workers": [
+    {
+      "row": "GAP-175",
+      "worktree": "/home/kara/worktrees/bunker-GAP-175",
+      "branch": "wt/GAP-175",
+      "base_sha": "708d42c6",
+      "delivered_tip": "1c625f533437df0fc17163c53c52fc5155d27735",
+      "rebased_tip": "a0efdd78daeb5624bbb2ca4f5c80531de1ef044e",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "session": "bfd28a84-06bf-40d8-863f-c2df00b0dbfa",
+      "foreman_gates": "go build ./... OK; go vet ./... OK; go test ./probes/... -count=1 rc=0 (ok x3); coverage 81.1/97.9/95.6; git grep -c '^func Test' = 15/4/7; deletions vs base = 0",
+      "seam": "probes/bfs025-truncated-read, probes/davserve, probes/h3client"
+    },
+    {
+      "row": "GAP-183",
+      "worktree": "/home/kara/worktrees/bunker-GAP-183",
+      "branch": "wt/GAP-183",
+      "base_sha": "708d42c6",
+      "delivered_tip": "40098415c803afcb62410358d1fb4cd9fdf633ca",
+      "rebased_tip": null,
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "session": "bfd28a84-06bf-40d8-863f-c2df00b0dbfa",
+      "foreman_gates": "pending (run after GAP-175 merges; rebase onto post-merge main first)",
+      "seam": "tools/requirements-shim.txt (new), tools/bunker-shim.py header, README.md"
+    }
+  ],
+  "hold_note": "PID 3061356 had cwd in the GAP-175 worktree, 0.02 seconds CPU at observation, and no observed descriptors targeting that worktree; PID 2954762 exited. Ownership/session attribution was not conclusively established. Preserve the worktree and recheck owners before further changes.",
+  "canonical_residue_preserved": [],
+  "recovery_update": "INCOMPLETE: GAP-175 judge history 2026-12-08/d013d042 graded a0efdd78 and failed Tier 1 errcheck on two newly added fmt.Fprintf calls. The two-line foreman fix is uncommitted in that worktree; gitreins guard --scope working-tree passed but standalone package golangci-lint still reports four unchecked Close calls; full candidate regrade, full pre-push gates, push and merge are outstanding. Both task complete calls were refused because the canonical rows remain pending; neither produced a verdict. GAP-183 fresh-venv shim tests passed at 40098415 but no judge, rebase, merge, or close was performed. The lifecycle create/start calls changed tracked tasks.yaml in both worktrees; preserve and reconcile those overlays. No new worker was dispatched and the prior worker seat/session attribution has not been independently verified. The prior event names GAP-188 but expressly says its selection requires reconciliation. Remote CI run 48150742463 succeeded on 773f2aa3, not either candidate. This manifest itself is uncommitted.",
+  "status": "incomplete"
+}

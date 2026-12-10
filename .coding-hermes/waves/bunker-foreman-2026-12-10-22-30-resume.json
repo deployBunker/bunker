@@ -1,0 +1,35 @@
+{
+  "wave_id": "bunker-foreman-2026-12-10-22-30-resume",
+  "tick_id": "bunker-foreman-2026-11-04-05-45-41-nudge1",
+  "created_utc": "2026-12-10T22:35:00Z",
+  "kind": "wave-resume-complete",
+  "recovers": "bunker-foreman-2026-12-09-03-08-39",
+  "block": "standalone P2 pair GAP-175 + GAP-183 (block membership reconciled per 20-45-40 correction: NOT GAP-188; no row closed AS GAP-188)",
+  "workers": [],
+  "wave_size": 0,
+  "wave_size_reason": "Both rows already carried delivered, pushed implementations; this tick was foreman-integration only (verify, rebase, gates, merge, judge, close). No new worker dispatched; no live worker found at start (owner census: no hermes worker processes on this project).",
+  "landed": [
+    {
+      "row": "GAP-183",
+      "product_sha": "986836411d560c758f80fc56c23021c94c5f1138 (already on main; landing disclosed by tick 03-08-39 as ungated then)",
+      "gates_this_tick": "fresh venv /tmp/shimdep3: test_bunker_shim.py ALL SHIM TESTS PASS; test_bunker_shim_instances.py INSTANCES: PASS; git grep count 4",
+      "judge": "e248833d graded 520b2348 (Tier-1 PASS, overall PASS, pass_class=degraded: reviewer 429 zai x2); task complete verdict 7f6e6573",
+      "close": "boardctl complete evidence_run_id=e248833d, repointed commit_hash to product sha 98683641 with disclosure"
+    },
+    {
+      "row": "GAP-175",
+      "product_sha": "fa483d32b0393dfdc35711b02e8a886ce4fc82d1",
+      "gates_this_tick": "go build ./... rc=0; go vet ./probes/... rc=0; go test ./probes/... ok x3, coverage 81.1/97.9/95.6 (>=80 each); git grep '^func Test' 15/4/7; full go test ./... rc=0; guard DEGRADED PASS (staged-scope skips Go, Go gates proven directly); rebase onto 520b2348 clean, 0 deletions, FF merge, pushed, rev-list 0",
+      "judge": "040e85d6 graded fa483d32 (Tier-1 PASS, overall PASS, pass_class=degraded: reviewer 429); task complete verdict d69adfb8",
+      "close": "boardctl complete evidence_run_id=040e85d6 commit_hash=fa483d32 (product commit == graded tip, no repoint needed)"
+    }
+  ],
+  "degraded_disclosure": "All four tier-2 graded runs this tick are pass_class=degraded: the gitreins second-pass reviewer (zai glm-5.3-flash) returned 429 on every call; retry cap honored. Tier-1 static guards PASS every run; every acceptance command was executed live by the foreman and quoted in the row summaries.",
+  "ci_at_end": "run on fa483d32 queued at close time; prior two main runs success; regression-battery connect-cell red at 98683641 remains tracked by INT-CI-106 (no new failure filed)",
+  "inherited_manifests_committed": [
+    ".coding-hermes/waves/bunker-foreman-2026-12-08-20-17-30.json",
+    ".coding-hermes/waves/bunker-foreman-2026-12-08-20-45-40.json",
+    ".coding-hermes/waves/bunker-foreman-2026-12-09-03-08-39.json"
+  ],
+  "status": "complete"
+}
