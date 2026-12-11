@@ -1,0 +1,12 @@
+{
+  "tick_id": "bunker-foreman-2026-12-11-08-42-01",
+  "status": "cancelled-before-dispatch",
+  "selected_block": "INFRA-ACCESS-001",
+  "reason": "Top DRIVE block requires owner consent for the SSH client configuration change and two full QA batteries; no owner consent established. A previously drafted cross-block wave was outside the explicit one-block instruction and was cancelled before GitReins lifecycle or worker dispatch.",
+  "workers_dispatched": [],
+  "preserved_worktrees_not_dispatched": [
+    {"row": "QA-BUNKER-077-R2", "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-077-R2", "branch": "wt/QA-BUNKER-077-R2", "base": "afa244cf"},
+    {"row": "DOC-36", "worktree": "/home/kara/worktrees/bunker-DOC-36", "branch": "wt/DOC-36", "base": "afa244cf"}
+  ],
+  "note": "The worktrees and earlier briefs were created in error before lifecycle setup; they contain no verified work and must not be treated as dispatched. The top-block row remains pending."
+}
