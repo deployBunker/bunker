@@ -1,0 +1,22 @@
+{
+  "tick_id": "bunker-foreman-2026-12-11-01-52-37",
+  "block": "INT-CI-107",
+  "resume": "INT-CI-106 (pending on INT-CI-108)",
+  "wave_size": 1,
+  "serial_reason": "slots=1: nproc=16, loadavg=14.48 -> 16-ceil(14.48)=1; box loaded, serial is a load fallback not posture",
+  "workers": [
+    {
+      "row": "INT-CI-109",
+      "worktree": "/home/kara/worktrees/bunker-INT-CI-109",
+      "branch": "wt/INT-CI-109",
+      "base_sha": "9fbfb256",
+      "model": "gpt-6.2-astra",
+      "provider": "openai-codex",
+      "brief": "/tmp/brief-INT-CI-109.txt",
+      "gitreins_task": "INT-CI-109",
+      "status": "dispatched"
+    }
+  ],
+  "filed_this_tick": ["INT-CI-109"],
+  "blocked_filing": "INT-CI-110 (two dockerd launch paths share one data root; boardctl create consent-blocked mid-tick - refile next tick)"
+}
