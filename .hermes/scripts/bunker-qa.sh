@@ -5180,7 +5180,9 @@ for c in \$CAND; do r=\$(state_ref "\$c"); if [ -n "\$r" ]; then SF="\$c"; SF_RE
 # QA-CRIER-8-R2: no db candidate — fall through to text/append-log state
 # surfaces (state-snapshot-text.txt), same source-reference preference so a
 # stray temp *.jsonl cannot win over a surface the project own code opens.
-TCAND="\$(cat "\$LOGD/state-snapshot-text.txt" 2>/dev/null)"
+# The snapshot and this cell both run from QAREPO; keep those relative paths
+# intact, while filtering harness artifacts even if present in the snapshot.
+TCAND="\$(grep -Ev '(^|/)(qa-evidence[^/]*[.]jsonl|qa-run[.]log|qa-logs-[^/]*)(/|\$)' "\$LOGD/state-snapshot-text.txt" 2>/dev/null)"
 TLATECAND=\$(find . -maxdepth 3 \\( -name '*.jsonl' -o -name '*.ndjson' \\
   -o \\( -name '*.json' \\( -path './data/*' -o -path './state/*' \\
        -o -path './store/*' -o -path './db/*' -o -path './ledger/*' \\
@@ -5189,7 +5191,7 @@ TLATECAND=\$(find . -maxdepth 3 \\( -name '*.jsonl' -o -name '*.ndjson' \\
   -not -path './.pytest_cache/*' -not -path './.ruff_cache/*' -not -path './.vfs/*' \\
   -not -path './.venv/*' -not -path './venv/*' \\
   -not -path './.coding-hermes/*' -not -path './.gitreins/*' \\
-  -not -name 'qa-evidence.jsonl' -not -path './qa-logs-*/*' 2>/dev/null | sort | grep -Fvx -f "\$LOGD/state-snapshot-text.txt")
+  -not -name 'qa-evidence*.jsonl' -not -name 'qa-run.log' -not -path './qa-logs-*/*' 2>/dev/null | sort | grep -Ev '(^|/)(qa-evidence[^/]*[.]jsonl|qa-run[.]log|qa-logs-[^/]*)(/|\$)' | grep -Fvx -f "\$LOGD/state-snapshot-text.txt")
 if [ -z "\$SF" ] && [ -n "\$TCAND" ]; then
   SF_KIND=text
   for c in \$TCAND; do r=\$(state_ref "\$c"); if [ -n "\$r" ]; then SF="\$c"; SF_REF="\$r"; break; fi; done
@@ -5213,8 +5215,8 @@ if [ -n "\$SF" ]; then
       mkdir -p "\$corr_dir" "\$corr_mal_dir"
       corr_tracked=no
       git ls-files --error-unmatch -- "\$SF" >/dev/null 2>&1 && corr_tracked=yes
-      text_torn_status=SKIP; text_torn_detail="could not copy the surface into the scratch dir"
-      if mkdir -p "\$corr_dir/\$(dirname "\$SF")" && cp "\$SF" "\$corr_dir/\$SF" 2>/dev/null; then
+      text_torn_status=SKIPPED; text_torn_detail="harness limitation: could not copy surface into scratch dir"
+      if { mkdir -p "\$corr_dir/\$(dirname "\$SF")" && cp "\$SF" "\$corr_dir/\$SF"; } 2>"\$LOGD/corr-torn-copy.log"; then
         cbytes=\$(wc -c < "\$corr_dir/\$SF")
         if [ "\$cbytes" -gt 1 ]; then
           head -c \$((cbytes / 2)) "\$corr_dir/\$SF" > "\$corr_dir/torn-tmp" 2>/dev/null && mv "\$corr_dir/torn-tmp" "\$corr_dir/\$SF"
@@ -5226,19 +5228,23 @@ if [ -n "\$SF" ]; then
         else
           text_torn_status=INFO; text_torn_detail="surface file is a single byte; torn-line control cannot cut mid-line"
         fi
+      else
+        text_torn_detail="\$text_torn_detail: \$(cat "\$LOGD/corr-torn-copy.log")"
       fi
-      text_mal_status=SKIP; text_mal_detail="could not copy the surface into the scratch dir"
-      if mkdir -p "\$corr_mal_dir/\$(dirname "\$SF")" && cp "\$SF" "\$corr_mal_dir/\$SF" 2>/dev/null; then
+      text_mal_status=SKIPPED; text_mal_detail="harness limitation: could not copy surface into scratch dir"
+      if { mkdir -p "\$corr_mal_dir/\$(dirname "\$SF")" && cp "\$SF" "\$corr_mal_dir/\$SF"; } 2>"\$LOGD/corr-mal-copy.log"; then
         printf '{not json\n' >> "\$corr_mal_dir/\$SF"
         text_run2=\$(qa_start_in_dir "\$BIN" "\$corr_mal_dir" "\$LOGD/corr-mal.log" "\$LOGD/corr-mal-build.log" 20)
         text_rc2=\$(printf '%s' "\$text_run2" | cut -f2)
         text_result2=\$(corr_grade "\$text_rc2" "\$LOGD/corr-mal.log" "\$SF" "\$REF" "\$corr_tracked" 'writing a malformed record to' 'a malformed record written to' yes)
         text_mal_status=\$(printf '%s' "\$text_result2" | cut -f1)
         text_mal_detail=\$(printf '%s' "\$text_result2" | cut -f2-)
+      else
+        text_mal_detail="\$text_mal_detail: \$(cat "\$LOGD/corr-mal-copy.log")"
       fi
       if [ "\$text_torn_status" = FAIL ] || [ "\$text_mal_status" = FAIL ]; then text_overall=FAIL
       elif [ "\$text_torn_status" = OK ] && [ "\$text_mal_status" = OK ]; then text_overall=OK
-      elif [ "\$text_torn_status" = SKIP ] && [ "\$text_mal_status" = SKIP ]; then text_overall=SKIP
+      elif [ "\$text_torn_status" = SKIPPED ] && [ "\$text_mal_status" = SKIPPED ]; then text_overall=SKIPPED
       else text_overall=INFO; fi
       text_detail="text/append-log state \$SF (\$REF); torn-line control: \$text_torn_status — \$text_torn_detail; malformed-line control: \$text_mal_status — \$text_mal_detail"
       [ -n "\$TLATECAND" ] && text_detail="\$text_detail; skipped state files created during this run: \$(printf '%s' "\$TLATECAND" | tr '\\n' ' ')"
@@ -5247,7 +5253,9 @@ if [ -n "\$SF" ]; then
     corr_dir="\$LOGD/corr-start"
     corr_state="\$corr_dir/\$(basename "\$SF")"
     mkdir -p "\$corr_dir"
-    if cp "\$SF" "\$corr_state" 2>/dev/null && head -c 64 "\$corr_state" > "\$corr_dir/trunc" 2>/dev/null && mv "\$corr_dir/trunc" "\$corr_state"; then
+    if ! cp "\$SF" "\$corr_state" 2>"\$LOGD/corr-copy.log"; then
+      cell chaos-corruption SKIPPED "harness limitation: could not copy \$SF into scratch dir: \$(cat "\$LOGD/corr-copy.log")"
+    elif head -c 64 "\$corr_state" > "\$corr_dir/trunc" 2>/dev/null && mv "\$corr_dir/trunc" "\$corr_state"; then
       corr_run=\$(qa_start_in_dir "\$BIN" "\$corr_dir" "\$LOGD/corr.log" "\$LOGD/corr-build.log" 20)
       corr_rc=\$(printf '%s' "\$corr_run" | cut -f2)
       corr_tracked=no
