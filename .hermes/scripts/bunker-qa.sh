@@ -3166,6 +3166,34 @@ if qa_declares_golangci_gate && ! command -v golangci-lint >/dev/null 2>&1; then
     cell toolchain-bootstrap FAIL "golangci-lint v\${QA_GOLANGCI_V} install failed (agent env gap, not a repo defect) — declared lint gate grades UNVERIFIED: \$(tail -2 \$LOGD/golangci.log 2>/dev/null)"
   fi
 fi
+# QA-BUNKER-126: the release archive may be built with an older Go than the
+# selected toolchain. Rebuild the SAME pin with that toolchain when necessary;
+# never grade an incompatible or unidentifiable binary as a repository verdict.
+QA_GOLANGCI_READY=1
+if qa_declares_golangci_gate; then
+  qa_golangci_versions() {
+    QA_LINT_GO="\$(go version 2>/dev/null | awk '{sub(/^go/, "", \$3); print \$3}')"
+    QA_LINT_VERSION="\$(golangci-lint version 2>/dev/null | awk '{for(i=1;i<=NF;i++) if(\$i=="version") {print \$(i+1); exit}}')"
+    [ -z "\$QA_LINT_VERSION" ] || QA_LINT_VERSION="v\${QA_LINT_VERSION#v}"
+    QA_LINT_BUILT="\$(golangci-lint version 2>/dev/null | awk '{for(i=1;i<NF;i++) if(\$i=="with") {sub(/^go/, "", \$(i+1)); print \$(i+1); exit}}')"
+  }
+  qa_golangci_compatible() {
+    case "\$QA_LINT_GO:\$QA_LINT_BUILT" in *[!0-9.:]*|:*|*:) return 1 ;; esac
+    [ -n "\$QA_LINT_VERSION" ] && ver_ge "\$QA_LINT_BUILT" "\$QA_LINT_GO"
+  }
+  qa_golangci_versions
+  if ! qa_golangci_compatible; then
+    mkdir -p ~/tools/bin ~/tools/golangci-build
+    if ( GOBIN="\$HOME/tools/golangci-build" GOWORK=off go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v\${QA_GOLANGCI_V}" && mv ~/tools/golangci-build/golangci-lint ~/tools/bin/golangci-lint ) >\$LOGD/golangci-build.log 2>&1; then
+      export PATH="\$HOME/tools/bin:\$PATH"
+      qa_golangci_versions
+    fi
+  fi
+  if ! qa_golangci_compatible; then
+    QA_GOLANGCI_READY=0
+    cell toolchain-bootstrap FAIL "incompatible golangci-lint: go \${QA_LINT_GO:-unknown} / golangci-lint \${QA_LINT_VERSION:-unknown} built with go\${QA_LINT_BUILT:-unknown}; rebuild failed or incompatible — \$(tail -2 \$LOGD/golangci-build.log 2>/dev/null)"
+  fi
+fi
 # ─── QA-BUNKER-118 (2026-12-11): ruff bootstrap for CI/requirements-declared gates ──
 # The lint cell selected \`ruff check .\` only when pyproject.toml exists AND
 # ruff is already on PATH — so a repo whose ruff gate lives in .github/workflows
@@ -3672,7 +3700,9 @@ elif qa_declares_ruff_gate; then LINT_CMD="ruff check ."
 elif find . -maxdepth 4 -type f -name '*.go' -not -path './.git/*' -not -path './node_modules/*' -print -quit 2>/dev/null | grep -q .; then LINT_CMD="go vet ./..."
 fi
 if [ -n "\$LINT_CMD" ]; then
-  if ! command -v "\${LINT_CMD%% *}" >/dev/null 2>&1; then
+  if [ "\${QA_GOLANGCI_READY:-1}" = 0 ] && { [ "\${LINT_CMD%% *}" = golangci-lint ] || [ "\$LINT_CMD" = 'make lint' ]; }; then
+    cell lint UNVERIFIED "golangci-lint unavailable or incompatible: go \${QA_LINT_GO:-unknown} / golangci-lint \${QA_LINT_VERSION:-unknown} built with go\${QA_LINT_BUILT:-unknown} — lint was not run"
+  elif ! command -v "\${LINT_CMD%% *}" >/dev/null 2>&1; then
     cell lint INFO "lint runner unavailable on agent: \${LINT_CMD%% *} — lint was not run"
   else
     ( \$LINT_CMD ) >\$LOGD/lint.log 2>&1; lint_rc=\$?
@@ -3684,9 +3714,11 @@ if [ -n "\$LINT_CMD" ]; then
       cell lint UNVERIFIED "lint runner missing on agent (rc=127): \$LINT_CMD — the lint gate did not run"
     elif [ "\${LINT_CMD%% *}" = "golangci-lint" ]; then
       if [ \$lint_rc -eq 0 ]; then
-        cell lint OK "\$(qa_golangci_lint_detail "\$QA_GOLANGCI_V" "\$lint_rc" "\$LOGD/lint.log" \$LINT_CMD)"
+        cell lint OK "go \$QA_LINT_GO / golangci-lint \$QA_LINT_VERSION built with go\$QA_LINT_BUILT — \$(qa_golangci_lint_detail "\${QA_LINT_VERSION#v}" "\$lint_rc" "\$LOGD/lint.log" \$LINT_CMD)"
+      elif [ \$lint_rc -eq 1 ]; then
+        cell lint FAIL "go \$QA_LINT_GO / golangci-lint \$QA_LINT_VERSION built with go\$QA_LINT_BUILT — \$(qa_golangci_lint_detail "\${QA_LINT_VERSION#v}" "\$lint_rc" "\$LOGD/lint.log" \$LINT_CMD)"
       else
-        cell lint FAIL "\$(qa_golangci_lint_detail "\$QA_GOLANGCI_V" "\$lint_rc" "\$LOGD/lint.log" \$LINT_CMD)"
+        cell lint UNVERIFIED "go \$QA_LINT_GO / golangci-lint \$QA_LINT_VERSION built with go\$QA_LINT_BUILT — linter did not produce a verdict: \$(fail_detail \$lint_rc \$LOGD/lint.log \$LINT_CMD)"
       fi
     elif [ \$lint_rc -eq 0 ]; then cell lint OK "\$LINT_CMD (rc=0)"
     else cell lint FAIL "\$(fail_detail \$lint_rc \$LOGD/lint.log \$LINT_CMD)"; fi
