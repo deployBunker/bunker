@@ -6940,3 +6940,37 @@ tasks:
   status: complete
   created_at: '2026-12-11T02:20:59.342157+00:00'
   completed_at: '2026-12-11T03:00:01.100934+00:00'
+- id: QA-BUNKER-118
+  title: QA harness lint ladder detects CI-declared / requirements / ruff.toml ruff
+    gates
+  criteria:
+  - Fix the lint ladder in .hermes/scripts/bunker-qa.sh so a repo whose ruff gate
+    is declared in .github/workflows, requirements*.txt or ruff.toml grades a real
+    lint verdict instead of N/A, with harness provisioning of ruff when the harness
+    installs; commit a regression test and prove the gofirst suite stays green.
+  status: complete
+  created_at: '2026-12-11T15:23:48.609696+00:00'
+  completed_at: '2026-12-11T16:10:51.235288+00:00'
+- id: QA-BUNKER-134
+  title: QA harness tag-upgrade ecosystem resolves from the primary root manifest
+  criteria:
+  - Change the tag-upgrade ecosystem detector in .hermes/scripts/bunker-qa.sh to resolve
+    from the primary root manifest with the same precedence as the install detector
+    (go.mod before a helper pyproject.toml, likewise package.json and Cargo.toml);
+    prove it with a self-test case building a mixed go.mod+pyproject fixture (prints
+    go) and a pure-pip fixture (prints pip) as a negative control.
+  status: complete
+  created_at: '2026-12-11T15:23:58.515766+00:00'
+  completed_at: '2026-12-11T16:14:33.468100+00:00'
+- id: QA-BUNKER-136
+  title: QA harness compose-lifecycle gate resolves from the battery target, not the
+    controller
+  criteria:
+  - Make the docker-deploy and chaos-shutdown host-block decision resolve from the
+    battery target in .hermes/scripts/bunker-qa.sh so a disposable remote JIT agent
+    enables both cells while the live-Hermes controller still forces them off; prove
+    both cases through the script own --self-test-docker-lifecycle verb, with an explicit
+    BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK override winning in either direction.
+  status: complete
+  created_at: '2026-12-11T15:24:10.115302+00:00'
+  completed_at: '2026-12-11T16:06:59.190479+00:00'
