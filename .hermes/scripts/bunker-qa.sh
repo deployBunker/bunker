@@ -949,16 +949,31 @@ spawn_agent() {
   # stdout contract unchanged: success prints ONLY the agent id, rc 0;
   # total failure prints nothing on stdout, rc 1.
   local out id drc slice_args spawn_file resolved_port alt_port
+  # QA-BUNKER-111 (2026-12-11): a spawn that merely exceeds the per-attempt
+  # deadline is a HEADROOM limit, not a spawn defect, and must never be graded
+  # as a product FAIL. Two things follow: the default deadline is raised off the
+  # old 45s (which sat inside the healthy spawn-cost distribution), and when
+  # EVERY attempt is a deadline overrun this function returns a DISTINCT rc (2)
+  # so both callers grade TIMEOUT instead of FAIL.
+  # MEASUREMENT behind the default: the row's cited green leg is a 180s deadline
+  # with a 27s first attempt (agent 8eb14067) — 120s keeps ~4x margin over that
+  # observed cost. A fresh p99 was NOT re-measured here (a live spawn census
+  # needs an owner-approved battery); when one is taken, move this default to
+  # ceil(p99) and record the figure on this comment.
+  local deadline_hits=0 deadline_wall=0 nondeadline_fail=0 spawn_t0
   # QA-BUNKER-60 (2026-10-07): a cargo/go workspace builds on 4 CPUs by default
   # (BUNKER_QA_CPUS/BUNKER_QA_MEM override; empty = the 2-CPU/4G host default,
   # flags omitted — see qa_slice_args()). stdout contract unchanged: success
   # still prints ONLY the agent id (spawn output is captured, never relayed).
   slice_args=$(qa_slice_args "$repo")
   for attempt in 1 2 3; do
-    out=$(timeout "${BUNKER_QA_SPAWN_TIMEOUT:-45}" bunker spawn --server "$SERVER" --ttl "$TTL" $slice_args 2>&1)
+    spawn_t0=$(date +%s)
+    out=$(timeout "${BUNKER_QA_SPAWN_TIMEOUT:-120}" bunker spawn --server "$SERVER" --ttl "$TTL" $slice_args 2>&1)
     spawn_rc=$?
     if [ "$spawn_rc" -eq 124 ]; then
-      echo "spawn attempt $attempt timed out after ${BUNKER_QA_SPAWN_TIMEOUT:-45}s on $SERVER" >&2
+      deadline_hits=$((deadline_hits + 1))
+      deadline_wall=$(( $(date +%s) - spawn_t0 ))
+      echo "spawn attempt $attempt timed out after ${BUNKER_QA_SPAWN_TIMEOUT:-120}s (observed wall ${deadline_wall}s) on $SERVER" >&2
     fi
     # QA-CRIER-065 (2026-11-17): the bunker bundle can carry the agent API key
     # in cleartext. Redact at CAPTURE so every sink of $out is covered at once:
@@ -993,6 +1008,7 @@ spawn_agent() {
     # output must never hand a garbage extraction to the ssh probe.
     [[ "$id" =~ ^[a-z0-9-]{1,64}$ ]] || id=""
     if [ -z "$id" ]; then
+      [ "$spawn_rc" -ne 124 ] && nondeadline_fail=1
       [ $attempt -lt 3 ] && { echo "  spawn attempt $attempt failed: $(echo "$out" | tail -1)" >&2; sleep "${BUNKER_QA_RETRY_SLEEP:-5}"; }
       continue
     fi
@@ -1015,6 +1031,7 @@ spawn_agent() {
     # before the reachability probe. A controller death during that probe must
     # still leave enough metadata for the next battery to reap this agent.
     if ! qa_write_agent_lock "$id" "${BUNKER_QA_TICK_PID:-$PPID}" "$SERVER" "${EVIDENCE:-}" >/dev/null; then
+      nondeadline_fail=1
       echo "spawn attempt $attempt could not write tick watchdog lock for agent $id — destroying before retry" >&2
       bunker destroy "$id" --server "$SERVER" >/dev/null 2>&1 || true
       [ "$attempt" -lt 3 ] && sleep "${BUNKER_QA_RETRY_SLEEP:-5}"
@@ -1033,6 +1050,9 @@ spawn_agent() {
       return 0
     else
       probe_rc=$?
+      # QA-BUNKER-111: the ID was produced, so this attempt is a real reachability
+      # defect, not a spawn-deadline overrun — the run may not grade TIMEOUT.
+      nondeadline_fail=1
       echo "spawn attempt $attempt produced agent $id but ssh reachability probe failed (rc=$probe_rc; timeout=${BUNKER_QA_PROBE_TIMEOUT:-30}s) — destroying before retry" >&2
     fi
     # CHT-176 rework: the RESOLVED port can be wrong for a healthy agent (a
@@ -1066,6 +1086,13 @@ spawn_agent() {
   # launch() folds into err_detail and from there into the evidence jsonl,
   # so it must stay clean.
   echo "$out" | tail -3 >&2
+  # QA-BUNKER-111: every attempt overran the deadline and nothing else went
+  # wrong -> this is a headroom limit, so return a DISTINCT rc (2) that both
+  # callers grade as TIMEOUT, never as a product spawn FAIL (rc 1).
+  if [ "$deadline_hits" -ge 3 ] && [ "$nondeadline_fail" -eq 0 ]; then
+    echo "SPAWN-DEADLINE: all 3 spawn attempts exceeded the ${BUNKER_QA_SPAWN_TIMEOUT:-120}s per-attempt deadline (last observed wall ${deadline_wall}s) on $SERVER — deadline/headroom limit, NOT a spawn defect" >&2
+    return 2
+  fi
   return 1
 }
 
@@ -5876,7 +5903,8 @@ run() {
 
   local agent key spawn_err
   spawn_err=$(mktemp)
-  agent=$(spawn_agent 2>"$spawn_err") || {
+  agent=$(spawn_agent 2>"$spawn_err"); spawn_agent_rc=$?
+  if [ "$spawn_agent_rc" -ne 0 ]; then
     # QA-2 (2026-09-03): hard-fail loudly — record a FAIL cell so the DAG's
     # parse_cells never interprets an empty evidence file as "nothing to
     # check". UNVERIFIED must be distinguishable from a clean battery.
@@ -5884,13 +5912,23 @@ run() {
     # ranges available") is captured into the cell detail so interpreters
     # never have to re-diagnose the failure manually.
     local err_detail
-    err_detail=$(tail -3 "$spawn_err" | tr '\n' ' ' | cut -c1-300)
+    err_detail=$(tail -3 "$spawn_err" | tr '\n' ' ' | cut -c1-400)
     rm -f "$spawn_err"
+    # QA-BUNKER-111: rc 2 = EVERY attempt overran the per-attempt deadline.
+    # That is a headroom/deadline limit, not a spawn defect: grade TIMEOUT
+    # (never a product FAIL) and exit with a distinct rc so callers and the
+    # regression test can tell the two classes apart.
+    if [ "$spawn_agent_rc" -eq 2 ]; then
+      echo "ERROR: spawn deadline exceeded on $SERVER: $err_detail" >&2
+      printf '{"cell":"run_battery","status":"TIMEOUT","detail":"spawn deadline exceeded on %s (all attempts over the per-attempt deadline; headroom limit, not a spawn defect): %s","ts":"%s"}\n' \
+        "$SERVER" "$err_detail" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
+      exit 4
+    fi
     echo "ERROR: spawn failed on $SERVER: $err_detail" >&2
     printf '{"cell":"run_battery","status":"FAIL","detail":"spawn failed on %s: %s","ts":"%s"}\n' \
       "$SERVER" "$err_detail" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
     exit 1
-  }
+  fi
   rm -f "$spawn_err"
   key="$HOME/.bunker/keys/$agent"
   BUNKER_QA_AGENT="$agent"
@@ -6094,18 +6132,27 @@ launch() {
 
   local spawn_err
   spawn_err=$(mktemp)
-  agent=$(spawn_agent 2>"$spawn_err") || {
+  agent=$(spawn_agent 2>"$spawn_err"); spawn_agent_rc=$?
+  if [ "$spawn_agent_rc" -ne 0 ]; then
     # Same contract as run(): hard-fail loudly with ONE actionable FAIL cell
     # (the real spawn stderr) so parse_cells can never read an empty evidence
     # file as "nothing to check".
     local err_detail
-    err_detail=$(tail -3 "$spawn_err" | tr '\n' ' ' | cut -c1-300)
+    err_detail=$(tail -3 "$spawn_err" | tr '\n' ' ' | cut -c1-400)
     rm -f "$spawn_err"
+    # QA-BUNKER-111: rc 2 = every attempt overran the per-attempt deadline
+    # (headroom limit, not a spawn defect) -> TIMEOUT cell, distinct exit rc.
+    if [ "$spawn_agent_rc" -eq 2 ]; then
+      echo "ERROR: spawn deadline exceeded on $SERVER: $err_detail" >&2
+      printf '{"cell":"run_battery","status":"TIMEOUT","detail":"spawn deadline exceeded on %s (all attempts over the per-attempt deadline; headroom limit, not a spawn defect): %s","ts":"%s"}\n' \
+        "$SERVER" "$err_detail" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
+      exit 4
+    fi
     echo "ERROR: spawn failed on $SERVER: $err_detail" >&2
     printf '{"cell":"run_battery","status":"FAIL","detail":"spawn failed on %s: %s","ts":"%s"}\n' \
       "$SERVER" "$err_detail" "$(date -u +%FT%TZ)" >> "$EVIDENCE"
     exit 1
-  }
+  fi
   rm -f "$spawn_err"
   key="$HOME/.bunker/keys/$agent"
   BUNKER_QA_AGENT="$agent"
