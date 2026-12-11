@@ -3087,6 +3087,38 @@ if qa_declares_golangci_gate && ! command -v golangci-lint >/dev/null 2>&1; then
     cell toolchain-bootstrap FAIL "golangci-lint v\${QA_GOLANGCI_V} install failed (agent env gap, not a repo defect) — declared lint gate grades UNVERIFIED: \$(tail -2 \$LOGD/golangci.log 2>/dev/null)"
   fi
 fi
+# ─── QA-BUNKER-118 (2026-12-11): ruff bootstrap for CI/requirements-declared gates ──
+# The lint cell selected \`ruff check .\` only when pyproject.toml exists AND
+# ruff is already on PATH — so a repo whose ruff gate lives in .github/workflows
+# (a run step invoking \`ruff check\`/\`ruff format\`), in requirements*.txt, or
+# in a ruff.toml/.ruff.toml config matched no arm and the lint cell graded
+#   N/A "no supported lint trigger"
+# with no linter ever run. Mirror the QA-ASCE-11 golangci bootstrap: provision
+# the pinned binary BEFORE the cells, only when the repo actually declares a
+# ruff gate, and reuse the same curl-into-~/tools/bin installer (no new package
+# manager); a repo that never mentions ruff pays nothing. A failed install
+# grades the bootstrap cell FAIL with the env-gap detail and leaves the lint
+# cell to report the missing runner — an environment gap, never a repo defect.
+QA_RUFF_V="0.17.7"
+qa_declares_ruff_gate() { # 0 = the repo under test declares a ruff lint gate
+  if [ -f ruff.toml ] || [ -f .ruff.toml ]; then return 0; fi
+  if [ -f pyproject.toml ] && grep -q 'ruff' pyproject.toml 2>/dev/null; then return 0; fi
+  if find . -maxdepth 1 -name 'requirements*.txt' -type f -exec grep -ihE '(^|[[:space:]])ruff([<>=~![:space:]]|\$)' {} + 2>/dev/null | grep -q .; then return 0; fi
+  if find .github/workflows -maxdepth 1 -type f -exec grep -E 'ruff[[:space:]]+(check|format)' {} + 2>/dev/null | grep -q .; then return 0; fi
+  return 1
+}
+if qa_declares_ruff_gate && ! command -v ruff >/dev/null 2>&1; then
+  mkdir -p ~/tools/bin
+  if [ -x ~/tools/bin/ruff ]; then
+    export PATH="\$HOME/tools/bin:\$PATH"
+    cell toolchain-bootstrap INFO "ruff v\${QA_RUFF_V} reused from an earlier battery (~/tools/bin; QA-BUNKER-118)"
+  elif ( curl -sL -o ~/tools/ruff.tar.gz "https://github.com/astral-sh/ruff/releases/download/\${QA_RUFF_V}/ruff-x86_64-unknown-linux-gnu.tar.gz" && tar -C ~/tools -xzf ~/tools/ruff.tar.gz && mv ~/tools/ruff-x86_64-unknown-linux-gnu/ruff ~/tools/bin/ruff && rm -rf ~/tools/ruff.tar.gz ~/tools/ruff-x86_64-unknown-linux-gnu && chmod +x ~/tools/bin/ruff ) >\$LOGD/ruff.log 2>&1; then
+    export PATH="\$HOME/tools/bin:\$PATH"
+    cell toolchain-bootstrap OK "ruff v\${QA_RUFF_V} installed (~/tools/bin; QA-BUNKER-118) — the declared ruff gate runs the real binary"
+  else
+    cell toolchain-bootstrap FAIL "ruff v\${QA_RUFF_V} install failed (agent env gap, not a repo defect) — declared lint gate cannot run: \$(tail -2 \$LOGD/ruff.log 2>/dev/null)"
+  fi
+fi
 # ─── QA-MUSTER-13-R2 (2026-11-21): native build prerequisites for trees that
 # link libseccomp ────────────────────────────────────────────────────────────
 # WHY: the fresh-install and upgrade cells compile the repo's cgo dependency
@@ -3549,6 +3581,11 @@ if [ -f .golangci.yml ] || [ -f .golangci.yaml ]; then LINT_CMD="golangci-lint r
 elif [ -f Makefile ] && grep -qE '^lint:' Makefile 2>/dev/null; then LINT_CMD="make lint"
 elif [ -f package.json ] && command -v node >/dev/null 2>&1 && node -e 'const p=require("./package.json"); process.exit(p.scripts && p.scripts.lint ? 0 : 1)' 2>/dev/null; then LINT_CMD="npm run lint"
 elif [ -f pyproject.toml ] && command -v ruff >/dev/null 2>&1; then LINT_CMD="ruff check ."
+# QA-BUNKER-118: a ruff gate declared in .github/workflows (run step), in
+# requirements*.txt, or in a ruff.toml/.ruff.toml config selects the same
+# runner — qa_declares_ruff_gate already provisioned ruff above when it was
+# missing, so this arm fires with the real binary on PATH.
+elif qa_declares_ruff_gate; then LINT_CMD="ruff check ."
 elif find . -maxdepth 4 -type f -name '*.go' -not -path './.git/*' -not -path './node_modules/*' -print -quit 2>/dev/null | grep -q .; then LINT_CMD="go vet ./..."
 fi
 if [ -n "\$LINT_CMD" ]; then
