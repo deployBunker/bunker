@@ -104,26 +104,99 @@ case "$BUNKER_QA_ENABLE_DOCKER_LIFECYCLE" in
   *) echo "ERROR: BUNKER_QA_ENABLE_DOCKER_LIFECYCLE must be 0 or 1" >&2; exit 2 ;;
 esac
 
-# A controller on the live Hermes host must never enable Compose lifecycle
-# tests, even if an inherited environment sets the opt-in flag. Auto-detected
-# (cwd under ~/.hermes, or an active hermes-gateway.service); an explicit
-# BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=0|1 overrides the detection — use 0
-# ONLY for batteries whose compose cells target a disposable REMOTE agent.
-if [ "${BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK:-auto}" = "auto" ]; then
-  BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=0
-  if [ -f "$HOME/.hermes/state.db" ]; then
-    _qa_controller_pwd=$(pwd -P)
-    case "$_qa_controller_pwd/" in
-      "$HOME/.hermes/"*) BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=1 ;;
-    esac
+# Whether the Compose lifecycle cells may run is decided FROM THE BATTERY
+# TARGET, not from the controller shell (QA-BUNKER-136, 2026-12-11): the cells
+# execute on the agent spawned for the target host, so a controller that
+# happens to BE the live Hermes host must not force them off when the battery
+# targets a disposable REMOTE JIT agent. The old gate inspected only the
+# controller (cwd under ~/.hermes, active hermes-gateway.service), which
+# blocked every remote battery launched from this host.
+#   * target empty / localhost / this hostname  → HOST_KIND=controller: the
+#     fail-closed arm — the live-Hermes-host detection still forces
+#     HOST_BLOCK=1, and a Compose lifecycle is never auto-enabled there.
+#   * any other target                          → HOST_KIND=remote-agent: no
+#     auto block; the opt-in BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=1 is honored.
+# An explicitly exported BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=0|1 overrides
+# BOTH directions — use 0 ONLY for batteries whose compose cells target a
+# disposable REMOTE agent.
+qa_docker_lifecycle_target_kind() { # <target> -> controller | remote-agent
+  local t="$1" hn="" hnf=""
+  case "$t" in
+    ""|localhost|Localhost|127.*|::1|0.0.0.0) printf 'controller\n'; return 0 ;;
+  esac
+  hn=$(hostname 2>/dev/null) || hn=""
+  hnf=$(hostname -f 2>/dev/null) || hnf=""
+  case "$t" in
+    "$hn"|"$hnf") printf 'controller\n'; return 0 ;;
+  esac
+  printf 'remote-agent\n'
+}
+
+# Resolve the docker-lifecycle gate into globals (runs in the caller's shell,
+# so both the top-level gate and --self-test-docker-lifecycle read the same
+# logic and can never drift). Inputs are the RAW captured operator inputs plus
+# the battery target string. Sets:
+#   QA_DOCKER_LIFECYCLE_ENABLED / _HOST_BLOCK / _HOST_KIND / _GATE / _REASON
+# GATE names the switch that decided (explicit env override, live-controller
+# detection, or the remote-agent target itself) so a skipped cell can name it.
+qa_docker_lifecycle_resolve() { # <enable_raw> <host_block_raw> <target>
+  local enable="$1" raw_block="$2" target="$3" live=0 kind
+  kind=$(qa_docker_lifecycle_target_kind "$target")
+  QA_DOCKER_LIFECYCLE_HOST_KIND="$kind"
+  QA_DOCKER_LIFECYCLE_GATE=""
+  QA_DOCKER_LIFECYCLE_REASON=""
+  case "$raw_block" in
+    0|1)
+      QA_DOCKER_LIFECYCLE_HOST_BLOCK="$raw_block"
+      QA_DOCKER_LIFECYCLE_GATE="explicit-BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=$raw_block"
+      QA_DOCKER_LIFECYCLE_REASON="explicit-host-block-override"
+      ;;
+    *)
+      QA_DOCKER_LIFECYCLE_HOST_BLOCK=0
+      if [ "$kind" = "controller" ]; then
+        if [ -f "$HOME/.hermes/state.db" ]; then
+          case "$(pwd -P)/" in
+            "$HOME/.hermes/"*) live=1 ;;
+          esac
+        fi
+        if XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null; then
+          live=1
+        fi
+        if [ "$live" = 1 ]; then
+          QA_DOCKER_LIFECYCLE_HOST_BLOCK=1
+          QA_DOCKER_LIFECYCLE_GATE="auto-controller-live-hermes-host"
+          QA_DOCKER_LIFECYCLE_REASON="controller-is-live-hermes-host"
+        else
+          QA_DOCKER_LIFECYCLE_GATE="auto-controller-not-live-host"
+          QA_DOCKER_LIFECYCLE_REASON="controller-not-live-hermes-host"
+        fi
+      else
+        QA_DOCKER_LIFECYCLE_GATE="auto-remote-agent-target"
+        QA_DOCKER_LIFECYCLE_REASON="remote-agent-disposable-target"
+      fi
+      ;;
+  esac
+  case "$enable" in
+    1) QA_DOCKER_LIFECYCLE_ENABLED=1 ;;
+    *) QA_DOCKER_LIFECYCLE_ENABLED=0 ;;
+  esac
+  if [ "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" = "1" ] && [ "$QA_DOCKER_LIFECYCLE_ENABLED" = "1" ]; then
+    QA_DOCKER_LIFECYCLE_ENABLED=0
+    QA_DOCKER_LIFECYCLE_REASON="${QA_DOCKER_LIFECYCLE_REASON}+host-block-force-disable"
   fi
-  if XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null; then
-    BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=1
-  fi
-fi
-if [ "$BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK" = "1" ]; then
-  BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=0
-fi
+}
+
+# Top-level gate: resolve from the battery target (BUNKER_QA_SERVER /
+# BUNKER_QA_HOST). An unset target is fail-closed to the controller arm — the
+# historical default (compose disabled on a live Hermes host) is unchanged.
+qa_docker_lifecycle_resolve \
+  "$BUNKER_QA_ENABLE_DOCKER_LIFECYCLE" \
+  "$_QA_DOCKER_LIFECYCLE_RAW_HOST_BLOCK" \
+  "${BUNKER_QA_SERVER:-${BUNKER_QA_HOST:-}}"
+# Downstream consumers (build_remote_script bakes these into the agent
+# battery) keep reading the BUNKER_QA_* names — keep them as resolved aliases.
+BUNKER_QA_ENABLE_DOCKER_LIFECYCLE="$QA_DOCKER_LIFECYCLE_ENABLED"
+BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK="$QA_DOCKER_LIFECYCLE_HOST_BLOCK"
 
 # Default server: bunker-las-03 was REMOVED from ~/.bunker/config.yaml
 # (stale default produced 4 consecutive days of P1 "spawn failed" findings,
@@ -4252,11 +4325,11 @@ QA_DOCKER_LIFECYCLE_ENABLED='$qa_docker_lifecycle_enabled'
 QA_DOCKER_LIFECYCLE_HOST_BLOCK='$qa_docker_lifecycle_host_block'
 qa_docker_lifecycle_block_reason() {
   if [ "\$QA_DOCKER_LIFECYCLE_HOST_BLOCK" = "1" ]; then
-    printf '%s' 'controller is the live Hermes host; Compose lifecycle cells are forced off'
+    printf '%s' 'QA_DOCKER_LIFECYCLE_HOST_BLOCK=1: controller is the live Hermes host; Compose lifecycle cells are forced off'
     return 0
   fi
   if [ "\$QA_DOCKER_LIFECYCLE_ENABLED" != "1" ]; then
-    printf '%s' 'disabled by default; opt in only on a disposable QA target with BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=1'
+    printf '%s' 'BUNKER_QA_ENABLE_DOCKER_LIFECYCLE != 1 (default off): opt in only on a disposable QA target with BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=1'
     return 0
   fi
   if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null; then
@@ -6986,52 +7059,74 @@ PY
   echo "COLLECTED agent=$agent rows=${pulled:-0} evidence=$evidence"
 }
 
-# QA-CRIER-075 (criterion 3): env-only self-test of the docker-lifecycle
-# safety gate (lines ~91-123). Prints machine-readable lines proving:
-#   (a) with BUNKER_QA_ENABLE_DOCKER_LIFECYCLE=1 + HOST_BLOCK=0 the override
-#       ARMS the lifecycle cells (ENABLED=1 reaches the resolved state);
-#   (b) with the vars unset / HOST_BLOCK=auto the no-override path is a
-#       SKIPPED-attributable state: ENABLED=0 plus a REASON token and a
-#       HOST_KIND=controller|agent distinction (a controller on the live
-#       Hermes host is force-blocked; a disposable agent is merely default-off).
-# NO Docker, NO network, NO agent — it only reads the already-resolved gate
-# variables. Exit 0 when the resolved state is self-consistent, 3 on an
-# internal contradiction (e.g. a host block that failed to force-enable off).
+# QA-CRIER-075 (criterion 3) + QA-BUNKER-136 (2026-12-11): env-only self-test
+# of the docker-lifecycle safety gate. Prints machine-readable ARM blocks —
+# each line naming the GATE that decided — proving:
+#   arm 1: the AS-LOADED environment resolved from the battery target; on the
+#          live-Hermes controller this is the negative control (ENABLED=0,
+#          HOST_BLOCK=1, REASON=controller-is-live-hermes-host) — a Compose
+#          lifecycle is never auto-enabled on the controller;
+#   arm 2: with the same gate resolved for a disposable REMOTE agent target
+#          and the opt-in set, the cells ARM (HOST_KIND=remote-agent,
+#          ENABLED=1) — the QA-BUNKER-136 fix;
+#   arm 3: an explicit BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=1 still blocks a
+#          remote target (override wins in the blocking direction);
+#   arm 4: an explicit ...HOST_BLOCK=0 still arms a controller-classified
+#          target (override wins in the allowing direction).
+# NO Docker, NO network, NO agent — it only re-runs the resolver with fixed
+# inputs. Exit 0 when every arm is self-consistent, 3 on an internal
+# contradiction (e.g. a host block that failed to force-disable).
 self_test_docker_lifecycle() {
-  local enabled="$BUNKER_QA_ENABLE_DOCKER_LIFECYCLE"
-  local block="$BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK"
-  local kind reason contradiction=""
-  case "$block" in
-    1) kind="controller" ;;
-    0) kind="agent" ;;
-    *) kind="unknown" ;;
-  esac
-  if [ "$block" = "1" ]; then
-    reason="controller-is-live-hermes-host"
-  elif [ "$enabled" = "1" ]; then
-    reason="none"
-  else
-    reason="default-off-opt-in-required"
-  fi
-  # Internal-consistency checks — any failure here means the gate itself is
-  # broken and the self-test must fail loudly (nonzero), never print OK.
-  case "$block" in
-    0|1) ;;
-    *) contradiction="host-block-not-boolean:$block" ;;
-  esac
-  if [ "$block" = "1" ] && [ "$enabled" != "0" ]; then
-    contradiction="host-block-did-not-force-disable"
-  fi
-  if [ "$kind" = "controller" ] && [ "$reason" != "controller-is-live-hermes-host" ]; then
-    contradiction="controller-reason-missing"
-  fi
+  local contradiction=""
+  _qa_dlst_expect() { # <want> <got> <arm> <what>
+    [ "$1" = "$2" ] || contradiction="${contradiction:+$contradiction; }arm$3 $4=$2 want=$1"
+  }
+  _qa_dlst_emit() { # <arm-label> <input-enable> <input-block> — print one block
+    echo "QA_DOCKER_LIFECYCLE_ARM=$1"
+    echo "QA_DOCKER_LIFECYCLE_INPUT_ENABLE=$2"
+    echo "QA_DOCKER_LIFECYCLE_INPUT_HOST_BLOCK=$3"
+    echo "QA_DOCKER_LIFECYCLE_ENABLED=$QA_DOCKER_LIFECYCLE_ENABLED"
+    echo "QA_DOCKER_LIFECYCLE_HOST_BLOCK=$QA_DOCKER_LIFECYCLE_HOST_BLOCK"
+    echo "QA_DOCKER_LIFECYCLE_HOST_KIND=$QA_DOCKER_LIFECYCLE_HOST_KIND"
+    echo "QA_DOCKER_LIFECYCLE_GATE=$QA_DOCKER_LIFECYCLE_GATE"
+    echo "QA_DOCKER_LIFECYCLE_REASON=$QA_DOCKER_LIFECYCLE_REASON"
+  }
   echo "QA_DOCKER_LIFECYCLE_SELFTEST=1"
-  echo "QA_DOCKER_LIFECYCLE_INPUT_ENABLE=$_QA_DOCKER_LIFECYCLE_RAW_ENABLE"
-  echo "QA_DOCKER_LIFECYCLE_INPUT_HOST_BLOCK=$_QA_DOCKER_LIFECYCLE_RAW_HOST_BLOCK"
-  echo "QA_DOCKER_LIFECYCLE_ENABLED=$enabled"
-  echo "QA_DOCKER_LIFECYCLE_HOST_BLOCK=$block"
-  echo "QA_DOCKER_LIFECYCLE_HOST_KIND=$kind"
-  echo "QA_DOCKER_LIFECYCLE_REASON=$reason"
+  # ARM 1 — as-loaded: the gate the current environment actually resolved
+  # (negative control on a live-Hermes controller).
+  _qa_dlst_emit 1-as-loaded "$_QA_DOCKER_LIFECYCLE_RAW_ENABLE" "$_QA_DOCKER_LIFECYCLE_RAW_HOST_BLOCK"
+  case "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" in
+    0|1) ;;
+    *) contradiction="${contradiction:+$contradiction; }arm1 host-block-not-boolean:$QA_DOCKER_LIFECYCLE_HOST_BLOCK" ;;
+  esac
+  if [ "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" = "1" ]; then
+    _qa_dlst_expect 0 "$QA_DOCKER_LIFECYCLE_ENABLED" 1 "enabled"
+  fi
+  if [ "$QA_DOCKER_LIFECYCLE_GATE" = "auto-controller-live-hermes-host" ]; then
+    _qa_dlst_expect 1 "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" 1 "host_block"
+    _qa_dlst_expect controller-is-live-hermes-host "$QA_DOCKER_LIFECYCLE_REASON" 1 "reason"
+    _qa_dlst_expect 0 "$QA_DOCKER_LIFECYCLE_ENABLED" 1 "enabled"
+  fi
+  # ARM 2 — disposable REMOTE agent target with the opt-in: must ARM.
+  qa_docker_lifecycle_resolve 1 auto bunker-selftest-remote
+  _qa_dlst_emit 2-remote-agent-optin 1 auto
+  _qa_dlst_expect remote-agent "$QA_DOCKER_LIFECYCLE_HOST_KIND" 2 "host_kind"
+  _qa_dlst_expect 0 "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" 2 "host_block"
+  _qa_dlst_expect 1 "$QA_DOCKER_LIFECYCLE_ENABLED" 2 "enabled"
+  _qa_dlst_expect auto-remote-agent-target "$QA_DOCKER_LIFECYCLE_GATE" 2 "gate"
+  # ARM 3 — explicit HOST_BLOCK=1 overrides the remote target (blocking dir).
+  qa_docker_lifecycle_resolve 1 1 bunker-selftest-remote
+  _qa_dlst_emit 3-explicit-block-remote 1 1
+  _qa_dlst_expect 1 "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" 3 "host_block"
+  _qa_dlst_expect 0 "$QA_DOCKER_LIFECYCLE_ENABLED" 3 "enabled"
+  _qa_dlst_expect explicit-BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=1 "$QA_DOCKER_LIFECYCLE_GATE" 3 "gate"
+  # ARM 4 — explicit HOST_BLOCK=0 overrides the controller arm (allowing dir).
+  qa_docker_lifecycle_resolve 1 0 ""
+  _qa_dlst_emit 4-explicit-allow-controller 1 0
+  _qa_dlst_expect 0 "$QA_DOCKER_LIFECYCLE_HOST_BLOCK" 4 "host_block"
+  _qa_dlst_expect 1 "$QA_DOCKER_LIFECYCLE_ENABLED" 4 "enabled"
+  _qa_dlst_expect controller "$QA_DOCKER_LIFECYCLE_HOST_KIND" 4 "host_kind"
+  _qa_dlst_expect explicit-BUNKER_QA_DOCKER_LIFECYCLE_HOST_BLOCK=0 "$QA_DOCKER_LIFECYCLE_GATE" 4 "gate"
   if [ -n "$contradiction" ]; then
     echo "QA_DOCKER_LIFECYCLE_CONTRADICTION=$contradiction"
     echo "QA_DOCKER_LIFECYCLE_SELFTEST_RESULT=FAIL"
