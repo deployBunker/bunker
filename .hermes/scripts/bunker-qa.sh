@@ -1742,6 +1742,12 @@ detect_cmds() {
     fi
   elif [ -f "$repo/src/index.js" ]; then
     DETECT_BIN="node src/index.js"
+  elif [ ! -f "$repo/go.mod" ] && ! grep -q '^\[project\.scripts\]' "$repo/pyproject.toml" 2>/dev/null; then
+    for pyfile in "$repo"/*.py; do
+      if [ -f "$pyfile" ] && grep -qE 'uvicorn\.run[[:space:]]*\(|FastAPI[[:space:]]*\(' "$pyfile"; then
+        DETECT_BIN="python $(basename "$pyfile")"; break
+      fi
+    done
   fi
   # Mirror the agent-side interpreter-resolvability guard: an interpreter that
   # cannot be resolved here means "not observable", same as empty.
@@ -3593,11 +3599,10 @@ BIN=""
 # src/index.js (last resort, only if present) > empty. Empty = "not
 # observable", the state the chaos cells already grade INFO/N/A instead of a
 # product verdict.
-if [ -f package.json ]; then
-  if [ -f custom-server.js ]; then BIN="node custom-server.js"
-  elif [ -f server.js ]; then BIN="node server.js"
-  elif [ -f start.sh ] && [ -x start.sh ]; then BIN="sh start.sh"
-  else
+if [ -f custom-server.js ]; then BIN="node custom-server.js"
+elif [ -f server.js ]; then BIN="node server.js"
+elif [ -f start.sh ] && [ -x start.sh ]; then BIN="sh start.sh"
+elif [ -f package.json ]; then
     # package.json .scripts.start is a real start command only when it is not
     # an npm-lifecycle no-op (echo/exit/:). A script that is literally
     # "node server.js" is kept in the canonical "node server.js" form the
@@ -3614,7 +3619,12 @@ if [ -f package.json ]; then
     fi
     # LAST resort: src/index.js only when the file actually exists.
     if [ -z "\$BIN" ] && [ -f src/index.js ]; then BIN="node src/index.js"; fi
-  fi
+elif [ ! -f go.mod ] && [ ! -f src/index.js ] && ! grep -q '^\[project\.scripts\]' pyproject.toml 2>/dev/null; then
+  for pyfile in ./*.py; do
+    if [ -f "\$pyfile" ] && grep -qE 'uvicorn\.run[[:space:]]*\(|FastAPI[[:space:]]*\(' "\$pyfile"; then
+      BIN="python \${pyfile#./}"; break
+    fi
+  done
 elif [ -f go.mod ]; then
   # QA-OFF-BY-ONE-15 (2026-09-17): the old detection hardcoded BIN="go run ." for
   # any go.mod repo — off-by-one has NO root main package (entrypoint cmd/…), so
