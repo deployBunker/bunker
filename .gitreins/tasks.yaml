@@ -6974,3 +6974,60 @@ tasks:
   status: complete
   created_at: '2026-12-11T15:24:10.115302+00:00'
   completed_at: '2026-12-11T16:06:59.190479+00:00'
+- id: QA-BUNKER-121
+  title: 'chaos-corruption cell tests the surface it found: capture paths usable by
+    cp, harness artifacts excluded, uncopyable candidate SKIPPED-with-reason'
+  criteria:
+  - 'PROOF: .hermes/scripts/bunker-qa.sh corruption cell captures state-snapshot-text.txt
+    paths relative to the cell''s own working directory (or absolute at capture time)
+    so cp succeeds for a real candidate, excludes the harness''s own artifacts (qa-evidence*.jsonl
+    under the controller home, qa-run.log, qa-logs-* dirs) from candidate discovery,
+    and grades a genuinely uncopyable candidate SKIPPED-with-reason (harness limitation);
+    a fixture run shows corr-torn and corr-mal each emitting a real verdict. FAILIF:
+    capture still resolves relative to a different directory, harness artifacts are
+    still selected as candidates, or an uncopyable candidate is still graded as a
+    cell FAIL.'
+  status: in_progress
+  created_at: '2026-12-11T21:15:21.333964+00:00'
+- id: QA-BUNKER-123
+  title: agent-side start ladder claims a root executable start.sh without package.json
+    and gains a python entrypoint arm; host and agent ladders agree
+  criteria:
+  - 'PROOF: in .hermes/scripts/bunker-qa.sh the arm `elif [ -f start.sh ] && [ -x
+    start.sh ]; then BIN="sh start.sh"` sits in the TOP-LEVEL ladder instead of nested
+    inside the `if [ -f package.json ]` branch, a root-level python module that boots
+    uvicorn/fastapi sets BIN to `python <file>.py` preferring the repo''s declared
+    port, and the host-side and agent-side detection ladders select the same BIN for
+    the same tree; three fixture trees (start.sh only, package.json only, uvicorn
+    module) prove each arm with quoted commands and rcs. FAILIF: the start.sh arm
+    is still nested under package.json, no python entrypoint arm exists, or the two
+    ladders disagree for one tree.'
+  status: in_progress
+  created_at: '2026-12-11T21:15:22.123719+00:00'
+- id: QA-BUNKER-126
+  title: golangci-lint bootstrap must be version-compatible with the Go toolchain
+    it installs; lint cell names the exact version tuple
+  criteria:
+  - 'PROOF: the harness golangci-lint bootstrap installs a binary whose Go build version
+    is >= the Go toolchain that same bootstrap installs (or pins the installed Go
+    to the lint binary''s build version), and the lint cell detail names the exact
+    tuple - installed Go version, golangci-lint version, and the Go version that lint
+    binary was built with; no repository source file is changed to satisfy the version
+    pair. FAILIF: the pair can still mismatch (a go1.26-built golangci-lint v2.12.2
+    against a Go 1.27.x toolchain), or the lint cell detail does not name all three
+    versions.'
+  status: in_progress
+  created_at: '2026-12-11T21:15:22.934393+00:00'
+- id: QA-BUNKER-111
+  title: install-leg spawn deadline exceeded is graded TIMEOUT (never product FAIL);
+    default raised to measured p99 with a runnable regression test
+  criteria:
+  - 'PROOF: a spawn that exceeds the per-attempt deadline is reported as TIMEOUT naming
+    the deadline and the observed wall time and is never graded as a product FAIL,
+    the default deadline is at or above the recorded p99 spawn cost with that measurement
+    written next to the default, and `bash .hermes/scripts/test_bunker_qa_launch_timeout.sh`
+    exits 0 proving a stalled spawn grades TIMEOUT rather than FAIL. FAILIF: an over-deadline
+    attempt still counts as a product spawn FAIL, or the new test script is absent
+    or exits non-zero.'
+  status: in_progress
+  created_at: '2026-12-11T21:15:23.712839+00:00'

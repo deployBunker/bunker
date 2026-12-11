@@ -1,0 +1,62 @@
+{
+  "tick": "bunker-foreman-2026-12-11-21-11-18",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "QA-BUNKER",
+  "block_label": "QA harness correctness block (.hermes/scripts/bunker-qa.sh)",
+  "base_ref": "origin/main",
+  "base_sha": "10fe30a2",
+  "slots": 6,
+  "wave_size": 4,
+  "reason": "resume-first: last tick event named block QA-BUNKER with 26 ready rows; 16 cores, loadavg 5.39 -> slots 6. Four rows chosen whose edits sit in disjoint regions of the single 7338-line harness script (chaos-corruption cell ~5100-5210, start ladders ~1700/3592, golangci bootstrap ~3129 + lint cell ~3653, install-leg spawn timeout ~940-980) so serial merge stays conflict-free.",
+  "rows": [
+    {
+      "id": "QA-BUNKER-121",
+      "prio": "P2",
+      "complexity": 3,
+      "region": ".hermes/scripts/bunker-qa.sh ~5100-5210 (state-snapshot-text capture, corruption candidate discovery, SKIPPED-with-reason)",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-121",
+      "branch": "wt/QA-BUNKER-121",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-t2111/brief-QA-BUNKER-121.txt",
+      "proof": "fixture tree under /tmp: capture+corruption cell emits a real verdict for corr-torn and corr-mal, harness artifacts excluded from discovery"
+    },
+    {
+      "id": "QA-BUNKER-123",
+      "prio": "P2",
+      "complexity": 3,
+      "region": ".hermes/scripts/bunker-qa.sh ~1700-1745 (host DETECT_BIN ladder) and ~3585-3615 (agent-side start ladder)",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-123",
+      "branch": "wt/QA-BUNKER-123",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-t2111/brief-QA-BUNKER-123.txt",
+      "proof": "fixture trees select BIN=sh start.sh with no package.json/go.mod; python/uvicorn arm sets BIN=python <file>.py; both ladders agree"
+    },
+    {
+      "id": "QA-BUNKER-126",
+      "prio": "P2",
+      "complexity": 3,
+      "region": ".hermes/scripts/bunker-qa.sh ~3120-3185 (golangci-lint bootstrap) and ~3645-3695 (lint cell LINT_CMD)",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-126",
+      "branch": "wt/QA-BUNKER-126",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-t2111/brief-QA-BUNKER-126.txt",
+      "proof": "selected Go/golangci-lint pair is version-compatible and the lint cell detail names the exact version tuple"
+    },
+    {
+      "id": "QA-BUNKER-111",
+      "prio": "P2",
+      "complexity": 2,
+      "region": ".hermes/scripts/bunker-qa.sh ~935-985 (install-leg spawn attempt deadline grading) + new .hermes/scripts/test_bunker_qa_launch_timeout.sh",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-111",
+      "branch": "wt/QA-BUNKER-111",
+      "brief": "/home/kara/.hermes/cache/scratch/bunker-t2111/brief-QA-BUNKER-111.txt",
+      "proof": "bash .hermes/scripts/test_bunker_qa_launch_timeout.sh exits 0; stalled spawn graded TIMEOUT naming deadline and wall time, never FAIL"
+    }
+  ],
+  "excluded": {
+    "QA-BUNKER-116": "already landed on origin/main (de17c6db ancestor of 10fe30a2, qa_run_summary ordered after the merged row count) -> verification-only path this tick, no worker",
+    "QA-BUNKER-110": "a completed gitreins entry exists with different (Nov 15 ORPHAN_TTL) criteria; task create would overwrite that history -> deferred",
+    "QA-BUNKER-096": "premise stale: the golangci-lint bootstrap it asks for exists (QA-ASCE-11 block, line 3129-3165); superseded by QA-BUNKER-126 in this wave"
+  },
+  "merge": "serial; rebase each wt branch on origin/main, deletion count 0, bash -n + per-row runnable arm on the merged tree, push and verify parity 0/0",
+  "worker_model": "z-ai/glm-5.3-flashx",
+  "worker_provider": "commandcode-2"
+}

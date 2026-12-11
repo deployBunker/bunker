@@ -1,0 +1,44 @@
+{
+  "tick": "bunker-foreman-2026-10-03-19-24-49-nudge1",
+  "project": "bunker",
+  "workdir": "/home/kara/deployBunker/bunker",
+  "block": "QA-BUNKER-136",
+  "block_label": "QA harness correctness block (bunker-qa.sh)",
+  "base_ref": "origin/main",
+  "base_sha": "d17d2228",
+  "slots": 6,
+  "wave_size": 3,
+  "reason": "slots=6 (16 cores, loadavg 9.59) and the block's ready rows are dispatchable, but they all edit .hermes/scripts/bunker-qa.sh, so independence is asserted by DISJOINT REGIONS of that one file plus separate proof arms; three rows chosen to keep the merge serial and conflict-free",
+  "rows": [
+    {
+      "id": "QA-BUNKER-118",
+      "prio": "P2",
+      "complexity": 1,
+      "region": ".hermes/scripts/bunker-qa.sh lint ladder (~line 2575) + .hermes/scripts/test_bunker_qa_gofirst.sh regression arm",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-118",
+      "branch": "wt/QA-BUNKER-118",
+      "proof": "fixture repo with requirements.txt + CI workflow invoking ruff grades a lint verdict, never N/A; gofirst regression stays green"
+    },
+    {
+      "id": "QA-BUNKER-134",
+      "prio": "P2",
+      "complexity": 3,
+      "region": ".hermes/scripts/bunker-qa.sh tag-upgrade ecosystem detector (~line 1782-1813) + self-test dispatcher",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-134",
+      "branch": "wt/QA-BUNKER-134",
+      "proof": "__self-test-product-detection prints go for mixed fixture, pip for pure-pip fixture"
+    },
+    {
+      "id": "QA-BUNKER-136",
+      "prio": "P3",
+      "complexity": 3,
+      "region": ".hermes/scripts/bunker-qa.sh docker-lifecycle controller gate (~line 112-121) + --self-test-docker-lifecycle",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-136",
+      "branch": "wt/QA-BUNKER-136",
+      "proof": "self-test prints BOTH controller (ENABLED=0, HOST_BLOCK=1) and remote-agent (ENABLED=1, HOST_KIND=remote-agent) cases"
+    }
+  ],
+  "merge": "serial, rebase each on origin/main, go build/vet/test not required for bash-only diffs but bash -n each touched script; bash harness self-tests per row",
+  "worker_model": "z-ai/glm-5.3-flashx",
+  "worker_provider": "commandcode-2"
+}
