@@ -1,0 +1,12 @@
+{
+  "tick": "bunker-foreman-2026-12-11-03-10-44",
+  "block": "INT-CI-109-block (rows INT-CI-106, INT-CI-108)",
+  "wave": "none:verification-only",
+  "why": "slots=6 (16 cores, load 5.31) but neither ready row is worker-implementable: INT-CI-108 is owner-scoped host repair (out-of-repo), INT-CI-106 is evidence-only closure gated on a green regression descendant. Foreman-direct verification per foreman-ops: no implementation lifecycle, worktree or coding worker manufactured for verification rows.",
+  "workers": [],
+  "verification": {
+    "INT-CI-106": {"arm1": "PASS (archived failing-run log)", "arm2": "UNMET (no green regression descendant; run 48701767259 regression FAIL on host class)"},
+    "INT-CI-108": {"status": "incident STILL LIVE (run 48701767259, same 4 cells + root-suite 26m30s timeout)", "owner_blocker": "host operator: agent-user systemd session registration on bunker-mvp"}
+  },
+  "evidence": [".coding-hermes/evidence/INT-CI-108/run-48701767259.md"]
+}
