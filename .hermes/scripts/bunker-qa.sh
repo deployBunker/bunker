@@ -1779,7 +1779,51 @@ detect_upgrade_inputs() {
   # Package coordinates for the index-install half of the upgrade test. Only the
   # two ecosystems whose install command the battery already runs are wired;
   # anything else stays "" and the cell reports the gap instead of guessing.
-  if [ -f "$repo/pyproject.toml" ]; then
+  # QA-BUNKER-134 (2026-12-12): primary-root precedence, matching the install
+  # ladder (go.mod checked FIRST at detect_cmds). The previous order resolved
+  # pyproject.toml before go.mod, so a Go repo carrying a HELPER pyproject.toml
+  # (bunker: name bunker-shim-tools, build tooling only) was classified pip and
+  # the upgrade cell ran `pip install bunker-shim-tools==<tag>` — rc=1
+  # "from versions: none", the Go release upgrade never tested. A pyproject.toml
+  # may select pip ONLY when no primary root manifest (go.mod / package.json /
+  # Cargo.toml) exists, and the pip arm keeps its PyPI-publishability precheck
+  # (QA-TERMINAL-JAIL-19): a pip classification never synthesizes an index
+  # version from the repo tag — an unpublished package takes the tree-upgrade
+  # arm instead of a guaranteed-to-fail registry install.
+  if [ -f "$repo/go.mod" ]; then
+    # QA-OFF-BY-ONE-22 (2026-09-22): Go-binary repos have no index package.
+    # The upgrade cell upgrades the checked-out TREE from the previous
+    # release tag instead; ship_prev_tag_tree streams that tree to the agent
+    # (git archive over the sync channel) and DETECT_GO_URL is the agent-side
+    # clone fallback for public URLs.
+    DETECT_PKG_ECOSYSTEM="go"
+    DETECT_GO_URL=$(git -C "$repo" remote get-url origin 2>/dev/null || true)
+  elif [ -f "$repo/package.json" ]; then
+    # QA-9ROUTER-20: publishable name, not the private root name.
+    DETECT_PKG_ECOSYSTEM="npm"
+    DETECT_PKG_NAME=$(detect_publish_pkg_name "$repo")
+    # QA-HEADING-009 (2026-09-25): a NON-publishable npm repo (private:true root,
+    # no publishable nested candidate) has NO registry artifact — the registry
+    # arm can only ever die ETARGET/E404, a harness premise failure graded as a
+    # product verdict. Mark the repo for the tree-upgrade arm: the host streams
+    # the previous tag's tree (ship_prev_tag_tree) and the cell upgrades the
+    # checked-out tree, same shape as the Go-binary arm (QA-OFF-BY-ONE-22).
+    DETECT_UP_PREV_DIR=""
+    if [ -n "$DETECT_PREV_TAG" ] && ! npm_pkg_publishable "$repo/package.json"; then
+      DETECT_UP_PREV_DIR="~/qa-up-prev-npm"
+    fi
+  elif [ -f "$repo/Cargo.toml" ]; then
+    # QA-WARPFS-QA-2 (2026-09-25): Rust repos were unwired — the host detected
+    # tags but the cell had no ecosystem for cargo, so a tagged Rust repo graded
+    # upgrade FAIL "no installable previous release" while the tree-stream arm
+    # (cargo build of the previous tag's tree) is already ecosystem-agnostic
+    # (QA-OFF-BY-ONE-22 shape). Wire the ecosystem; ship_prev_tag_tree streams
+    # the previous tag's tree; the cell's UP_PREV arm builds it. Cargo has no
+    # index package — PKG_NAME stays "".
+    DETECT_PKG_ECOSYSTEM="rust"
+  elif [ -f "$repo/pyproject.toml" ]; then
+    # QA-BUNKER-134: LAST resort — pip only when NO primary root manifest
+    # (go.mod / package.json / Cargo.toml) exists.
     DETECT_PKG_ECOSYSTEM="pip"
     DETECT_PKG_NAME=$(sed -n 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$repo/pyproject.toml" | head -1)
     [ -z "$DETECT_PKG_NAME" ] && DETECT_PKG_NAME=$(sed -n "s/^[[:space:]]*name[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$repo/pyproject.toml" | head -1)
@@ -1796,37 +1840,6 @@ detect_upgrade_inputs() {
         DETECT_UP_PREV_DIR="~/qa-up-prev-pip"
       fi
     fi
-  elif [ -f "$repo/package.json" ]; then
-    # QA-9ROUTER-20: publishable name, not the private root name.
-    DETECT_PKG_ECOSYSTEM="npm"
-    DETECT_PKG_NAME=$(detect_publish_pkg_name "$repo")
-    # QA-HEADING-009 (2026-09-25): a NON-publishable npm repo (private:true root,
-    # no publishable nested candidate) has NO registry artifact — the registry
-    # arm can only ever die ETARGET/E404, a harness premise failure graded as a
-    # product verdict. Mark the repo for the tree-upgrade arm: the host streams
-    # the previous tag's tree (ship_prev_tag_tree) and the cell upgrades the
-    # checked-out tree, same shape as the Go-binary arm (QA-OFF-BY-ONE-22).
-    DETECT_UP_PREV_DIR=""
-    if [ -n "$DETECT_PREV_TAG" ] && ! npm_pkg_publishable "$repo/package.json"; then
-      DETECT_UP_PREV_DIR="~/qa-up-prev-npm"
-    fi
-  elif [ -f "$repo/go.mod" ]; then
-    # QA-OFF-BY-ONE-22 (2026-09-22): Go-binary repos have no index package.
-    # The upgrade cell upgrades the checked-out TREE from the previous
-    # release tag instead; ship_prev_tag_tree streams that tree to the agent
-    # (git archive over the sync channel) and DETECT_GO_URL is the agent-side
-    # clone fallback for public URLs.
-    DETECT_PKG_ECOSYSTEM="go"
-    DETECT_GO_URL=$(git -C "$repo" remote get-url origin 2>/dev/null || true)
-  elif [ -f "$repo/Cargo.toml" ]; then
-    # QA-WARPFS-QA-2 (2026-09-25): Rust repos were unwired — the host detected
-    # tags but the cell had no ecosystem for cargo, so a tagged Rust repo graded
-    # upgrade FAIL "no installable previous release" while the tree-stream arm
-    # (cargo build of the previous tag's tree) is already ecosystem-agnostic
-    # (QA-OFF-BY-ONE-22 shape). Wire the ecosystem; ship_prev_tag_tree streams
-    # the previous tag's tree; the cell's UP_PREV arm builds it. Cargo has no
-    # index package — PKG_NAME stays "".
-    DETECT_PKG_ECOSYSTEM="rust"
   fi
   # The value is interpolated into the generated script inside single quotes.
   DETECT_PKG_NAME=${DETECT_PKG_NAME//\'/}
@@ -7063,6 +7076,70 @@ self_test_chaos_resource_classification() (
   done
 )
 
+# QA-BUNKER-134: product-ecosystem detection precedence self-test. Builds two
+# fixture repos in a temp dir and prints the ecosystem detect_upgrade_inputs
+# resolves for each:
+#   mixed — go.mod (PRIMARY root manifest) PLUS a helper pyproject.toml
+#           -> expected: go. The defect classified this repo pip and the
+#              upgrade cell ran `pip install bunker-shim-tools==<tag>` (rc=1,
+#              "from versions: none") so the Go release upgrade never ran.
+#   pure  — pyproject.toml only
+#           -> expected: pip. NEGATIVE CONTROL: pip detection must stay armed
+#              for genuine pip repos — the non-PyPI tree-upgrade dir
+#              (~/qa-up-prev-pip, QA-TERMINAL-JAIL-19) must be set, proving the
+#              fix did not disable pip and that no index version is synthesized
+#              from the repo tag (an unpublished package takes the tree arm).
+# Exit 0 when both ecosystems resolve as expected, 3 on any contradiction.
+self_test_product_detection() {
+  local dir rc=0
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/qa-product-detection-selftest.XXXXXX")
+  (
+    set -eu
+    trap 'rm -rf "$dir"' EXIT
+    # mixed fixture: the primary root manifest is go.mod; the pyproject.toml is
+    # build tooling only (mirrors the bunker repo's helper bunker-shim-tools).
+    local mixed="$dir/mixed"
+    mkdir -p "$mixed"
+    printf 'module example.com/qa-bunker-134-mixed\n\ngo 1.21\n' > "$mixed/go.mod"
+    printf '[project]\nname = "bunker-shim-tools"\nversion = "0.1.0"\n' > "$mixed/pyproject.toml"
+    git -C "$mixed" init -q
+    git -C "$mixed" add -A
+    git -C "$mixed" -c user.email=selftest@invalid -c user.name=selftest commit -qm fixture
+    git -C "$mixed" tag v0.3.0
+    # pure fixture: pip-only repo (no primary root manifest).
+    local pure="$dir/pure"
+    mkdir -p "$pure"
+    printf '[project]\nname = "qa-bunker-134-pure"\nversion = "0.1.0"\n' > "$pure/pyproject.toml"
+    git -C "$pure" init -q
+    git -C "$pure" add -A
+    git -C "$pure" -c user.email=selftest@invalid -c user.name=selftest commit -qm fixture
+    git -C "$pure" tag v0.3.0
+
+    detect_upgrade_inputs "$mixed"
+    local eco_mixed="$DETECT_PKG_ECOSYSTEM" name_mixed="$DETECT_PKG_NAME" prevdir_mixed="$DETECT_UP_PREV_DIR"
+    detect_upgrade_inputs "$pure"
+    local eco_pure="$DETECT_PKG_ECOSYSTEM" name_pure="$DETECT_PKG_NAME" prevdir_pure="$DETECT_UP_PREV_DIR"
+
+    echo "QA_PRODUCT_DETECTION_SELFTEST=1"
+    echo "MIXED(go.mod + helper pyproject.toml) ecosystem=$eco_mixed pkg_name=${name_mixed:-<none>} tree_upgrade_dir=${prevdir_mixed:-<none>}"
+    echo "PURE(pyproject.toml only) ecosystem=$eco_pure pkg_name=$name_pure tree_upgrade_dir=${prevdir_pure:-<none>}"
+    local contradiction=""
+    [ "$eco_mixed" = "go" ] || contradiction="mixed-not-go:$eco_mixed"
+    [ -z "$name_mixed" ] || contradiction="${contradiction:+$contradiction,}mixed-pkg-name-synthesized:$name_mixed"
+    [ "$eco_pure" = "pip" ] || contradiction="${contradiction:+$contradiction,}pure-not-pip:$eco_pure"
+    [ -n "$name_pure" ] || contradiction="${contradiction:+$contradiction,}pure-pkg-name-empty"
+    [ "$prevdir_pure" = "~/qa-up-prev-pip" ] || contradiction="${contradiction:+$contradiction,}pure-tree-arm-not-set:$prevdir_pure"
+    if [ -n "$contradiction" ]; then
+      echo "QA_PRODUCT_DETECTION_CONTRADICTION=$contradiction"
+      echo "QA_PRODUCT_DETECTION_SELFTEST_RESULT=FAIL"
+      exit 3
+    fi
+    echo "QA_PRODUCT_DETECTION_SELFTEST_RESULT=OK"
+  )
+  rc=$?
+  return "$rc"
+}
+
 # Security cleanup runs before any driver writes, including early refusals.
 case "${1:-}" in
   run|launch|collect) qa_sweep_bundles || exit 1 ;;
@@ -7120,5 +7197,10 @@ case "${1:-}" in
   # regression wrapper can prove the override arms the lifecycle cells and the
   # no-override path records an attributable SKIPPED (controller vs agent).
   --self-test-docker-lifecycle|__self-test-docker-lifecycle) self_test_docker_lifecycle ;;
+  # QA-BUNKER-134 test hook: build the mixed (go.mod + helper pyproject.toml)
+  # and pure-pip fixture repos in /tmp and print the ecosystem the tag-upgrade
+  # detector resolves for each — no agent, no battery, no network beyond the
+  # pip arm's PyPI publishability precheck.
+  --self-test-product-detection|__self-test-product-detection) self_test_product_detection ;;
   *) echo "usage: bunker-qa.sh status | run <repo-dir> [--keep] | launch <repo-dir> [--keep] | collect --evidence <path> | verify-evidence <dir|evidence.jsonl> [--expect <hex>] [--event <json-file>] | resolve <repo-dir> | --self-test-docker-lifecycle" ;;
 esac
