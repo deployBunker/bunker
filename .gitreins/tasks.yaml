@@ -6987,8 +6987,9 @@ tasks:
     capture still resolves relative to a different directory, harness artifacts are
     still selected as candidates, or an uncopyable candidate is still graded as a
     cell FAIL.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-11T21:15:21.333964+00:00'
+  completed_at: '2026-12-11T22:23:03.449531+00:00'
 - id: QA-BUNKER-123
   title: agent-side start ladder claims a root executable start.sh without package.json
     and gains a python entrypoint arm; host and agent ladders agree
@@ -7002,8 +7003,9 @@ tasks:
     module) prove each arm with quoted commands and rcs. FAILIF: the start.sh arm
     is still nested under package.json, no python entrypoint arm exists, or the two
     ladders disagree for one tree.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-11T21:15:22.123719+00:00'
+  completed_at: '2026-12-11T22:11:27.994395+00:00'
 - id: QA-BUNKER-126
   title: golangci-lint bootstrap must be version-compatible with the Go toolchain
     it installs; lint cell names the exact version tuple
@@ -7016,8 +7018,9 @@ tasks:
     pair. FAILIF: the pair can still mismatch (a go1.26-built golangci-lint v2.12.2
     against a Go 1.27.x toolchain), or the lint cell detail does not name all three
     versions.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-11T21:15:22.934393+00:00'
+  completed_at: '2026-12-11T22:17:31.242900+00:00'
 - id: QA-BUNKER-111
   title: install-leg spawn deadline exceeded is graded TIMEOUT (never product FAIL);
     default raised to measured p99 with a runnable regression test
@@ -7029,5 +7032,6 @@ tasks:
     exits 0 proving a stalled spawn grades TIMEOUT rather than FAIL. FAILIF: an over-deadline
     attempt still counts as a product spawn FAIL, or the new test script is absent
     or exits non-zero.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-11T21:15:23.712839+00:00'
+  completed_at: '2026-12-11T22:06:17.904801+00:00'
