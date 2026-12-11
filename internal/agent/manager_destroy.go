@@ -531,6 +531,12 @@ var agentKillSlicePath = func(uid int) string {
 	return resource.AgentUserKillSlicePath(uid)
 }
 
+// startKilledUserManager re-arms the system service, not the caller's user bus.
+// Tests replace this seam to avoid operating on the host's systemd.
+var startKilledUserManager = func(ctx context.Context, unit string) ([]byte, error) {
+	return exec.CommandContext(ctx, "systemctl", "start", unit).CombinedOutput()
+}
+
 // killAgentCgroupSubtree writes "1" to the agent user slice's cgroup.kill
 // (GAP-120), atomically SIGKILLing EVERY process the agent owns — the
 // rootless dockerd unit, its containers and proxy children, and every SSH
@@ -538,6 +544,12 @@ var agentKillSlicePath = func(uid int) string {
 // destroy race where an orphaned docker-proxy forked between the stop
 // stages and the process probe keeps a mapped port open and the home busy,
 // leaving userdel to fail (or --force to paper over the error).
+//
+// The slice also contains user@<uid>.service and its user-managed children;
+// killing them is part of that blast radius. Re-start the system user manager
+// immediately after the kill so surviving system-unit dockerd processes can
+// use the user bus again. The later normal teardown may stop the manager;
+// re-arming does not restore killed workloads and failures remain best-effort.
 //
 // Best-effort BY DESIGN, every outcome logged, none fatal:
 //
@@ -580,6 +592,13 @@ func (m *AgentManager) killAgentCgroupSubtree(execCtx context.Context, username,
 	}
 	logger.Info("agent cgroup subtree killed atomically (cgroup.kill)",
 		"agent_id", agentID, "username", username, "uid", uidNum, "slice", slice)
+	unit := fmt.Sprintf("user@%d.service", uidNum)
+	if out, err := startKilledUserManager(execCtx, unit); err != nil {
+		logger.Warn("user manager re-arm failed after cgroup.kill (continuing destroy)",
+			"agent_id", agentID, "uid", uidNum, "unit", unit, "error", err, "output", string(out))
+	} else {
+		logger.Info("user manager re-armed after cgroup.kill", "agent_id", agentID, "uid", uidNum, "unit", unit)
+	}
 }
 
 func (m *AgentManager) Destroy(ctx context.Context, agentID string, force bool, opts ...DestroyOption) (response *v1.DestroyAgentResponse, destroyErr error) {

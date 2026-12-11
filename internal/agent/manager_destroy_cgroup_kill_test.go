@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,6 +39,9 @@ func gap120KillFixture(t *testing.T) (slice, killFile string) {
 	orig := agentKillSlicePath
 	agentKillSlicePath = func(int) string { return slice }
 	t.Cleanup(func() { agentKillSlicePath = orig })
+	origStart := startKilledUserManager
+	startKilledUserManager = func(context.Context, string) ([]byte, error) { return nil, nil }
+	t.Cleanup(func() { startKilledUserManager = origStart })
 	return slice, killFile
 }
 
@@ -97,6 +101,62 @@ func gap120Calls(t *testing.T, logPath string) []string {
 		}
 	}
 	return lines
+}
+
+func TestStartKilledUserManagerCommand(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "args")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CI109_ARGS\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("CI109_ARGS", logPath)
+	if out, err := startKilledUserManager(context.Background(), "user@61001.service"); err != nil {
+		t.Fatalf("start user manager: %v: %s", err, out)
+	}
+	data, err := os.ReadFile(logPath)
+	if err != nil || string(data) != "start\nuser@61001.service\n" {
+		t.Fatalf("systemctl args = %q, error = %v", data, err)
+	}
+}
+
+func TestDestroy_CgroupKillRearmsUserManager(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "success", true: "failure_is_nonfatal"}[fail], func(t *testing.T) {
+			restore := shrinkRollbackBudgets(t, time.Second, 400*time.Millisecond, 100*time.Millisecond)
+			defer restore()
+			const id = "ci109-rearm"
+			username := "bunker-" + id
+			var logs bytes.Buffer
+			m, _ := df63Manager(t, &logs)
+			_, killFile := gap120KillFixture(t)
+			gap120Stage(t, m, id, username)
+			simulateSuccessfulUserdelWithoutHome(t, username)
+			var calls []string
+			startKilledUserManager = func(_ context.Context, unit string) ([]byte, error) {
+				data, err := os.ReadFile(killFile)
+				if err != nil || string(data) != "1" {
+					t.Fatalf("re-arm before kill: content=%q error=%v", data, err)
+				}
+				calls = append(calls, unit)
+				if fail {
+					return []byte("systemd unavailable"), errors.New("start failed")
+				}
+				return nil, nil
+			}
+			resp, err := m.Destroy(context.Background(), id, false)
+			if err != nil || resp == nil || resp.Status != "destroyed" {
+				t.Fatalf("Destroy() = %v, %v; want destroyed, nil", resp, err)
+			}
+			if len(calls) != 1 || calls[0] != "user@61001.service" {
+				t.Fatalf("re-arm calls = %v", calls)
+			}
+			if fail && (!strings.Contains(logs.String(), "user manager re-arm failed") || !strings.Contains(logs.String(), "systemd unavailable")) {
+				t.Fatalf("re-arm failure not logged: %s", logs.String())
+			}
+		})
+	}
 }
 
 // TestDestroy_per_agent_uid_swept_in_destroy is the row acceptance proof:
