@@ -6951,12 +6951,86 @@ PY
     printf 'port=%s ssh_stderr=%s' "$port" "${err:-none}"
   }
 
+  # Recover only the ledger and regular per-cell log files, never arbitrary
+  # archive paths or links. Destroy archives include the agent home directory;
+  # exec archives contain the same files directly under their root.
+  collect_fallback_unpack() { # <archive> <root-prefix>
+    python3 - "$1" "$2" "$evidence" <<'PY'
+import json, pathlib, sys, tarfile
+archive, prefix, evidence = sys.argv[1:]
+rows = None
+logs = []
+try:
+    with tarfile.open(archive, 'r:gz') as tf:
+        for member in tf:
+            name = member.name.removeprefix('./')
+            if prefix:
+                if not name.startswith(prefix + '/'):
+                    continue
+                name = name[len(prefix) + 1:]
+            parts = pathlib.PurePosixPath(name).parts
+            if not member.isfile() or not parts or '..' in parts:
+                continue
+            if parts == ('qa-evidence.jsonl',):
+                rows = tf.extractfile(member).read()
+            elif len(parts) >= 2 and parts[0].startswith('qa-logs-'):
+                logs.append((parts, tf.extractfile(member).read()))
+    parsed = [json.loads(line) for line in rows.splitlines() if line.strip()] if rows else []
+    if not parsed or any(not isinstance(row, dict) or not row.get('ts') for row in parsed):
+        raise ValueError('invalid ledger')
+    for parts, data in logs:
+        dest = pathlib.Path(evidence + '.logs').joinpath(*parts)
+        if dest.is_symlink() or any(p.is_symlink() for p in dest.parents if p != p.parent):
+            raise ValueError('symlink in logs path')
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+    with open(evidence + '.fallback-rows', 'wb') as fh:
+        fh.write(rows)
+except (OSError, ValueError, tarfile.TarError, json.JSONDecodeError):
+    sys.exit(1)
+PY
+  }
+  collect_fallback() { # exec first, then the controller's destroy archive
+    local tarf leg="" remote exec_rc=0
+    tarf=$(mktemp)
+    timeout "$ssh_to" bunker exec "$agent" --server "$SERVER" --timeout "$ssh_to" --raw -- sh -c 'cd "$HOME" || exit 1; if [ ! -f qa-run.finished ] && pgrep -f "[q]a-run[.]sh" >/dev/null 2>&1; then exit 75; fi; tar -czf - qa-evidence.jsonl qa-logs-*' > "$tarf" 2>/dev/null || exec_rc=$?
+    if [ "$exec_rc" -eq 75 ]; then
+      rm -f "$tarf"
+      return 2 # The exec leg proved the battery is still running: never destroy it.
+    fi
+    if [ "$exec_rc" -eq 0 ] && collect_fallback_unpack "$tarf" ""; then
+      leg=exec
+    else
+      # The archive is on the bunkerd host, not on the collecting machine.
+      # Restrict the id before embedding it in the remote shell command.
+      case "$agent" in
+        ''|*[!a-zA-Z0-9_-]*) ;;
+        *)
+          remote="for f in /var/backups/bunker/bunker-${agent}-*.tar.gz; do [ -f \"\$f\" ] && printf '%s\\n' \"\$f\"; done | sort -r | head -1 | xargs -r sudo -n cat --"
+          if timeout "$ssh_to" ssh -i "$BUNKER_QA_HOST_KEY" ${BUNKER_QA_HOST_KEY:+-o IdentitiesOnly=yes} -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o BatchMode=yes "$SERVER" "$remote" > "$tarf" 2>/dev/null &&
+             collect_fallback_unpack "$tarf" "bunker-$agent"; then
+            leg=archive
+          fi
+          ;;
+      esac
+    fi
+    rm -f "$tarf"
+    [ -n "$leg" ] || return 1
+    fallback_pulled=$(grep -c '^{' "$evidence.fallback-rows" || true)
+    merge_agent_rows "$evidence.fallback-rows"
+    rm -f "$evidence.fallback-rows"
+    mark_rows_synced "$fallback_pulled"
+    fallback_leg="$leg"
+    echo "COLLECT-FALLBACK $leg agent=$agent rows=$fallback_pulled"
+    return 0
+  }
+
   # ONE cheap probe classifies the remote state. The pgrep pattern is
   # bracket-escaped ([q]a-run\.sh) so this PROBE's own shell argv — which
   # contains the pattern text — can never match itself and report RUNNING forever.
   # QA-CRIER-066-R2 (A): an empty probe is retried once (recorded in the ledger
   # first) before it is graded unreachable.
-  local probe probe_errf
+  local probe probe_errf fallback_leg="" fallback_pulled=0
   probe_errf=$(mktemp)
   probe_probe() {
     : > "$probe_errf"
@@ -7005,12 +7079,20 @@ PY
       # QA-BUNKER-77: an unreachable probe is a harness abort only when the run
       # would be lost. Rows already synced by the RUNNING polls ⇒ the run
       # survives: record the named agent-gone outcome with rc=0.
-      if [ -s "$evidence.synced-$agent" ]; then
-        emit_agent_gone "cannot reach agent=$agent on $SERVER (ssh probe returned no state; $probe_detail) — battery rows were already synced by incremental collect ($evidence.synced-$agent); per-cell logs lost with the agent user"
+      local fallback_rc=0
+      collect_fallback || fallback_rc=$?
+      if [ "$fallback_rc" -eq 2 ]; then
+        echo "RUNNING agent=$agent evidence=$evidence (confirmed by exec)"
         exit 0
+      elif [ "$fallback_rc" -eq 0 ]; then
+        : # Continue through the normal closeout and teardown path.
+      elif [ -s "$evidence.synced-$agent" ]; then
+        emit_agent_gone "ssh, exec, archive failed; $probe_detail; agent=$agent on $SERVER — battery rows were already synced by incremental collect ($evidence.synced-$agent); per-cell logs lost with the agent user"
+        exit 0
+      else
+        abort_collect "ssh, exec, archive failed; $probe_detail; agent=$agent on $SERVER — agent left intact"
+        exit $?
       fi
-      abort_collect "cannot reach agent=$agent on $SERVER (ssh probe returned no state; $probe_detail) — agent left intact"
-      exit $?
       ;;
   esac
 
@@ -7064,11 +7146,16 @@ PY
     return 0
   }
 
-  ledger_stage; ledger_rc=$?
-  if [ "$ledger_rc" -ne 0 ]; then
-    record_collect_retry ledger "$ledger_fail"
-    ledger_retried=1
+  if [ -n "$fallback_leg" ]; then
+    pulled="$fallback_pulled"
+    agent_lines="unverified"
+  else
     ledger_stage; ledger_rc=$?
+    if [ "$ledger_rc" -ne 0 ]; then
+      record_collect_retry ledger "$ledger_fail"
+      ledger_retried=1
+      ledger_stage; ledger_rc=$?
+    fi
   fi
 
   if [ "$ledger_rc" -eq 3 ]; then
@@ -7121,7 +7208,9 @@ PY
   # after the agent user is gone they are unrecoverable (the field loss this
   # row fixes: ci.log/native.log/res.log/disc.log died with the user).
   local logs_dir="$evidence.logs" log_note=""
-  if pull_agent_logs; then
+  if [ -n "$fallback_leg" ]; then
+    log_note="per-cell logs recovered via $fallback_leg at $logs_dir"
+  elif pull_agent_logs; then
     # QA-CRIER-066-R2: keep a retry note the pull itself recorded — the caller
     # must not overwrite "pulled on retry (attempts=2)" with the bland default.
     [ -n "$log_note" ] || log_note="per-cell logs saved to $logs_dir"
