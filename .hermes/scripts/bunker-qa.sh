@@ -2912,6 +2912,39 @@ qa_start_in_dir() { # <bin> <run_dir> <logfile> <build_log> <timeout>
   esac
   printf '%s\\t%s\\n' "\$started" "\$rc"
 }
+# Bunker CLI has a distinct config loader from the bunkerd daemon loader.
+# Restrict this probe to the actual Bunker module and its CLI entrypoint.
+ep_is_bunker_cli() {
+  [ "\$1" = 'go run ./cmd/bunker' ] && grep -qE '^module[[:space:]]+github.com/deployBunker/bunker[[:space:]]*\$' go.mod
+}
+ep_bunker_probe() { # <ep_dir> <logdir> -> <started>\t<rc>
+  local ep_dir="\$1" logdir="\$2" rc
+  mkdir -p "\$ep_dir"
+  printf '%s\\n' 'servers: []' > "\$ep_dir/config.yaml"
+  if go build -o "\$ep_dir/app" ./cmd/bunker >"\$logdir/ep-build.log" 2>&1; then
+    (cd "\$ep_dir" && timeout 15 ./app list --config "\$ep_dir/config.yaml") >"\$logdir/ep.log" 2>&1
+    rc=\$?
+    printf 'yes\\t%s\\n' "\$rc"
+  else
+    rc=\$?
+    cp "\$logdir/ep-build.log" "\$logdir/ep.log"
+    printf 'no\\t%s\\n' "\$rc"
+  fi
+}
+ep_bunker_grade() { # <rc> <logfile> <started>
+  local rc="\$1" logfile="\$2" started="\$3"
+  if grep -qiE 'panic|traceback \\(most recent|segmentation fault|core dumped' "\$logfile"; then
+    printf 'FAIL\\tbunker list --config: panic or crash on config refusal\\n'
+  elif [ "\$started" != yes ] || [ "\$rc" -eq 124 ]; then
+    printf 'UNVERIFIED\\tbunker list --config: probe did not complete (started=%s, rc=%s)\\n' "\$started" "\$rc"
+  elif [ "\$rc" -eq 1 ] && grep -qF 'load config: unmarshal CLI config ' "\$logfile" && grep -qF 'cannot unmarshal' "\$logfile"; then
+    printf 'OK\\tbunker list --config: CLI config loader rejected invalid servers type (rc=%s)\\n' "\$rc"
+  elif [ "\$rc" -eq 0 ]; then
+    printf 'UNVERIFIED\\tbunker list --config: no loader refusal observed (rc=0; help or unexpected success)\\n'
+  else
+    printf 'FAIL\\tbunker list --config: unexpected non-zero exit (rc=%s): %s\\n' "\$rc" "\$(head -2 "\$logfile" | tr '\\n' ' ')"
+  fi
+}
 # ep_probe — run the errorpath probe and report whether the application itself ran.
 ep_probe() { # <bin> <ep_dir> <logdir> -> <started>\t<rc>
   local bin="\$1" ep_dir="\$2" logdir="\$3" result
@@ -5516,10 +5549,17 @@ if [ -x .qa/chaos-probes/errorpath.sh ]; then
   esac
 elif [ -n "\$BIN" ]; then
   EP_DIR=~/qa-noconfig-\$\$
-  ep_out=\$(ep_probe "\$BIN" "\$EP_DIR" "\$LOGD")
-  EP_STARTED=\$(printf '%s' "\$ep_out" | cut -f1)
-  ep_rc=\$(printf '%s' "\$ep_out" | cut -f2)
-  ep_result=\$(ep_grade "\$ep_rc" "\$LOGD/ep.log" "\$EP_STARTED")
+  if ep_is_bunker_cli "\$BIN"; then
+    ep_out=\$(ep_bunker_probe "\$EP_DIR" "\$LOGD")
+    EP_STARTED=\$(printf '%s' "\$ep_out" | cut -f1)
+    ep_rc=\$(printf '%s' "\$ep_out" | cut -f2)
+    ep_result=\$(ep_bunker_grade "\$ep_rc" "\$LOGD/ep.log" "\$EP_STARTED")
+  else
+    ep_out=\$(ep_probe "\$BIN" "\$EP_DIR" "\$LOGD")
+    EP_STARTED=\$(printf '%s' "\$ep_out" | cut -f1)
+    ep_rc=\$(printf '%s' "\$ep_out" | cut -f2)
+    ep_result=\$(ep_grade "\$ep_rc" "\$LOGD/ep.log" "\$EP_STARTED")
+  fi
   ep_status=\$(printf '%s' "\$ep_result" | cut -f1)
   ep_detail=\$(printf '%s' "\$ep_result" | cut -f2-)
   cell chaos-errorpath "\$ep_status" "\$ep_detail"
