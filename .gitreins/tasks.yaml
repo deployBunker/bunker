@@ -7035,3 +7035,68 @@ tasks:
   status: complete
   created_at: '2026-12-11T21:15:23.712839+00:00'
   completed_at: '2026-12-11T22:06:17.904801+00:00'
+- id: QA-BUNKER-077-R2
+  title: collect resolves the finished orphaned agent through evidence bundle + exec/archive
+    fallback
+  criteria:
+  - collect --evidence resolves agent id and ssh port from the evidence path and its
+    spawn bundle (never a 2223 default); on no ssh state it falls back to bunker exec
+    (bunkerd API + ~/.config/bunker/keys) then /var/backups/bunker/bunker-<id>-*.tar.gz,
+    printing every leg tried with ssh stderr; destroy-after-collect and the no-running-row
+    invariant are preserved; a hermetic tracked test test_bunker_qa_collect_agent_resolution.sh
+    drives the --evidence-only path with stubs and passes.
+  status: in_progress
+  created_at: '2026-12-12T05:37:47.098782+00:00'
+- id: QA-BUNKER-133
+  title: act replay budget configurable with headroom; timeout graded distinctly from
+    product failure
+  criteria:
+  - 'Criterion: the ci replay budget is controller-configurable and forwarded into
+    the generated agent script, defaulting to a value with headroom for a serial multi-job
+    workflow, and job roster is unchanged. PROOF: grep -n ''BUNKER_QA_ACT_TIMEOUT''
+    .hermes/scripts/bunker-qa.sh shows the knob emitted into the generated preamble
+    and a default > 2400; bash .hermes/scripts/test_bunker_qa_ci_timeout.sh exits
+    0. FAILIF: the 2400 literal remains the only budget and is not overridable, or
+    a 124 exit is still graded as a product FAIL.'
+  status: in_progress
+  created_at: '2026-12-12T05:37:51.559474+00:00'
+- id: QA-BUNKER-097
+  title: chaos-errorpath arm drives a real loader refusal; help rc=0 grades UNVERIFIED
+  criteria:
+  - 'Criterion: the Go-native chaos-errorpath arm invokes a shipped bunker subcommand
+    driven into a config-loader refusal, and a help/usage rc=0 is graded UNVERIFIED
+    rather than ''started but exited cleanly''. PROOF: the arm text in .hermes/scripts/bunker-qa.sh
+    names the invoked subcommand in the cell detail and has a help-text => UNVERIFIED
+    branch; bash .hermes/scripts/test_bunker_qa_errorpath_arm.sh exits 0; go test
+    ./internal/config/ -run ''TestLoad_InvalidationInvalidValueFailsBeforeListen|TestConfigValidateRejectsBadMode''
+    -count=1 exits 0. FAILIF: the arm still invokes bare ''bunker'' or still grades
+    a help-text exit 0 as exercised.'
+  status: in_progress
+  created_at: '2026-12-12T05:37:55.596694+00:00'
+- id: QA-BUNKER-098
+  title: caller BUNKER_QA_UI_PORTS reaches the agent qa-run preamble and is the list
+    the cell grades
+  criteria:
+  - 'Criterion: a caller-supplied BUNKER_QA_UI_PORTS is emitted quoted into the generated
+    agent script environment preamble, so the graded probe list equals the passed
+    string, and an unset caller still gets the documented default list. PROOF: grep
+    shows the knob forwarded in the preamble emitter; bash .hermes/scripts/test_bunker_qa_ui_ports_forward.sh
+    exits 0 asserting passed-verbatim, space-preserved, and default-when-unset; the
+    ui-probe detail quotes the graded list. FAILIF: the knob is still read only inside
+    the generated script where the controller env never arrives, or the graded list
+    can differ from the passed string silently.'
+  status: in_progress
+  created_at: '2026-12-12T05:37:59.093815+00:00'
+- id: QA-BUNKER-101
+  title: upgrade cell selects the newest ancestor tag as previous release, not the
+    second-newest
+  criteria:
+  - 'Criterion: previous-release selection uses git describe --tags --abbrev=0 (newest
+    ancestor tag) with sort -V semver fallback when the tree sits exactly on a tag,
+    and a single-tag repo reports no-previous-release instead of upgrading from itself;
+    the selected tag is named in the upgrade cell detail. PROOF: bash .hermes/scripts/test_bunker_qa_upgrade_tag_select.sh
+    exits 0 covering tree-past-newest, tree-at-tag, and single-tag shapes; the cell
+    detail prints the selected tag. FAILIF: selection still returns the second-newest
+    tag, or a one-tag tree upgrades from itself.'
+  status: in_progress
+  created_at: '2026-12-12T05:38:02.677975+00:00'

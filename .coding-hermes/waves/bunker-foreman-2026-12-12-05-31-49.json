@@ -1,0 +1,60 @@
+{
+  "tick": "bunker-foreman-2026-12-12-05-31-49",
+  "block": "QA-BUNKER (family QA-BUNKER, ranker label QA-BUNKER-136)",
+  "resumed_from": "bunker-foreman-2026-12-11-21-11-18 (block QA-BUNKER, wave-4)",
+  "base_sha": "44c1e7ccb4b328914f66abd0be6ff454969682ea",
+  "sizing": "nproc=16 loadavg=10.33 -> slots=min(6,16-11)=5; WAVE_BUDGET=12 -> cap 5",
+  "seat": "z-ai/glm-5.3-flashx @ commandcode-2 (mandated; oneshot probe answered READY)",
+  "workers": [
+    {
+      "row": "QA-BUNKER-110",
+      "region": "collect() --evidence agent-port resolution (~lines 1100-1160) + test_bunker_qa_* regression",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-110",
+      "branch": "wt/QA-BUNKER-110",
+      "base_sha": "44c1e7cc",
+      "brief": "/tmp/brief-QA-BUNKER-110.txt"
+    },
+    {
+      "row": "QA-BUNKER-133",
+      "region": "ci replay act timeout cell (~line 4202)",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-133",
+      "branch": "wt/QA-BUNKER-133",
+      "base_sha": "44c1e7cc",
+      "brief": "/tmp/brief-QA-BUNKER-133.txt"
+    },
+    {
+      "row": "QA-BUNKER-097",
+      "region": "chaos-errorpath Go-native arm (~chaos cell) + internal/config fixtures",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-097",
+      "branch": "wt/QA-BUNKER-097",
+      "base_sha": "44c1e7cc",
+      "brief": "/tmp/brief-QA-BUNKER-097.txt"
+    },
+    {
+      "row": "QA-BUNKER-102",
+      "state": "CLASSIFIED OUT of this wave: acceptance requires a red-then-green CI proof of a new lint gate plus fixing 141 findings or re-documenting the config as non-authoritative; multi-arm/architectural, not a single-tick worker row. Worktree /home/kara/worktrees/bunker-QA-BUNKER-102 created then left unused; row left pending.",
+      "worktree": null,
+      "branch": null
+    },
+    {
+      "row": "QA-BUNKER-098",
+      "region": "ui-probe port list + generated script env preamble (~lines 4770-4900)",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-098",
+      "branch": "wt/QA-BUNKER-098",
+      "base_sha": "44c1e7cc",
+      "brief": "/tmp/brief-QA-BUNKER-098.txt"
+    },
+    {
+      "row": "QA-BUNKER-101",
+      "region": "upgrade cell previous-release tag selection (~lines 1780-1900)",
+      "worktree": "/home/kara/worktrees/bunker-QA-BUNKER-101",
+      "branch": "wt/QA-BUNKER-101",
+      "base_sha": "44c1e7cc",
+      "brief": "/tmp/brief-QA-BUNKER-101.txt"
+    }
+  ],
+  "independence": "no depends_on edges among the five rows (verified from tasks.jsonl); disjoint line regions of .hermes/scripts/bunker-qa.sh except QA-BUNKER-102 which touches only .golangci.yml/README/Makefile",
+  "merge_order": ["QA-BUNKER-102", "QA-BUNKER-110", "QA-BUNKER-133", "QA-BUNKER-098", "QA-BUNKER-101"],
+  "gates": "bash -n repo harness + targeted test_bunker_qa_*.sh + go build/vet/test on merged tree; deletions vs origin/main = 0; foreman runs gates (workers are guard-limited on the 472KB script)",
+  "owner_gated_arms": "live JIT-agent battery runs (OPS-012) and redeploy of ~/.hermes/scripts/bunker-qa.sh (owner: bunker ops, QA-BUNKER-129)"
+}
