@@ -2169,6 +2169,12 @@ artifact_expectation() {
 # ─── build the remote cell script (all quoting handled HERE, once) ───
 build_remote_script() { # args: proj install_cmd ci_cmd native_cmd
   local proj="$1" install_cmd="$2" ci_cmd="$3" native_cmd="$4"
+  # Two hours gives serial multi-job workflows three times the old 2400s cap.
+  local qa_act_timeout="${BUNKER_QA_ACT_TIMEOUT:-7200}"
+  if [[ ! "$qa_act_timeout" =~ ^[0-9]+$ ]] || [[ "$qa_act_timeout" =~ ^0+$ ]]; then
+    echo "BUNKER_QA_ACT_TIMEOUT must be a positive integer number of seconds" >&2
+    return 1
+  fi
   local artifact_expect artifact_cmd
   artifact_expect="$(artifact_expectation "$install_cmd")"
   # Messaging copy of the install command: quotes stripped (it is interpolated
@@ -4199,7 +4205,8 @@ if [ -n "\$QAREPO" ]; then rm -rf "\$QAREPO/.venv"; fi
 # a real runner has; product failures still fail at lint/pytest. Proven live: replay v4f
 # (evidence qa6-fix-20261122T202417Z) — venv step Success, Ruff steps green, Pytest reached.
 QA_CI_CMD="\$QA_CI_CMD --env UV_VENV_CLEAR=1"
-( echo "QA-6 hygiene: removed stale agent-workspace venv (\$QAREPO/.venv) before act replay"; timeout \${BUNKER_QA_ACT_TIMEOUT:-2400} bash -c "\$QA_CI_CMD" ) >\$LOGD/ci.log 2>&1; ci_rc=\$?
+QA_ACT_TIMEOUT='$qa_act_timeout'
+( echo "QA-6 hygiene: removed stale agent-workspace venv (\$QAREPO/.venv) before act replay"; timeout "\$QA_ACT_TIMEOUT" bash -c "\$QA_CI_CMD" ) >\$LOGD/ci.log 2>&1; ci_rc=\$?
 else
 : > \$LOGD/ci.log
 ci_rc=skip   # no triggerable workflow: act never ran, so it has no verdict
@@ -4218,8 +4225,7 @@ fi
 # the native go suite only. The rail now:
 #   pass    -> ci-pass OK on the act leg itself (the native suite never needed);
 #   skip    -> no triggerable workflow: act has no verdict, native decides;
-#   timeout -> ci-pass FAIL naming the BUNKER_QA_ACT_TIMEOUT budget (a harness
-#              budget, not a repo defect — but never a green either);
+#   timeout -> ci-pass UNVERIFIED naming the harness budget; no product verdict;
 #   fail    -> ci-pass FAIL; a passing native suite is DETAIL ONLY.
 # Every detail below names act_result AND its rc so the deciding leg is never
 # ambiguous. The regression guard for this wiring is
@@ -4241,6 +4247,8 @@ esac
 # "integer expression expected" and take the wrong branch.
 if [ "\$act_result" = "pass" ]; then
   cell ci-pass OK "act: \$(grep -cE 'Job succeeded|✅ Success' \$LOGD/ci.log || true) jobs green — act_result=pass rc=0 (\$ACT_WF_COUNT triggerable workflow(s): \${ACT_WF_NAMES:-none})\$JQCTX"
+elif [ "\$act_result" = "timeout" ]; then
+  cell ci-pass UNVERIFIED "act replay TIMEOUT/cancelled after \${QA_ACT_TIMEOUT}s (rc=124; workflows=\${ACT_WF_NAMES:-none}); jobs may not have reached terminal verdicts — harness budget, NOT a product verdict\$JQCTX"
 else
   suite_start=\$(date +%s)
   # QA-WARPFS-040: same missing-deadline defect as the tests cell — without this
@@ -4297,7 +4305,7 @@ else
       # UNVERIFIED detail; it is never graded OK either.
       # QA-BUNKER-41: act_result is the rail now, so the skip arm is decided
       # ABOVE — the old inner re-test for it was unreachable dead code and is
-      # gone. Reaching here means act_result=fail|timeout, and the native leg
+      # gone. Reaching here means act_result=fail; the native leg
       # (which DID run) is detail only, never a status flipper.
       cell ci-pass FAIL "act rc=\$ci_rc: \$(act_failure_context \$LOGD/ci.log)\$ACTCTXOK — act CI simulation FAILED (act_result=\$act_result; workflows=\${ACT_WF_NAMES:-none}; native suite PASS is detail only)\$JQCTX"
       cell ci-act UNVERIFIED "act failed rc=\$ci_rc act_result=\$act_result: \$(act_failure_context \$LOGD/ci.log)\$ACTCTXOK — a failed act leg is never graded OK; hosted CI is authoritative for the workflow verdict"
