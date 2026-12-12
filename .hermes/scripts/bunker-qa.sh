@@ -1877,10 +1877,23 @@ detect_upgrade_inputs() {
   # heredoc for non-npm repos (Rust/Go/pip with tags) and ships a 0-byte
   # qa-run.sh, so the whole battery exits instantly with zero cells.
   DETECT_UP_PREV_DIR=""
-  [ -d "$repo/.git" ] || return 0
-  DETECT_TAG_COUNT=$(git -C "$repo" tag 2>/dev/null | grep -c . || true)
+  git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || return 0
+  DETECT_TAG_COUNT=$(git -C "$repo" tag --merged HEAD 2>/dev/null | grep -c . || true)
   [ "${DETECT_TAG_COUNT:-0}" = "0" ] && return 0
-  DETECT_PREV_TAG=$(git -C "$repo" tag 2>/dev/null | sort -V | tail -2 | head -1)
+  # Describe selects the closest reachable release, not the second tag overall.
+  DETECT_PREV_TAG=$(git -C "$repo" describe --tags --abbrev=0 HEAD 2>/dev/null || true)
+  if [ -n "$DETECT_PREV_TAG" ] && [ "$(git -C "$repo" rev-parse "${DETECT_PREV_TAG}^{commit}")" = "$(git -C "$repo" rev-parse HEAD)" ]; then
+    # HEAD is itself a release: choose the highest earlier reachable version,
+    # excluding every tag on HEAD so the upgrade cannot install itself.
+    local tag own_tag="$DETECT_PREV_TAG"
+    DETECT_PREV_TAG=""
+    while IFS= read -r tag; do
+      [ "$tag" = "$own_tag" ] && break
+      if [ "$(git -C "$repo" rev-parse "${tag}^{commit}")" != "$(git -C "$repo" rev-parse HEAD)" ]; then
+        DETECT_PREV_TAG="$tag"
+      fi
+    done < <(git -C "$repo" tag --merged HEAD | sort -V)
+  fi
   DETECT_PREV_VERSION="${DETECT_PREV_TAG#v}"
   # Package coordinates for the index-install half of the upgrade test. Only the
   # two ecosystems whose install command the battery already runs are wired;
@@ -4432,7 +4445,8 @@ qa_docker_lifecycle_block_reason() {
 # (QA_CI_SELECT/QA_ACT_NOTE now assigned ABOVE the staging block — use-before-
 # assignment fix QA-FOREMAN-2026-09-26; the duplicate assignment that used to
 # sit here landed AFTER the loop consumed them.)
-TREE_TAG=\$(git tag 2>/dev/null | sort -V | tail -2 | head -1)
+TREE_TAG=""
+if [ -n "\$QA_PREV_TAG" ] && git rev-parse --verify "\${QA_PREV_TAG}^{commit}" >/dev/null 2>&1; then TREE_TAG="\$QA_PREV_TAG"; fi
 # QA-OFF-BY-ONE-22: materialize the previous release's tree for Go-binary
 # repos — the HOST streams it (ship_prev_tag_tree -> ~/qa-up-prev); if that
 # is missing, try a clone of the baked origin URL (works only for public
@@ -4465,9 +4479,11 @@ elif [ "\$QA_TAG_COUNT" != "0" ] && [ "\$QA_ECOSYSTEM" = "npm" ] && [ -n "\$QA_U
   # (bunker agents carry no forge auth; the host stream is the only source).
   if [ -f "\$HOME/qa-up-prev-npm/package.json" ]; then UP_PREV="\$HOME/qa-up-prev-npm"; fi
 fi
-if [ -n "\$TREE_TAG" ]; then
-  git checkout -q --detach "\$TREE_TAG" 2>/dev/null && ( $install_cmd ) >\$LOGD/up1.log 2>&1 && git checkout -q --detach HEAD 2>/dev/null && ( $install_cmd ) >\$LOGD/up2.log 2>&1 && cell upgrade OK "tag \$TREE_TAG → HEAD reinstall clean (in-tree history)" || cell upgrade FAIL "\$(tail -2 \$LOGD/up1.log \$LOGD/up2.log | head -3)"
-elif [ "\$QA_TAG_COUNT" = "0" ]; then cell upgrade N/A "no release tags in repo"
+if [ "\$QA_TAG_COUNT" = "0" ]; then cell upgrade N/A "no release tags in repo"
+elif [ -z "\$QA_PREV_TAG" ]; then cell upgrade N/A "no previous release reachable from the tested tree"
+elif [ -n "\$TREE_TAG" ]; then
+  TREE_HEAD=\$(git rev-parse HEAD)
+  git checkout -q --detach "\$TREE_TAG" 2>/dev/null && ( $install_cmd ) >\$LOGD/up1.log 2>&1 && git checkout -q --detach "\$TREE_HEAD" 2>/dev/null && ( $install_cmd ) >\$LOGD/up2.log 2>&1 && cell upgrade OK "tag \$TREE_TAG → HEAD reinstall clean (in-tree history)" || cell upgrade FAIL "\$(tail -2 \$LOGD/up1.log \$LOGD/up2.log | head -3)"
 elif [ -n "\$UP_PREV" ]; then
   # Go-binary upgrade: install the previous release's tree, then reinstall
   # HEAD over it — a real previous->HEAD upgrade of the working tree.
