@@ -1453,6 +1453,46 @@ bunker iobattery   Run the I/O measurement battery (BFS-057) and emit a JSON
                    report (see docs/iobattery.md)
 ```
 
+### Managed SSH config entries (unreleased: requires a build from HEAD)
+
+`bunker ssh-config` is the client-side OpenSSH integration lifecycle — new
+in HEAD, requires a build from HEAD (not in release v0.3.0). It registers
+Bunker targets as MANAGED Host blocks in your `~/.ssh/config` so
+plain `ssh <alias>`, `scp` and editor remotes work, manages the identities
+behind them, and drives the running ssh-agent. Everything it writes lives
+between `# BEGIN/END bunker-managed <alias>` markers — your own config is
+preserved byte-for-byte, an idempotent re-add rewrites nothing, and a
+pre-existing UNMANAGED `Host <alias>` block is refused (it would shadow the
+managed entry) rather than overwritten. Two source modes: agent mode
+resolves user/host/key through the daemon exactly like the interactive
+`bunker ssh`; host mode registers an operator-managed target, optionally
+generating a fresh ed25519 identity (never overwriting an existing one).
+
+```
+# commands must exist in that tag or be marked "requires a build from HEAD"
+bunker ssh-config add bunker-ag123 --agent ag123 --server prod
+bunker ssh-config add vps --host 203.0.113.9 --user deploy --port 22 --generate-key
+bunker ssh-config list [--json]
+bunker ssh-config verify bunker-ag123
+bunker ssh-config agent add bunker-ag123      # bounded lifetime, default 4h
+bunker ssh-config agent list
+bunker ssh-config agent remove bunker-ag123
+bunker ssh-config remove vps --purge-key      # purges state-dir identities only
+```
+
+Safe defaults, stated plainly: entries pin the host key on first use
+(`StrictHostKeyChecking accept-new` against your real `~/.ssh/known_hosts`)
+and never disable host-key checking — accept-new is trust-on-first-use and
+does not protect a compromised first connection. `ForwardAgent` is off
+unless `--forward-agent` is given; agent forwarding exposes your loaded
+agent keys to the remote host and is for interactive convenience only, NOT
+a mechanism for unattended access. The agent verbs require your own running
+`ssh-agent` (`SSH_AUTH_SOCK` — bunker never starts a background agent) and
+load identities with a bounded lifetime by default. A passing
+`ssh-config verify` runs the real `ssh -G` and proves CONFIG RESOLUTION
+only — not reachability, authorization, or host integrity, and not a
+confinement or security guarantee.
+
 ### Pulling files
 
 `bunker cp` and `bunker deploy` are push-only: they copy a LOCAL source into an

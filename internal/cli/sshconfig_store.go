@@ -1,0 +1,596 @@
+package cli
+
+// The bunker-managed OpenSSH config store: everything `bunker ssh-config`
+// needs to add/remove/list Host blocks in the operator's ~/.ssh/config
+// without ever touching bytes it does not own.
+//
+// Managed blocks live between exact marker lines:
+//
+//	# BEGIN bunker-managed <alias>
+//	Host <alias>
+//	    ...
+//	# END bunker-managed <alias>
+//
+// Contract (each point pinned by sshconfig_store_test.go):
+//
+//   - Byte-exact preservation: parsing splits on "\n" and re-joins, so any
+//     content outside a managed block — comments, other Host blocks, CRLF
+//     endings, indentation — survives every operation unchanged. An add that
+//     would not change the file does not rewrite it at all (true idempotence:
+//     the mtime never moves for a no-op).
+//   - Only managed blocks mutate. An unmanaged `Host <alias>` line (exact,
+//     case-sensitive pattern match — ssh_config(5) semantics) is a conflict
+//     and the add refuses: ssh resolves first-obtained-value-wins, so an
+//     earlier unmanaged block would silently shadow ours. Wildcards are not
+//     refused here; the real `ssh -G` verification is what catches any
+//     effective shadowing, whatever its source.
+//   - Concurrency: every mutation takes an exclusive flock on
+//     <path>.bunker-lock, re-reads the file under the lock, and lands via a
+//     temp-file + rename in the same directory. Readers never see a torn
+//     file, and concurrent writers cannot lose each other's blocks.
+//   - Fail-closed on structure and permissions: an unclosed or mismatched
+//     marker pair is an error (never a silent partial rewrite), and a
+//     world/group-writable config file or parent directory is refused with
+//     the remedy named — ssh itself rejects such files, and silently fixing
+//     the operator's permissions would be an unexpected mutation.
+//
+// Limitations stated honestly (the command help repeats them): this store
+// only ever proves what the FILE will resolve to. It does not enforce
+// anything on the remote host, and `StrictHostKeyChecking accept-new` pins a
+// host key on first use (TOFU) — it is not protection against a compromised
+// first connection.
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+const (
+	// sshConfigManagedBegin / sshConfigManagedEnd are the exact marker
+	// prefixes. The alias follows after a single space and is validated on
+	// parse, so markers stay single-line and unambiguous.
+	sshConfigManagedBegin = "# BEGIN bunker-managed "
+	sshConfigManagedEnd   = "# END bunker-managed "
+
+	// lockSuffix is appended to the config path for the flock target. The
+	// file is created 0600 and intentionally left behind: removing it under a
+	// concurrent writer would break the lock.
+	lockSuffix = ".bunker-lock"
+
+	// metadataPrefix carries the server/agent provenance inside the block.
+	metadataPrefix = "# bunker: "
+)
+
+// sshConfigEntry is one managed Host block's intent.
+type sshConfigEntry struct {
+	Alias        string
+	HostName     string
+	User         string // "" => no User line (ssh falls back to the login name)
+	Port         string // always rendered; add() fills "22"
+	IdentityFile string // "" => no IdentityFile / IdentitiesOnly lines
+	ForwardAgent bool   // default false; add only sets true on --forward-agent
+	Server       string // provenance metadata, "" => "-"
+	Agent        string // provenance metadata, "" => "-"
+}
+
+// sshConfigPart is one segment of the parsed file: either a managed block
+// (with its alias) or a run of unrelated text.
+type sshConfigPart struct {
+	managed bool
+	alias   string
+	text    string
+}
+
+// splitLines/joinLines are byte-exact: join(split(s, "\n"), "\n") == s for
+// every input, including CRLF content and a missing trailing newline.
+func splitLines(s string) []string { return strings.Split(s, "\n") }
+func joinLines(l []string) string  { return strings.Join(l, "\n") }
+
+// managedMarker returns one marker line for tests and rendering.
+func managedMarker(alias string, end bool) string {
+	if end {
+		return sshConfigManagedEnd + alias + "\n"
+	}
+	return sshConfigManagedBegin + alias + "\n"
+}
+
+// sshAliasRe defines the accepted alias form: no whitespace, no ssh pattern
+// metacharacters (*?!), no path/quote hazards, 1..128 chars. The alias lands
+// in marker lines, in `Host` patterns, and in generated identity file names —
+// all of which must stay unambiguous.
+var sshAliasRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+func validateSSHAlias(alias string) error {
+	if !sshAliasRe.MatchString(alias) {
+		return fmt.Errorf("invalid ssh-config alias %q (want: starts with a letter or digit; only letters, digits, '.', '_', '-' allowed; no whitespace or ssh pattern characters; max 128 chars)", alias)
+	}
+	return nil
+}
+
+// parseSSHConfigParts splits content into managed/unmanaged segments. It is a
+// structural scanner only: it never interprets unmanaged lines.
+func parseSSHConfigParts(content string) ([]sshConfigPart, error) {
+	var parts []sshConfigPart
+	var text strings.Builder
+	open := -1 // index into parts of the currently open managed block
+	lines := splitLines(content)
+	for i, line := range lines {
+		if open < 0 {
+			if alias, ok := cutManagedMarker(line, sshConfigManagedBegin); ok {
+				if err := validateSSHAlias(alias); err != nil {
+					return nil, fmt.Errorf("line %d: malformed managed marker: %w", i+1, err)
+				}
+				parts = append(parts, sshConfigPart{managed: false, text: text.String()})
+				text.Reset()
+				parts = append(parts, sshConfigPart{managed: true, alias: alias, text: line})
+				open = len(parts) - 1
+				continue
+			}
+			if _, ok := cutManagedMarker(line, sshConfigManagedEnd); ok {
+				return nil, fmt.Errorf("line %d: END marker without a matching BEGIN", i+1)
+			}
+			text.WriteString(line)
+			if i < len(lines)-1 {
+				text.WriteString("\n")
+			}
+			continue
+		}
+		// Inside an open managed block.
+		parts[open].text += "\n" + line
+		if alias, ok := cutManagedMarker(line, sshConfigManagedEnd); ok {
+			if alias != parts[open].alias {
+				return nil, fmt.Errorf("line %d: END marker for %q mismatches its BEGIN marker for %q", i+1, alias, parts[open].alias)
+			}
+			// The newline that terminated the END line belongs to the block
+			// whenever another line follows (a missing trailing newline at
+			// EOF is the only case where it does not). Dropping it would make
+			// the next append merge onto the END marker.
+			if i < len(lines)-1 {
+				parts[open].text += "\n"
+			}
+			open = -1
+		}
+	}
+	if open >= 0 {
+		return nil, fmt.Errorf("managed block %q (starting line %d) is never closed: add the matching %s%s line, or remove the whole block manually before running bunker ssh-config again",
+			parts[open].alias,
+			1+strings.Count(joinLines(lines[:indexOfManagedStart(lines, parts[open])]), "\n"),
+			sshConfigManagedEnd, parts[open].alias)
+	}
+	parts = append(parts, sshConfigPart{managed: false, text: text.String()})
+	return parts, nil
+}
+
+// cutManagedMarker recognizes one marker line and returns the alias after the
+// prefix (whitespace-trimmed). Anything else after the alias is malformed and
+// reported via validateSSHAlias by the caller.
+func cutManagedMarker(line, prefix string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, prefix)
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(rest), true
+}
+
+// indexOfManagedStart finds the 0-based line index where a managed part began
+// (used only for error messages).
+func indexOfManagedStart(lines []string, part sshConfigPart) int {
+	want := sshConfigManagedBegin + part.alias
+	for i, line := range lines {
+		if strings.HasPrefix(line, want) {
+			return i
+		}
+	}
+	return 0
+}
+
+// renderManagedBlock returns the exact bytes of one managed block, trailing
+// newline included.
+func renderManagedBlock(e sshConfigEntry) string {
+	var b strings.Builder
+	b.WriteString(managedMarker(e.Alias, false))
+	b.WriteString("Host " + e.Alias + "\n")
+	b.WriteString("    # managed by 'bunker ssh-config add' — do not edit between the markers\n")
+	server, agent := e.Server, e.Agent
+	if server == "" {
+		server = "-"
+	}
+	if agent == "" {
+		agent = "-"
+	}
+	b.WriteString("    " + metadataPrefix + "server=" + server + " agent=" + agent + "\n")
+	b.WriteString("    HostName " + e.HostName + "\n")
+	if e.User != "" {
+		b.WriteString("    User " + e.User + "\n")
+	}
+	b.WriteString("    Port " + e.Port + "\n")
+	if e.IdentityFile != "" {
+		b.WriteString("    IdentityFile " + e.IdentityFile + "\n")
+		b.WriteString("    IdentitiesOnly yes\n")
+	}
+	// Safe defaults, stated in the help: pin the host key on first use and
+	// refuse changes afterwards (never `no`), and never forward the agent
+	// unless the operator asked for it with --forward-agent.
+	b.WriteString("    StrictHostKeyChecking accept-new\n")
+	if e.ForwardAgent {
+		b.WriteString("    ForwardAgent yes\n")
+	} else {
+		b.WriteString("    ForwardAgent no\n")
+	}
+	b.WriteString("    ConnectTimeout 10\n")
+	b.WriteString(managedMarker(e.Alias, true))
+	return b.String()
+}
+
+// parseManagedBlock reads one managed block's text back into an entry
+// (list/verify/agent verbs). Keywords are matched case-insensitively per
+// ssh_config(5).
+func parseManagedBlock(text string) (sshConfigEntry, error) {
+	var e sshConfigEntry
+	var sawHost bool
+	for _, line := range splitLines(text) {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			if meta, ok := strings.CutPrefix(line, metadataPrefix); ok {
+				for _, f := range strings.Fields(meta) {
+					if v, ok := strings.CutPrefix(f, "server="); ok {
+						e.Server = v
+					}
+					if v, ok := strings.CutPrefix(f, "agent="); ok {
+						e.Agent = v
+					}
+				}
+			}
+			continue
+		}
+		key, value, _ := strings.Cut(line, " ")
+		value = strings.TrimSpace(value)
+		switch strings.ToLower(key) {
+		case "host":
+			e.Alias = firstExactPattern(value)
+			sawHost = true
+		case "hostname":
+			e.HostName = value
+		case "user":
+			e.User = value
+		case "port":
+			e.Port = value
+		case "identityfile":
+			e.IdentityFile = value
+		case "forwardagent":
+			e.ForwardAgent = strings.EqualFold(strings.TrimSpace(value), "yes")
+		}
+	}
+	if !sawHost || e.Alias == "" || e.HostName == "" {
+		return e, fmt.Errorf("managed block does not contain a usable Host/HostName pair")
+	}
+	return e, nil
+}
+
+// firstExactPattern returns the first whitespace-separated Host pattern —
+// bunker blocks always carry exactly one.
+func firstExactPattern(value string) string {
+	fields := strings.Fields(value)
+	if len(fields) == 0 {
+		return ""
+	}
+	return fields[0]
+}
+
+// unmanagedHostConflict reports whether an UNMANAGED line hosts an exact
+// `Host` pattern equal to alias (case-sensitive, ssh_config(5) semantics),
+// and at which 1-based line. Lines inside managed blocks are skipped.
+func unmanagedHostConflict(content string, alias string) (int, bool) {
+	parts, err := parseSSHConfigParts(content)
+	if err != nil {
+		// A structurally broken file is reported before this scan runs in
+		// every caller; treat it as no-conflict here (the add path errors on
+		// the parse first).
+		return 0, false
+	}
+	lineNo := 0
+	for _, p := range parts {
+		if p.managed {
+			lineNo += strings.Count(p.text, "\n")
+			// A managed part's final line has no trailing "\n" inside text
+			// when it is the file's last line; add one conservatively.
+			if !strings.HasSuffix(p.text, "\n") {
+				lineNo++
+			}
+			continue
+		}
+		for _, line := range splitLines(p.text) {
+			lineNo++
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			key, value, ok := strings.Cut(trimmed, " ")
+			if !ok || !strings.EqualFold(key, "host") {
+				continue
+			}
+			for _, pat := range strings.Fields(value) {
+				if pat == alias {
+					return lineNo, true
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// spliceAddEntry returns content with e's managed block added or replaced.
+// The result is byte-identical to the input outside managed blocks. It
+// returns an error for structurally broken input (the parse error wins).
+func spliceAddEntry(content string, e sshConfigEntry) (string, error) {
+	if err := validateSSHAlias(e.Alias); err != nil {
+		return "", err
+	}
+	parts, err := parseSSHConfigParts(content)
+	if err != nil {
+		return "", err
+	}
+	block := renderManagedBlock(e)
+	var b strings.Builder
+	replaced := false
+	for _, p := range parts {
+		if p.managed && p.alias == e.Alias {
+			if p.text == block {
+				return content, nil // byte-identical: true no-op
+			}
+			b.WriteString(block)
+			replaced = true
+			continue
+		}
+		b.WriteString(p.text)
+	}
+	if !replaced {
+		// Append at the end; keep exactly one newline between the operator's
+		// last line and our block.
+		s := b.String()
+		if s != "" && !strings.HasSuffix(s, "\n") {
+			s += "\n"
+		}
+		b.Reset()
+		b.WriteString(s)
+		b.WriteString(block)
+	}
+	return b.String(), nil
+}
+
+// spliceRemoveEntry returns content with the alias's managed block removed.
+// Unrelated bytes are preserved exactly.
+func spliceRemoveEntry(content string, alias string) (string, error) {
+	parts, err := parseSSHConfigParts(content)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	removed := false
+	for _, p := range parts {
+		if p.managed && p.alias == alias {
+			removed = true
+			continue
+		}
+		b.WriteString(p.text)
+	}
+	if !removed {
+		return "", fmt.Errorf("no managed entry for %q", alias)
+	}
+	return b.String(), nil
+}
+
+// sshConfigStore points at one OpenSSH config file (default ~/.ssh/config,
+// or the --file override).
+type sshConfigStore struct {
+	path string
+}
+
+// openSSHConfigStore validates the path's directory and returns the store.
+func openSSHConfigStore(path string) (*sshConfigStore, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, errors.New("empty ssh config path")
+	}
+	return &sshConfigStore{path: path}, nil
+}
+
+// defaultSSHConfigPath resolves the operator's ~/.ssh/config.
+func defaultSSHConfigPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("cannot determine home directory: %w", err)
+	}
+	return filepath.Join(home, ".ssh", "config"), nil
+}
+
+func (s *sshConfigStore) read() ([]byte, error) {
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read %s: %w", s.path, err)
+	}
+	return data, nil
+}
+
+// mutate runs fn under the exclusive lock with a fresh read and lands the
+// result atomically. fn receives the current content (nil when the file does
+// not exist yet) and returns the new content.
+func (s *sshConfigStore) mutate(fn func(content string) (string, error)) error {
+	mode, err := s.checkPerms()
+	if err != nil {
+		return err
+	}
+	unlock, err := lockSSHConfigFile(s.path + lockSuffix)
+	if err != nil {
+		return fmt.Errorf("lock %s: %w", s.path+lockSuffix, err)
+	}
+	defer unlock()
+
+	current, err := s.read()
+	if err != nil {
+		return err
+	}
+	next, err := fn(string(current))
+	if err != nil {
+		return err
+	}
+	if next == string(current) {
+		return nil // nothing to write
+	}
+	return writeAtomic(s.path, []byte(next), mode)
+}
+
+// checkPerms refuses to mutate an insecure target and resolves the mode any
+// rewrite must preserve. A NEW file lands as 0600. Policy:
+//   - the config FILE must not be group/world-writable (OpenSSH itself
+//     refuses such a file with "Bad owner or permissions");
+//   - the parent directory must not be WORLD-writable (anyone could then
+//     replace the file); a group-writable directory is allowed but reported,
+//     because shared-group setups legitimately run that way.
+func (s *sshConfigStore) checkPerms() (os.FileMode, error) {
+	dir := filepath.Dir(s.path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return 0, fmt.Errorf("create %s: %w", dir, err)
+	}
+	di, err := os.Stat(dir)
+	if err != nil {
+		return 0, fmt.Errorf("stat %s: %w", dir, err)
+	}
+	if perm := di.Mode().Perm(); perm&0o002 != 0 {
+		return 0, fmt.Errorf("refusing to manage %s: directory %s is world-writable (%v); run: chmod o-w %s", s.path, dir, perm, dir)
+	}
+	mode := fs.FileMode(0o600)
+	if fi, err := os.Stat(s.path); err == nil {
+		if fi.IsDir() {
+			return 0, fmt.Errorf("%s is a directory", s.path)
+		}
+		mode = fi.Mode().Perm()
+		if mode&0o022 != 0 {
+			return 0, fmt.Errorf("refusing to manage %s: file is group/world-writable (%v) and ssh itself would ignore it; run: chmod 600 %s", s.path, mode, s.path)
+		}
+	}
+	return mode, nil
+}
+
+// groupWritableDir reports whether the config's parent directory carries the
+// group-write bit (a hygiene note, not a refusal — see checkPerms).
+func (s *sshConfigStore) groupWritableDir() bool {
+	di, err := os.Stat(filepath.Dir(s.path))
+	if err != nil {
+		return false
+	}
+	return di.Mode().Perm()&0o020 != 0
+}
+
+// addEntry adds or updates one managed block. added=false means the block was
+// already byte-identical (the file was not touched at all).
+func (s *sshConfigStore) addEntry(e sshConfigEntry) (bool, error) {
+	added := false
+	err := s.mutate(func(content string) (string, error) {
+		if line, conflict := unmanagedHostConflict(content, e.Alias); conflict {
+			return "", fmt.Errorf("refusing to add %q: line %d of %s already has an unmanaged 'Host %s' block (it would shadow the managed entry); remove or rename that block yourself, or choose another alias", e.Alias, line, s.path, e.Alias)
+		}
+		next, err := spliceAddEntry(content, e)
+		if err != nil {
+			return "", err
+		}
+		added = next != content
+		return next, nil
+	})
+	return added, err
+}
+
+// removeEntry removes one managed block. removed=false means there was no
+// managed block (an unmanaged Host line of the same name is left alone and
+// reported to the caller via the notManaged return).
+func (s *sshConfigStore) removeEntry(alias string) (removed, notManaged bool, err error) {
+	err = s.mutate(func(content string) (string, error) {
+		if _, conflict := unmanagedHostConflict(content, alias); conflict {
+			notManaged = true
+			return content, nil
+		}
+		next, rerr := spliceRemoveEntry(content, alias)
+		if rerr != nil {
+			return content, nil // no managed entry: report, don't fail
+		}
+		removed = true
+		return next, nil
+	})
+	return removed, notManaged, err
+}
+
+// entries parses every managed block in the file (list verb). A missing file
+// yields no entries.
+func (s *sshConfigStore) entries() ([]sshConfigEntry, error) {
+	data, err := s.read()
+	if err != nil {
+		return nil, err
+	}
+	parts, err := parseSSHConfigParts(string(data))
+	if err != nil {
+		return nil, err
+	}
+	var out []sshConfigEntry
+	for _, p := range parts {
+		if !p.managed {
+			continue
+		}
+		e, err := parseManagedBlock(p.text)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s.path, err)
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// findEntry returns the managed entry for alias, or nil when absent.
+func (s *sshConfigStore) findEntry(alias string) (*sshConfigEntry, error) {
+	all, err := s.entries()
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		if all[i].Alias == alias {
+			return &all[i], nil
+		}
+	}
+	return nil, nil
+}
+
+// writeAtomic lands content via a temp file + rename in the target's
+// directory, preserving mode.
+func writeAtomic(path string, content []byte, mode fs.FileMode) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".sshconfig-*")
+	if err != nil {
+		return fmt.Errorf("stage write of %s: %w", path, err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName) // no-op after a successful rename
+	if _, err := tmp.Write(content); err != nil {
+		tmp.Close()
+		return fmt.Errorf("write %s: %w", tmpName, err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("sync %s: %w", tmpName, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", tmpName, err)
+	}
+	if err := os.Chmod(tmpName, mode); err != nil {
+		return fmt.Errorf("chmod %s: %w", tmpName, err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("rename %s -> %s: %w", tmpName, path, err)
+	}
+	return nil
+}

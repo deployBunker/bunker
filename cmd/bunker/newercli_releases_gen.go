@@ -47,6 +47,11 @@ var newerCLISubcommandReleases = map[string]string{
 	"run":             "release v0.1.1",
 	"spawn":           "release v0.1.0",
 	"ssh":             "release v0.1.1",
+	// Pre-applied by hand before the feature commit (the generator derives
+	// rows from git history, which cannot contain the registration yet);
+	// `go run cmd/bunker/gen_newercli_map.go` reproduces this exact row once
+	// the commit exists, and refreshes the stale v0.2.0 clauses below.
+	"ssh-config":      "a release newer than v0.3.0, the newest published release",
 	"start":           "release v0.2.0",
 	"status":          "release v0.1.1",
 	"stop":            "release v0.2.0",

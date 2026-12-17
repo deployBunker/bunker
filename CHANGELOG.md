@@ -4,6 +4,32 @@
 
 ### Added
 
+- **`bunker ssh-config` — the client-side OpenSSH integration lifecycle.**
+  Registers Bunker targets (agents via the daemon, or operator-managed
+  hosts) as MANAGED Host blocks in `~/.ssh/config`, between
+  `# BEGIN/END bunker-managed <alias>` markers, so plain `ssh <alias>` /
+  `scp` / editor remotes work. Non-destructive by contract: everything
+  outside the markers is preserved byte-for-byte, an idempotent re-add
+  rewrites nothing, a conflicting unmanaged `Host <alias>` block is refused
+  instead of overwritten, and writes are flock-serialized and atomic (temp +
+  rename). `add` verifies the freshly written entry with the REAL
+  `ssh -G` and rolls the file back byte-exactly when the effective config
+  does not match the intent (e.g. an earlier block shadows it);
+  `verify` reports the same resolution comparison on demand. Identity
+  lifecycle: host mode can generate a fresh ed25519 identity under the
+  bunker state dir (never overwriting), `remove --purge-key` deletes
+  state-dir identities only, and `agent add/list/remove` drive the
+  operator's RUNNING ssh-agent (SSH_AUTH_SOCK required — bunker never
+  starts a background agent) with a bounded default lifetime (4h,
+  `--no-expiry` to opt out) and a verified add/remove. Safe defaults:
+  `StrictHostKeyChecking accept-new` against the real known_hosts (never
+  `no`, never `/dev/null`), `ForwardAgent no` unless `--forward-agent` —
+  which prints an explicit credential-exposure warning (forwarding is
+  interactive convenience, not unattended access). The help and README
+  state the limits: a passing verification proves CONFIG RESOLUTION only —
+  not reachability, authorization, or host integrity, and not a confinement
+  or security guarantee.
+
 - **Agent-user systemd units in-tree, with the 0700 confinement measured
   (SURF-002).** The toolsd socket-activation units that `bunker surface
   install` materializes on an agent now live in the repo

@@ -200,6 +200,10 @@ Client-side path overrides (persistent flags):
 	root.AddCommand(cli.NewPullCommand())
 	root.AddCommand(cli.NewDeployCommand())
 	root.AddCommand(cli.NewSSHCommand())
+	// The client-local OpenSSH integration lifecycle (managed ssh-config
+	// entries, identities, ssh-agent handling) — sits beside `ssh`, which
+	// keeps its ad-hoc ephemeral-agent options.
+	root.AddCommand(cli.NewSSHConfigCommand())
 	root.AddCommand(cli.NewKeysCommand())
 	root.AddCommand(cli.NewOperatorCommand())
 	root.AddCommand(cli.NewStatusCommand())
