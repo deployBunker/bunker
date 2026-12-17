@@ -179,7 +179,7 @@ func newSSHConfigAddCommand() *cobra.Command {
 
 			out := cmd.OutOrStdout()
 			if warn := s.permWarning(); warn != "" {
-				fmt.Fprintln(out, warn)
+				_, _ = fmt.Fprintln(out, warn)
 			}
 
 			// Conflict check happens on the pre-write content; the store
@@ -202,25 +202,25 @@ func newSSHConfigAddCommand() *cobra.Command {
 				if updated {
 					verb = "updated"
 				}
-				fmt.Fprintf(out, "managed entry %s for alias %q -> %s\n", verb, alias, confPath)
+				_, _ = fmt.Fprintf(out, "managed entry %s for alias %q -> %s\n", verb, alias, confPath)
 			} else {
-				fmt.Fprintf(out, "managed entry for alias %q unchanged (already identical)\n", alias)
+				_, _ = fmt.Fprintf(out, "managed entry for alias %q unchanged (already identical)\n", alias)
 			}
-			fmt.Fprintf(out, "  hostname: %s  port: %s  user: %s\n", entry.HostName, entry.Port, orDash(entry.User))
-			fmt.Fprintf(out, "  identity: %s\n", orDash(entry.IdentityFile))
+			_, _ = fmt.Fprintf(out, "  hostname: %s  port: %s  user: %s\n", entry.HostName, entry.Port, orDash(entry.User))
+			_, _ = fmt.Fprintf(out, "  identity: %s\n", orDash(entry.IdentityFile))
 
 			if generated != nil {
-				fmt.Fprintf(out, "  generated identity %s (fingerprint %s)\n", generated.PrivateKey, generated.Fingerprint)
-				fmt.Fprintln(out, "  public key (append it to ~/.ssh/authorized_keys on the target):")
-				fmt.Fprintln(out, "    "+generated.PublicKey)
+				_, _ = fmt.Fprintf(out, "  generated identity %s (fingerprint %s)\n", generated.PrivateKey, generated.Fingerprint)
+				_, _ = fmt.Fprintln(out, "  public key (append it to ~/.ssh/authorized_keys on the target):")
+				_, _ = fmt.Fprintln(out, "    "+generated.PublicKey)
 			}
 
 			if forwardAgent {
-				fmt.Fprintln(out, "  WARNING: agent forwarding is ON for this entry. Your loaded ssh-agent keys are exposed to the remote host — its admin and anything executing there can use them while the session lives. Forwarding is for interactive convenience only; it is not a mechanism for unattended access, and bunker does not treat it as safe.")
+				_, _ = fmt.Fprintln(out, "  WARNING: agent forwarding is ON for this entry. Your loaded ssh-agent keys are exposed to the remote host — its admin and anything executing there can use them while the session lives. Forwarding is for interactive convenience only; it is not a mechanism for unattended access, and bunker does not treat it as safe.")
 			}
 
 			if noVerify {
-				fmt.Fprintln(out, "verification: skipped (--no-verify) — this proves nothing about how ssh resolves the alias")
+				_, _ = fmt.Fprintln(out, "verification: skipped (--no-verify) — this proves nothing about how ssh resolves the alias")
 				return nil
 			}
 			res, verr := verifyManagedEntry(confPath, entry, execTimeout)
@@ -243,8 +243,8 @@ func newSSHConfigAddCommand() *cobra.Command {
 				}
 				return errors.New(res.FailureText())
 			}
-			fmt.Fprintln(out, "verified with ssh -G: ssh resolves this alias exactly as the entry intends.")
-			fmt.Fprintln(out, "  This verifies CONFIG RESOLUTION only — not reachability, authorization, or host integrity; accept-new pins the host key on first use (TOFU).")
+			_, _ = fmt.Fprintln(out, "verified with ssh -G: ssh resolves this alias exactly as the entry intends.")
+			_, _ = fmt.Fprintln(out, "  This verifies CONFIG RESOLUTION only — not reachability, authorization, or host integrity; accept-new pins the host key on first use (TOFU).")
 			return nil
 		},
 	}
@@ -259,16 +259,6 @@ func newSSHConfigAddCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&noVerify, "no-verify", false, "Skip the post-write ssh -G verification (not recommended)")
 	cmd.Flags().String("file", "", "Target ssh config file (default ~/.ssh/config)")
 	return cmd
-}
-
-// hostModeIdentityResult threads the generate-key result to the printer via
-// a command-scoped value (set inside buildHostModeEntry's caller).
-var hostModeIdentityResultKey = "bunker-ssh-config-generated-identity"
-
-func hostModeIdentityResult(cmd *cobra.Command) (identityResult, bool) {
-	v := cmd.Context().Value(hostModeIdentityResultKey)
-	r, ok := v.(identityResult)
-	return r, ok
 }
 
 func orDash(s string) string {
@@ -414,35 +404,35 @@ func newSSHConfigRemoveCommand() *cobra.Command {
 			}
 			switch {
 			case notManaged:
-				fmt.Fprintf(out, "no managed ssh-config entry for %q; an unmanaged 'Host %s' block exists in %s and was left untouched\n", alias, alias, confPath)
+				_, _ = fmt.Fprintf(out, "no managed ssh-config entry for %q; an unmanaged 'Host %s' block exists in %s and was left untouched\n", alias, alias, confPath)
 				return nil
 			case !removed:
-				fmt.Fprintf(out, "no managed ssh-config entry for %q in %s\n", alias, confPath)
+				_, _ = fmt.Fprintf(out, "no managed ssh-config entry for %q in %s\n", alias, confPath)
 				return nil
 			}
-			fmt.Fprintf(out, "removed managed entry for %q from %s\n", alias, confPath)
+			_, _ = fmt.Fprintf(out, "removed managed entry for %q from %s\n", alias, confPath)
 
 			if !purgeKey || entry == nil || entry.IdentityFile == "" {
 				if entry != nil && entry.IdentityFile != "" {
-					fmt.Fprintf(out, "identity file kept: %s (add --purge-key to delete it)\n", entry.IdentityFile)
+					_, _ = fmt.Fprintf(out, "identity file kept: %s (add --purge-key to delete it)\n", entry.IdentityFile)
 				}
 				return nil
 			}
 			if err := os.Remove(entry.IdentityFile); err != nil && !os.IsNotExist(err) {
-				fmt.Fprintf(out, "warning: could not delete identity %s: %v\n", entry.IdentityFile, err)
+				_, _ = fmt.Fprintf(out, "warning: could not delete identity %s: %v\n", entry.IdentityFile, err)
 				return nil
 			}
 			_ = os.Remove(entry.IdentityFile + ".pub")
-			fmt.Fprintf(out, "purged identity %s (and its .pub)\n", entry.IdentityFile)
+			_, _ = fmt.Fprintf(out, "purged identity %s (and its .pub)\n", entry.IdentityFile)
 
 			// Credential hygiene: a purged key must not linger in the agent.
 			if os.Getenv("SSH_AUTH_SOCK") != "" {
 				if fp, ferr := keyFingerprint(entry.IdentityFile); ferr == nil {
 					if _, _, lerr := agentListKeys(); lerr == nil {
 						if rerr := agentRemoveIdentity(entry.IdentityFile); rerr != nil {
-							fmt.Fprintf(out, "warning: key may still be loaded in your ssh-agent (%v); run: ssh-add -d %s\n", rerr, entry.IdentityFile)
+							_, _ = fmt.Fprintf(out, "warning: key may still be loaded in your ssh-agent (%v); run: ssh-add -d %s\n", rerr, entry.IdentityFile)
 						} else {
-							fmt.Fprintln(out, "unloaded the identity from the running ssh-agent")
+							_, _ = fmt.Fprintln(out, "unloaded the identity from the running ssh-agent")
 						}
 						_ = fp
 					}
@@ -500,7 +490,7 @@ func newSSHConfigListCommand() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if len(entries) == 0 {
-				fmt.Fprintf(out, "no managed ssh-config entries in %s\n", confPath)
+				_, _ = fmt.Fprintf(out, "no managed ssh-config entries in %s\n", confPath)
 				return nil
 			}
 
@@ -553,7 +543,7 @@ func newSSHConfigListCommand() *cobra.Command {
 				enc.SetIndent("", "  ")
 				return enc.Encode(rows)
 			}
-			fmt.Fprintf(out, "%-28s %-24s %-16s %-6s %-9s %-28s %-6s %s\n", "ALIAS", "HOSTNAME", "USER", "PORT", "KEY", "FINGERPRINT", "AGENT", "FORWARD")
+			_, _ = fmt.Fprintf(out, "%-28s %-24s %-16s %-6s %-9s %-28s %-6s %s\n", "ALIAS", "HOSTNAME", "USER", "PORT", "KEY", "FINGERPRINT", "AGENT", "FORWARD")
 			for _, r := range rows {
 				keyState := "missing"
 				fp := "-"
@@ -574,7 +564,7 @@ func newSSHConfigListCommand() *cobra.Command {
 				if r.ForwardAgent {
 					fwd = "YES"
 				}
-				fmt.Fprintf(out, "%-28s %-24s %-16s %-6s %-9s %-28s %-6s %s\n", r.Alias, r.HostName, orDash(r.User), r.Port, keyState, fp, agentState, fwd)
+				_, _ = fmt.Fprintf(out, "%-28s %-24s %-16s %-6s %-9s %-28s %-6s %s\n", r.Alias, r.HostName, orDash(r.User), r.Port, keyState, fp, agentState, fwd)
 			}
 			return nil
 		},
@@ -612,12 +602,12 @@ func newSSHConfigVerifyCommand() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			for _, c := range res.Checks {
-				fmt.Fprintln(out, c.String())
+				_, _ = fmt.Fprintln(out, c.String())
 			}
 			if !res.AllOK() {
 				return errors.New(res.FailureText())
 			}
-			fmt.Fprintln(out, "verified with ssh -G: config resolution only — not reachability, authorization, or host integrity; accept-new pins the host key on first use (TOFU).")
+			_, _ = fmt.Fprintln(out, "verified with ssh -G: config resolution only — not reachability, authorization, or host integrity; accept-new pins the host key on first use (TOFU).")
 			return nil
 		},
 	}
@@ -719,14 +709,14 @@ func newSSHConfigAgentAddCommand() *cobra.Command {
 				return fmt.Errorf("ssh-add did not report an error, but %s is NOT listed by ssh-add -l — refusing to claim the key is loaded", fp)
 			}
 			if noExpiry {
-				fmt.Fprintf(out, "loaded %s into the running ssh-agent (verified via ssh-add -l)\n", fp)
-				fmt.Fprintf(out, "  lifetime: NO EXPIRY (explicitly requested) — the key stays usable until the agent exits; treat this as a standing credential\n")
+				_, _ = fmt.Fprintf(out, "loaded %s into the running ssh-agent (verified via ssh-add -l)\n", fp)
+				_, _ = fmt.Fprintf(out, "  lifetime: NO EXPIRY (explicitly requested) — the key stays usable until the agent exits; treat this as a standing credential\n")
 			} else {
 				d, _ := time.ParseDuration(lifetime)
-				fmt.Fprintf(out, "loaded %s into the running ssh-agent (verified via ssh-add -l)\n", fp)
-				fmt.Fprintf(out, "  lifetime: %s (expires automatically; re-run this command to refresh)\n", orDuration(d, lifetime))
+				_, _ = fmt.Fprintf(out, "loaded %s into the running ssh-agent (verified via ssh-add -l)\n", fp)
+				_, _ = fmt.Fprintf(out, "  lifetime: %s (expires automatically; re-run this command to refresh)\n", orDuration(d, lifetime))
 			}
-			fmt.Fprintln(out, "  anything that can reach your agent socket can now use this key until it expires")
+			_, _ = fmt.Fprintln(out, "  anything that can reach your agent socket can now use this key until it expires")
 			return nil
 		},
 	}
@@ -755,7 +745,7 @@ func newSSHConfigAgentListCommand() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if rc == 1 || len(keys) == 0 {
-				fmt.Fprintln(out, "the running ssh-agent has no loaded identities")
+				_, _ = fmt.Fprintln(out, "the running ssh-agent has no loaded identities")
 				return nil
 			}
 			// Annotate managed aliases by fingerprint match (best effort).
@@ -774,7 +764,7 @@ func newSSHConfigAgentListCommand() *cobra.Command {
 					}
 				}
 			}
-			fmt.Fprintln(out, "fingerprint                                          type      comment                managed alias")
+			_, _ = fmt.Fprintln(out, "fingerprint                                          type      comment                managed alias")
 			for _, k := range keys {
 				fields := strings.Fields(k)
 				for len(fields) < 3 {
@@ -784,7 +774,7 @@ func newSSHConfigAgentListCommand() *cobra.Command {
 				if a, ok := byFp[fields[1]]; ok {
 					alias = a
 				}
-				fmt.Fprintf(out, "%-52s %-9s %-22s %s\n", fields[1], keyTypeOf(k), fields[2], alias)
+				_, _ = fmt.Fprintf(out, "%-52s %-9s %-22s %s\n", fields[1], keyTypeOf(k), fields[2], alias)
 			}
 			return nil
 		},
@@ -844,7 +834,7 @@ func newSSHConfigAgentRemoveCommand() *cobra.Command {
 					}
 				}
 				if !found {
-					fmt.Fprintf(cmd.OutOrStdout(), "identity %s (%s) is not loaded in the running ssh-agent\n", fp, entry.IdentityFile)
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "identity %s (%s) is not loaded in the running ssh-agent\n", fp, entry.IdentityFile)
 					return nil
 				}
 			}
@@ -859,7 +849,7 @@ func newSSHConfigAgentRemoveCommand() *cobra.Command {
 					}
 				}
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "unloaded %s from the running ssh-agent (verified via ssh-add -l)\n", fp)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "unloaded %s from the running ssh-agent (verified via ssh-add -l)\n", fp)
 			return nil
 		},
 	}
