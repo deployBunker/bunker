@@ -30,6 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -187,21 +188,38 @@ func (r verifyReport) FailureText() string {
 // is for "could not run ssh at all"; every resolvable disagreement is a
 // MISMATCH check in the report, not an error.
 func verifyManagedEntry(configPath string, e sshConfigEntry, timeout time.Duration) (verifyReport, error) {
+	return verifyManagedEntryWithBaseline(configPath, "", false, e, timeout)
+}
+
+// verifyManagedEntryWithBaseline adds the EFFECTIVENESS probe on top of the
+// plain per-check comparison: when probe is set, withoutBlock (the config
+// content minus this alias's managed block) is written to a throwaway copy
+// in the same directory — so relative Include paths resolve identically —
+// and re-resolved through the real ssh binary. If the resolution is
+// identical without the managed block, the block drives nothing: it is
+// absent, fully shadowed by an earlier block, or entirely redundant with
+// ssh's own defaults, and the verification FAILS even when every per-check
+// value happens to match intent.
+func verifyManagedEntryWithBaseline(configPath, withoutBlock string, probe bool, e sshConfigEntry, timeout time.Duration) (verifyReport, error) {
 	eff, err := runSSHG(configPath, e.Alias, timeout)
 	if err != nil {
 		return verifyReport{}, err
 	}
 	home, _ := os.UserHomeDir()
-	checks := make([]verifyCheck, 0, 6)
+	checks := make([]verifyCheck, 0, 7)
 
-	// A missing entry resolves HostName to the alias itself (ssh echoes the
-	// requested name through the wildcard defaults).
-	absent := eff.HostName == e.Alias
+	// Absence is EVIDENCE-BASED, never inferred from HostName alone: `ssh -G`
+	// echoes an unknown alias back as its own HostName, but a managed entry
+	// whose HostName legitimately EQUALS the alias produces the same line —
+	// so only a hostname that DIFFERS from the intent AND equals the alias
+	// counts as the absent/shadowed signal (the baseline probe below is what
+	// catches the fully-indistinguishable case).
+	absent := eff.HostName != e.HostName && eff.HostName == e.Alias
 	hostWant := e.HostName
 	if absent {
 		hostWant = e.HostName + " (entry absent or shadowed: ssh resolved the alias to itself)"
 	}
-	checks = append(checks, verifyCheck{Name: "hostname", Want: hostWant, Got: eff.HostName, OK: !absent && eff.HostName == e.HostName})
+	checks = append(checks, verifyCheck{Name: "hostname", Want: hostWant, Got: eff.HostName, OK: eff.HostName == e.HostName})
 
 	portWant := e.Port
 	if portWant == "" {
@@ -244,7 +262,69 @@ func verifyManagedEntry(configPath string, e sshConfigEntry, timeout time.Durati
 	shcOK := sshHostCheckingOn(shc)
 	checks = append(checks, verifyCheck{Name: "stricthostkeychecking", Want: "accept-new (or yes)", Got: shc, OK: shcOK})
 
+	if probe {
+		checks = append(checks, effectivenessCheck(configPath, withoutBlock, eff, e.Alias, timeout))
+	}
+
 	return verifyReport{Checks: checks}, nil
+}
+
+// effectivenessCheck resolves the alias once WITHOUT the managed block (on a
+// throwaway copy staged next to the real config) and compares: an identical
+// resolution means the managed block drives nothing, so the verification
+// fails with the evidence named. Probe failures are reported honestly as
+// "not probed" rather than guessed.
+func effectivenessCheck(configPath, withoutBlock string, eff effectiveSSH, alias string, timeout time.Duration) verifyCheck {
+	check := verifyCheck{Name: "managed-block-effect", Want: "the managed block drives the resolution"}
+	probePath, cleanup, serr := stageWithoutBlockCopy(configPath, withoutBlock)
+	if serr != nil {
+		check.Got = fmt.Sprintf("not probed (%v)", serr)
+		check.OK = true
+		return check
+	}
+	defer cleanup()
+	out2, perr := runSSHGViaSeam(probePath, alias, timeout)
+	if perr != nil {
+		check.Got = fmt.Sprintf("not probed (baseline resolution failed: %v)", perr)
+		check.OK = true
+		return check
+	}
+	if reflect.DeepEqual(eff, parseSSHGOutput(out2)) {
+		check.Got = "identical resolution WITHOUT the block — absent, fully shadowed by an earlier block, or all values are ssh defaults"
+		check.OK = false
+		return check
+	}
+	check.Got = "the block changes the resolution (re-resolved without it to confirm)"
+	check.OK = true
+	return check
+}
+
+// stageWithoutBlockCopy writes content to a 0600 throwaway file in the
+// config's own directory (the same directory keeps relative Include paths
+// resolving identically) and returns its path plus a cleanup func.
+func stageWithoutBlockCopy(configPath, content string) (string, func(), error) {
+	dir := filepath.Dir(configPath)
+	tmp, err := os.CreateTemp(dir, ".bunker-verify-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("stage without-block copy: %w", err)
+	}
+	path := tmp.Name()
+	cleanup := func() { _ = os.Remove(path) }
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return "", nil, fmt.Errorf("chmod %s: %w", path, err)
+	}
+	if _, err := tmp.WriteString(content); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return "", nil, fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := tmp.Close(); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("close %s: %w", path, err)
+	}
+	return path, cleanup, nil
 }
 
 // sshHostCheckingOn reports whether an effective StrictHostKeyChecking value
@@ -372,6 +452,9 @@ func normalizeLifetime(in string) (string, error) {
 	}
 	if d <= 0 {
 		return "", fmt.Errorf("--lifetime must be positive, got %q", in)
+	}
+	if d < time.Second {
+		return "", fmt.Errorf("--lifetime %s is below the 1s minimum: ssh-add -t takes whole seconds, and a subsecond duration would truncate to 0, which ssh-agent treats as NO expiry", in)
 	}
 	if d > agentLifetimeCap {
 		return "", fmt.Errorf("--lifetime %s exceeds the %s cap (a key in a running agent is an unattended credential; opt into shorter windows, not longer ones)", d, agentLifetimeCap)

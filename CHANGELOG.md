@@ -4,6 +4,58 @@
 
 ### Fixed
 
+- **`bunker ssh-config` — six lifecycle defects from the 2026-12-17
+  independent practical audit, each pinned by real-OpenSSH tests.**
+  - *verify no longer calls an entry "absent" just because HostName equals
+    the alias.* `ssh -G` echoes an unknown alias back as its own HostName,
+    and the old check treated ANY `HostName == alias` resolution as
+    "entry absent or shadowed" — so a legitimate `add web --host web` always
+    failed verification and was rolled back. Absence is now evidence-based
+    (only a hostname that differs from intent AND equals the alias carries
+    the hint), and verify gained an EFFECTIVENESS probe: the alias is
+    re-resolved once through a throwaway copy of the config WITHOUT the
+    managed block, and an identical resolution (the block is absent, fully
+    shadowed by an identical earlier block, or entirely redundant with ssh
+    defaults) now FAILS verification even when every per-check value happens
+    to match intent.
+  - *key paths with spaces are handled safely instead of refused.* ssh_config
+    quoted arguments express spaces (and tabs), and OpenSSH honors
+    `\"`/`\\` escapes inside them — so an IdentityFile under e.g.
+    `~/my keys/` is now rendered as a quoted argument, round-trips through
+    the real binary, and parses back unquoted for list/verify/agent. The
+    refusal stays for what quoting cannot express: quotes, backslashes,
+    control characters and leading comment starters (the unquoted-space
+    shape remains a measured whole-file fatal on OpenSSH 10.2). This also
+    covers agent-mode default keys and generated identities under a state
+    dir whose name contains spaces.
+  - *`remove --purge-key` unloads the ssh-agent BEFORE deleting the key.*
+    Both `ssh-keygen -lf` (fingerprint) and `ssh-add -d` (unload) read the
+    key FILE, so the old delete-first order made unloading impossible and
+    left the credential usable in the running agent after the files were
+    gone. The fixed order is fingerprint -> unload -> verify unload ->
+    delete, with honest warnings when any step cannot be verified.
+  - *subsecond `--lifetime` is refused instead of silently unbounding the
+    key.* `--lifetime 500ms` used to normalize to `ssh-add -t 0`, and 0
+    means NO expiry in ssh-agent — the exact opposite of what the operator
+    asked for. Lifetimes below 1s are refused with the reason named;
+    truncation may only ever shorten the window.
+  - *remove no longer refuses an owned block because of a LATER unmanaged
+    `Host <alias>` block.* first-obtained-value-wins means a twin after the
+    managed block cannot shadow it, so the position-blind conflict scan
+    (add and remove) is now position-aware: fresh adds still refuse any
+    unmanaged twin (the new block appends last), updates only refuse twins
+    that PRECEDE the managed block, and remove removes the owned block and
+    reports the leftover twin with its line number plus its shadowing
+    consequence.
+  - *a failed add's rollback can no longer erase concurrent edits.* The old
+    rollback restored the pre-write snapshot byte-for-byte, so an edit
+    another session landed in the rollback window was destroyed. The
+    rollback now reverts ONLY the alias's own managed block (removing it on
+    a fresh add, restoring the previous block text on an update); every
+    other byte — including concurrent edits — survives.
+
+### Added
+
 - **`bunker ssh-config add` refuses values that could corrupt the config or
   smuggle ssh directives.** `--host`/`--user`/`--key` values are now required
   to be single tokens (no whitespace or control characters) that do not

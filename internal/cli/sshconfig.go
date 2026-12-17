@@ -71,12 +71,15 @@ func normalizeSSHHostName(host string) string {
 	return host
 }
 
-// validateSSHKeyFlagValue refuses --key values that would corrupt the
-// rendered `IdentityFile` line (the same single-token rule as HostName/User;
-// see validateSSHTokenValue). Checked BEFORE the existence probe so the
-// operator sees the real rule, not "file does not exist".
+// validateSSHKeyFlagValue refuses --key values that cannot be written as a
+// safe ssh_config IdentityFile argument. Unlike HostName/User, a PATH may
+// contain spaces or tabs — it is rendered as a quoted ssh_config argument
+// (see renderSSHConfigValue, proven against the real ssh binary); quotes,
+// backslashes, control characters and leading comment starters cannot be
+// expressed safely and are refused. Checked BEFORE the existence probe so
+// the operator sees the real rule, not "file does not exist".
 func validateSSHKeyFlagValue(path string) error {
-	if err := validateSSHTokenValue("IdentityFile", path); err != nil {
+	if err := validateSSHIdentityFile(path); err != nil {
 		return fmt.Errorf("--key: %w", err)
 	}
 	return nil
@@ -210,9 +213,13 @@ func newSSHConfigAddCommand() *cobra.Command {
 
 			// Conflict check happens on the pre-write content; the store
 			// re-checks under the lock, this copy just fails fast.
-			if line, conflict := unmanagedHostConflict(string(prev), alias); conflict {
+			if line, conflict := unmanagedShadowsManaged(string(prev), alias); conflict {
 				return fmt.Errorf("refusing to add %q: line %d of %s already has an unmanaged 'Host %s' block (it would shadow the managed entry); remove or rename that block yourself, or choose another alias", alias, line, confPath, alias)
 			}
+			// Capture the alias's pre-add block (if any) for the rollback: a
+			// failed verification must undo ONLY our block, never restore a
+			// stale full-file snapshot (that would erase concurrent edits).
+			prevBlock, hadPrevBlock := managedBlockText(string(prev), alias)
 
 			updated := false
 			{
@@ -249,11 +256,20 @@ func newSSHConfigAddCommand() *cobra.Command {
 				_, _ = fmt.Fprintln(out, "verification: skipped (--no-verify) — this proves nothing about how ssh resolves the alias")
 				return nil
 			}
-			res, verr := verifyManagedEntry(confPath, entry, execTimeout)
+			// Effectiveness baseline: the config content minus OUR block.
+			// Reading the CURRENT file (not the pre-add snapshot) keeps the
+			// probe exact even when a concurrent writer landed in between.
+			without := string(prev)
+			if cur, cerr := s.read(); cerr == nil {
+				if w, werr := spliceRemoveEntry(string(cur), alias); werr == nil {
+					without = w
+				}
+			}
+			res, verr := verifyManagedEntryWithBaseline(confPath, without, true, entry, execTimeout)
 			if verr != nil {
-				// Could not even ask ssh — roll back a fresh write and fail.
+				// Could not even ask ssh — roll back our block and fail.
 				if added {
-					if rerr := s.restore(string(prev)); rerr != nil {
+					if rerr := s.revertEntry(alias, prevBlock, hadPrevBlock); rerr != nil {
 						return fmt.Errorf("verification failed (%v) AND the rollback failed (%v) — remove the block manually: bunker ssh-config remove %s", verr, rerr, alias)
 					}
 					return fmt.Errorf("verification failed and the write was rolled back: %w", verr)
@@ -262,10 +278,10 @@ func newSSHConfigAddCommand() *cobra.Command {
 			}
 			if !res.AllOK() {
 				if added {
-					if rerr := s.restore(string(prev)); rerr != nil {
+					if rerr := s.revertEntry(alias, prevBlock, hadPrevBlock); rerr != nil {
 						return fmt.Errorf("%s\nadditionally, the rollback failed (%v) — remove the block manually: bunker ssh-config remove %s", res.FailureText(), rerr, alias)
 					}
-					return errors.New(res.FailureText() + "\n(the attempted write was rolled back byte-exactly)")
+					return errors.New(res.FailureText() + "\n(the attempted write was rolled back)")
 				}
 				return errors.New(res.FailureText())
 			}
@@ -279,7 +295,7 @@ func newSSHConfigAddCommand() *cobra.Command {
 	cmd.Flags().StringVar(&host, "host", "", "Explicit target host (alternative to --agent); a single token with no whitespace or control characters (written into the ssh config verbatim); IPv6 literals: bare ::1 or [::1] (brackets are normalized away)")
 	cmd.Flags().StringVar(&user, "user", "", "SSH user (host mode; default: ssh's own login-name default; a single token, no whitespace)")
 	cmd.Flags().Uint32Var(&port, "port", 0, "SSH port (default 22; 1-65535)")
-	cmd.Flags().StringVar(&key, "key", "", "Identity file to point the entry at (agent mode default: ~/.bunker/keys/<agent-id>; a single-token path, no whitespace)")
+	cmd.Flags().StringVar(&key, "key", "", "Identity file to point the entry at (agent mode default: ~/.bunker/keys/<agent-id>; paths with spaces are fine — written as a quoted ssh_config argument; quotes, backslashes and control characters are refused)")
 	cmd.Flags().BoolVar(&generateKey, "generate-key", false, "Host mode only: create a fresh ed25519 identity under the bunker state dir (never overwrites)")
 	cmd.Flags().BoolVar(&forwardAgent, "forward-agent", false, "Set ForwardAgent yes (unsafe: exposes your loaded agent keys to the remote host; see help)")
 	cmd.Flags().BoolVar(&noVerify, "no-verify", false, "Skip the post-write ssh -G verification (not recommended)")
@@ -430,19 +446,30 @@ func newSSHConfigRemoveCommand() *cobra.Command {
 				}
 			}
 
-			removed, notManaged, err := s.removeEntry(alias)
+			res, err := s.removeEntry(alias)
 			if err != nil {
 				return err
 			}
 			switch {
-			case notManaged:
+			case res.notManaged:
 				_, _ = fmt.Fprintf(out, "no managed ssh-config entry for %q; an unmanaged 'Host %s' block exists in %s and was left untouched\n", alias, alias, confPath)
 				return nil
-			case !removed:
+			case !res.removed:
 				_, _ = fmt.Fprintf(out, "no managed ssh-config entry for %q in %s\n", alias, confPath)
 				return nil
 			}
 			_, _ = fmt.Fprintf(out, "removed managed entry for %q from %s\n", alias, confPath)
+			if len(res.unmanaged) > 0 {
+				where := fmt.Sprintf("line %d", res.unmanaged[0])
+				if len(res.unmanaged) > 1 {
+					where = fmt.Sprintf("lines %v", res.unmanaged)
+				}
+				if res.managedLine > 0 && res.unmanaged[0] < res.managedLine {
+					_, _ = fmt.Fprintf(out, "note: an unmanaged 'Host %s' block at %s of %s also matches this alias — it preceded the managed block, so it was shadowing the managed entry all along; with the block removed it now resolves %q outright\n", alias, where, confPath, alias)
+				} else {
+					_, _ = fmt.Fprintf(out, "note: an unmanaged 'Host %s' block at %s of %s also matches this alias — it cannot shadow first-obtained-wins values while the managed block stands, and after this removal it now resolves %q\n", alias, where, confPath, alias)
+				}
+			}
 
 			if !purgeKey || entry == nil || entry.IdentityFile == "" {
 				if entry != nil && entry.IdentityFile != "" {
@@ -450,25 +477,63 @@ func newSSHConfigRemoveCommand() *cobra.Command {
 				}
 				return nil
 			}
-			if err := os.Remove(entry.IdentityFile); err != nil && !os.IsNotExist(err) {
-				_, _ = fmt.Fprintf(out, "warning: could not delete identity %s: %v\n", entry.IdentityFile, err)
-				return nil
-			}
-			_ = os.Remove(entry.IdentityFile + ".pub")
-			_, _ = fmt.Fprintf(out, "purged identity %s (and its .pub)\n", entry.IdentityFile)
-
-			// Credential hygiene: a purged key must not linger in the agent.
+			key := entry.IdentityFile
+			// Credential hygiene BEFORE the delete: both `ssh-keygen -lf`
+			// (fingerprint) and `ssh-add -d` (unload) read the key FILE, so
+			// deleting first would make unloading impossible and leave the
+			// credential usable in the running ssh-agent. Order:
+			// fingerprint -> unload -> verify unload -> delete files.
+			agentNote := ""
 			if os.Getenv("SSH_AUTH_SOCK") != "" {
-				if fp, ferr := keyFingerprint(entry.IdentityFile); ferr == nil {
-					if _, _, lerr := agentListKeys(); lerr == nil {
-						if rerr := agentRemoveIdentity(entry.IdentityFile); rerr != nil {
-							_, _ = fmt.Fprintf(out, "warning: key may still be loaded in your ssh-agent (%v); run: ssh-add -d %s\n", rerr, entry.IdentityFile)
-						} else {
-							_, _ = fmt.Fprintln(out, "unloaded the identity from the running ssh-agent")
+				fp, ferr := keyFingerprint(key)
+				keys, _, lerr := agentListKeys()
+				loaded := false
+				if lerr == nil && ferr == nil {
+					for _, k := range keys {
+						if strings.Contains(k, fp) {
+							loaded = true
+							break
 						}
-						_ = fp
 					}
 				}
+				switch {
+				case lerr != nil:
+					agentNote = fmt.Sprintf("warning: could not inspect the running ssh-agent (%v); the key may still be loaded — check: ssh-add -l\n", lerr)
+				case loaded || ferr != nil: // loaded (or unloadable to tell): try the unload
+					if rerr := agentRemoveIdentity(key); rerr != nil {
+						agentNote = fmt.Sprintf("warning: the key may still be loaded in your ssh-agent (%v); run: ssh-add -d %s\n", rerr, key)
+					} else if ferr == nil {
+						stillLoaded := false
+						if keys2, _, lerr2 := agentListKeys(); lerr2 == nil {
+							for _, k := range keys2 {
+								if strings.Contains(k, fp) {
+									stillLoaded = true
+									break
+								}
+							}
+						}
+						if stillLoaded {
+							agentNote = fmt.Sprintf("warning: ssh-add -d reported success but %s is STILL listed by ssh-add -l\n", fp)
+						} else {
+							agentNote = "unloaded the identity from the running ssh-agent\n"
+						}
+					} else {
+						agentNote = "unloaded the identity from the running ssh-agent (fingerprint unavailable for a re-check)\n"
+					}
+				}
+				// Not loaded by fingerprint: nothing to unload, no noise.
+			}
+			if err := os.Remove(key); err != nil && !os.IsNotExist(err) {
+				_, _ = fmt.Fprintf(out, "warning: could not delete identity %s: %v\n", key, err)
+				if agentNote != "" {
+					_, _ = fmt.Fprint(out, agentNote)
+				}
+				return nil
+			}
+			_ = os.Remove(key + ".pub")
+			_, _ = fmt.Fprintf(out, "purged identity %s (and its .pub)\n", key)
+			if agentNote != "" {
+				_, _ = fmt.Fprint(out, agentNote)
 			}
 			return nil
 		},
@@ -628,7 +693,13 @@ func newSSHConfigVerifyCommand() *cobra.Command {
 			if entry == nil {
 				return fmt.Errorf("no managed ssh-config entry for %q in %s", alias, confPath)
 			}
-			res, err := verifyManagedEntry(confPath, *entry, execTimeout)
+			// Effectiveness baseline: resolve once WITHOUT this alias's block.
+			current, rerr := s.read()
+			if rerr != nil {
+				return rerr
+			}
+			without, werr := spliceRemoveEntry(string(current), alias)
+			res, err := verifyManagedEntryWithBaseline(confPath, without, werr == nil, *entry, execTimeout)
 			if err != nil {
 				return err
 			}
@@ -908,10 +979,50 @@ func (s *sshConfigStore) permWarning() string {
 	return ""
 }
 
-// restore puts back exactly the previous content (rollback of a failed
-// transactional add).
-func (s *sshConfigStore) restore(prev string) error {
-	return s.mutate(func(string) (string, error) {
-		return prev, nil
+// managedBlockText returns the exact text of the alias's managed block in
+// content, and whether one exists (used to capture the pre-add state for
+// revertEntry).
+func managedBlockText(content, alias string) (string, bool) {
+	parts, err := parseSSHConfigParts(content)
+	if err != nil {
+		return "", false
+	}
+	for _, p := range parts {
+		if p.managed && p.alias == alias {
+			return p.text, true
+		}
+	}
+	return "", false
+}
+
+// revertEntry undoes one addEntry: it removes the alias's managed block
+// (fresh add) or puts the previous block text back in its place (update).
+// Unlike restoring a pre-write snapshot byte-for-byte, this leaves every
+// OTHER byte of the file untouched — including edits a concurrent writer
+// landed after the caller's snapshot was taken — so a failed-verification
+// rollback can never erase someone else's change. When the block is no
+// longer present (a concurrent writer already removed it), this is a no-op.
+func (s *sshConfigStore) revertEntry(alias string, prevBlock string, hadPrev bool) error {
+	return s.mutate(func(content string) (string, error) {
+		parts, err := parseSSHConfigParts(content)
+		if err != nil {
+			return "", err
+		}
+		found := false
+		var b strings.Builder
+		for _, p := range parts {
+			if p.managed && p.alias == alias {
+				found = true
+				if hadPrev {
+					b.WriteString(prevBlock)
+				}
+				continue
+			}
+			b.WriteString(p.text)
+		}
+		if !found {
+			return content, nil // nothing of ours to revert
+		}
+		return b.String(), nil
 	})
 }

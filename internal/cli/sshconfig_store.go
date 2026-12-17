@@ -138,6 +138,11 @@ func validateSSHConfigEntry(e sshConfigEntry) error {
 			return err
 		}
 	}
+	if e.IdentityFile != "" {
+		if err := validateSSHIdentityFile(e.IdentityFile); err != nil {
+			return err
+		}
+	}
 	port, perr := strconv.Atoi(e.Port)
 	if perr != nil || port < 1 || port > 65535 {
 		return fmt.Errorf("invalid Port %q (want 1-65535)", e.Port)
@@ -170,6 +175,75 @@ func validateSSHTokenValue(field, value string) error {
 		}
 	}
 	return nil
+}
+
+// validateSSHIdentityFile is the IdentityFile-safe rule. Unlike HostName and
+// User (which must be single tokens), a PATH may legitimately contain spaces
+// or tabs — ssh_config(5) quoted arguments express those safely, and
+// renderSSHConfigValue quotes any value that needs it (verified against the
+// real ssh binary). What quoting cannot express is refused: control
+// characters (a newline would still end the config line inside quotes), an
+// embedded double quote or backslash (whose escape handling inside quoted
+// arguments is not portable to rely on for a credential path), a leading
+// ssh_config comment starter, and anything over 255 bytes.
+func validateSSHIdentityFile(path string) error {
+	if path == "" {
+		return errors.New("IdentityFile must not be empty")
+	}
+	if len(path) > 255 {
+		return fmt.Errorf("IdentityFile is too long (%d bytes, max 255)", len(path))
+	}
+	if c := path[0]; c == '#' || c == ';' {
+		return fmt.Errorf("IdentityFile %q must not start with %q — a ssh_config comment starter makes ssh drop the value and fail the whole config file", path, string(c))
+	}
+	for _, r := range path {
+		switch {
+		case r == '"' || r == '\\':
+			return fmt.Errorf("IdentityFile %q must not contain %q (a double quote or backslash cannot be written into a ssh config argument safely; rename the key file instead)", path, string(r))
+		case r != '	' && r < ' ', r == 0x7f:
+			return fmt.Errorf("IdentityFile %q must not contain control characters (a newline would corrupt the ssh config even inside quotes)", path)
+		}
+	}
+	return nil
+}
+
+// renderSSHConfigValue renders a value as one ssh_config argument: plain
+// when it is a single token, otherwise a double-quoted argument —
+// ssh_config(5) lets a quoted argument contain spaces, and OpenSSH honors
+// `\"` and `\\` escapes inside one (verified against the real binary). The
+// round trip is closed by unquoteSSHValue when the block is parsed back.
+func renderSSHConfigValue(value string) string {
+	if !strings.ContainsAny(value, " 	") {
+		return value
+	}
+	const bs = byte(92) // backslash
+	var b strings.Builder
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c == '"' || c == bs {
+			b.WriteByte(bs)
+		}
+		b.WriteByte(c)
+	}
+	return `"` + b.String() + `"`
+}
+
+// unquoteSSHValue strips ssh_config quoted-argument syntax: a value wrapped
+// in double quotes loses its quotes and its `\"` / `\\` escapes; unquoted
+// values pass through unchanged.
+func unquoteSSHValue(value string) string {
+	if len(value) < 2 || value[0] != '"' || value[len(value)-1] != '"' {
+		return value
+	}
+	inner := value[1 : len(value)-1]
+	var b strings.Builder
+	for i := 0; i < len(inner); i++ {
+		if inner[i] == '\\' && i+1 < len(inner) {
+			i++
+		}
+		b.WriteByte(inner[i])
+	}
+	return b.String()
 }
 
 // parseSSHConfigParts splits content into managed/unmanaged segments. It is a
@@ -270,7 +344,10 @@ func renderManagedBlock(e sshConfigEntry) string {
 	}
 	b.WriteString("    Port " + e.Port + "\n")
 	if e.IdentityFile != "" {
-		b.WriteString("    IdentityFile " + e.IdentityFile + "\n")
+		// A path with spaces is legal — it lands as a QUOTED ssh_config
+		// argument (ssh_config(5)); validateSSHIdentityFile has already
+		// refused everything quoting cannot express.
+		b.WriteString("    IdentityFile " + renderSSHConfigValue(e.IdentityFile) + "\n")
 		b.WriteString("    IdentitiesOnly yes\n")
 	}
 	// Safe defaults, stated in the help: pin the host key on first use and
@@ -309,7 +386,7 @@ func parseManagedBlock(text string) (sshConfigEntry, error) {
 			continue
 		}
 		key, value, _ := strings.Cut(line, " ")
-		value = strings.TrimSpace(value)
+		value = unquoteSSHValue(strings.TrimSpace(value))
 		switch strings.ToLower(key) {
 		case "host":
 			e.Alias = firstExactPattern(value)
@@ -342,29 +419,38 @@ func firstExactPattern(value string) string {
 	return fields[0]
 }
 
-// unmanagedHostConflict reports whether an UNMANAGED line hosts an exact
-// `Host` pattern equal to alias (case-sensitive, ssh_config(5) semantics),
-// and at which 1-based line. Lines inside managed blocks are skipped.
-func unmanagedHostConflict(content string, alias string) (int, bool) {
+// scanHostAliasLines walks the parsed file and reports:
+//   - managedLine: the 1-based line of the `Host <alias>` pattern line inside
+//     the alias's MANAGED block (0 when the alias is not managed here);
+//   - unmanaged: the 1-based lines of UNMANAGED `Host` pattern lines whose
+//     pattern list contains alias exactly (case-sensitive, ssh_config(5)
+//     semantics).
+//
+// Line accounting mirrors the original unmanagedHostConflict arithmetic so
+// the numbers match the bytes on disk.
+func scanHostAliasLines(content, alias string) (managedLine int, unmanaged []int) {
 	parts, err := parseSSHConfigParts(content)
 	if err != nil {
 		// A structurally broken file is reported before this scan runs in
-		// every caller; treat it as no-conflict here (the add path errors on
-		// the parse first).
-		return 0, false
+		// every caller; treat it as no-occurrence here.
+		return 0, nil
 	}
 	lineNo := 0
 	for _, p := range parts {
 		if p.managed {
-			lineNo += strings.Count(p.text, "\n")
-			// A managed part's final line has no trailing "\n" inside text
-			// when it is the file's last line; add one conservatively.
-			if !strings.HasSuffix(p.text, "\n") {
-				lineNo++
+			if managedLine == 0 {
+				for idx, line := range splitLinesManaged(p.text) {
+					fields := strings.Fields(line)
+					if len(fields) >= 2 && strings.EqualFold(fields[0], "host") && fields[1] == alias {
+						managedLine = lineNo + idx + 1
+						break
+					}
+				}
 			}
+			lineNo += len(splitLinesManaged(p.text))
 			continue
 		}
-		for _, line := range splitLines(p.text) {
+		for _, line := range splitLinesManaged(p.text) {
 			lineNo++
 			trimmed := strings.TrimSpace(line)
 			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
@@ -376,12 +462,54 @@ func unmanagedHostConflict(content string, alias string) (int, bool) {
 			}
 			for _, pat := range strings.Fields(value) {
 				if pat == alias {
-					return lineNo, true
+					unmanaged = append(unmanaged, lineNo)
+					break
 				}
 			}
 		}
 	}
+	return managedLine, unmanaged
+}
+
+// splitLinesManaged splits a part's text into its PHYSICAL lines: a trailing
+// "\n" is a terminator, not an extra line (splitLines would yield a phantom
+// empty element for it and inflate every line number after the part).
+func splitLinesManaged(text string) []string {
+	lines := splitLines(text)
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	return lines
+}
+
+// unmanagedHostConflict reports whether an UNMANAGED line hosts an exact
+// `Host` pattern equal to alias (case-sensitive, ssh_config(5) semantics),
+// and at which 1-based line. Used by the FRESH-ADD path: addEntry appends
+// the managed block LAST, so any unmanaged occurrence would precede it and
+// shadow it (first obtained value wins).
+func unmanagedHostConflict(content string, alias string) (int, bool) {
+	if _, unmanaged := scanHostAliasLines(content, alias); len(unmanaged) > 0 {
+		return unmanaged[0], true
+	}
 	return 0, false
+}
+
+// unmanagedShadowsManaged is the position-aware conflict test used by add
+// and remove: an unmanaged `Host <alias>` line only shadows a managed block
+// when it PRECEDES it — ssh_config resolves first-obtained-value-wins, so a
+// later twin cannot shadow. When the alias has no managed block yet (a fresh
+// add appends last), any unmanaged occurrence would precede the new block
+// and shadows. The returned line is the 1-based position of the shadowing
+// (or would-shadow) unmanaged block.
+func unmanagedShadowsManaged(content, alias string) (int, bool) {
+	managedLine, unmanaged := scanHostAliasLines(content, alias)
+	if len(unmanaged) == 0 {
+		return 0, false
+	}
+	if managedLine == 0 || unmanaged[0] < managedLine {
+		return unmanaged[0], true
+	}
+	return unmanaged[0], false
 }
 
 // spliceAddEntry returns content with e's managed block added or replaced.
@@ -560,7 +688,10 @@ func (s *sshConfigStore) addEntry(e sshConfigEntry) (bool, error) {
 	}
 	added := false
 	err := s.mutate(func(content string) (string, error) {
-		if line, conflict := unmanagedHostConflict(content, e.Alias); conflict {
+		// Position-aware: an unmanaged `Host <alias>` line only shadows when
+		// it precedes the managed block (fresh adds append last, so any
+		// occurrence precedes a NEW block; updates keep the block in place).
+		if line, conflict := unmanagedShadowsManaged(content, e.Alias); conflict {
 			return "", fmt.Errorf("refusing to add %q: line %d of %s already has an unmanaged 'Host %s' block (it would shadow the managed entry); remove or rename that block yourself, or choose another alias", e.Alias, line, s.path, e.Alias)
 		}
 		next, err := spliceAddEntry(content, e)
@@ -573,23 +704,35 @@ func (s *sshConfigStore) addEntry(e sshConfigEntry) (bool, error) {
 	return added, err
 }
 
-// removeEntry removes one managed block. removed=false means there was no
-// managed block (an unmanaged Host line of the same name is left alone and
-// reported to the caller via the notManaged return).
-func (s *sshConfigStore) removeEntry(alias string) (removed, notManaged bool, err error) {
-	err = s.mutate(func(content string) (string, error) {
-		if _, conflict := unmanagedHostConflict(content, alias); conflict {
-			notManaged = true
-			return content, nil
-		}
+// sshRemoveResult is the outcome of one removeEntry call.
+type sshRemoveResult struct {
+	removed     bool  // a managed block for the alias was removed
+	notManaged  bool  // no managed block; only unmanaged Host lines match
+	managedLine int   // 1-based line of the removed block's `Host` line (0 when absent)
+	unmanaged   []int // 1-based lines of unmanaged `Host` lines matching the alias
+}
+
+// removeEntry removes one managed block. The unmanaged-conflict test is
+// POSITION-AWARE: an unmanaged `Host <alias>` line AFTER the managed block
+// cannot shadow it (ssh_config resolves first-obtained-value-wins), so it
+// never blocks a removal — the caller reports it instead, because once the
+// managed block is gone that unmanaged block is what resolves the alias.
+func (s *sshConfigStore) removeEntry(alias string) (sshRemoveResult, error) {
+	var res sshRemoveResult
+	err := s.mutate(func(content string) (string, error) {
+		res.managedLine, res.unmanaged = scanHostAliasLines(content, alias)
 		next, rerr := spliceRemoveEntry(content, alias)
 		if rerr != nil {
-			return content, nil // no managed entry: report, don't fail
+			// no managed entry: report, don't fail
+			if len(res.unmanaged) > 0 {
+				res.notManaged = true
+			}
+			return content, nil
 		}
-		removed = true
+		res.removed = true
 		return next, nil
 	})
-	return removed, notManaged, err
+	return res, err
 }
 
 // entries parses every managed block in the file (list verb). A missing file

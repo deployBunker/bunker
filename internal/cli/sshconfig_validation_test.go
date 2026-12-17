@@ -146,15 +146,30 @@ func TestSSHConfigAdd_RefusesPortOutOfRange(t *testing.T) {
 	}
 }
 
+// TestSSHConfigAdd_RefusesUnsafeKeyPath pins the IdentityFile values quoting
+// cannot express: quotes, backslashes, control characters and leading
+// comment starters. A path WITH spaces is legal now (rendered as a quoted
+// ssh_config argument — see sshconfig_audit_test.go); these shapes are not.
 func TestSSHConfigAdd_RefusesUnsafeKeyPath(t *testing.T) {
 	e := newSSHConfigTestEnv(t)
-	_, err := runSSHConfig(t, "add", "demo", "--file", e.confPath,
-		"--host", "10.1.2.3", "--key", "/tmp/a b/key", "--no-verify")
-	if err == nil {
-		t.Fatal("an IdentityFile with whitespace must be refused (it would corrupt the config line)")
+	e.writeConf("# operator config\n")
+	before := e.conf()
+	for _, key := range []string{
+		`/tmp/a"b`,      // a double quote cannot survive quoted-argument round-trips
+		`/tmp/a\b`,      // backslash: same class
+		"/tmp/a\nb",     // newline corrupts the config even inside quotes
+		"/tmp/a\x00b",   // NUL
+		"/tmp/a\x1fb",   // escape
+		"#comment-like", // leading '#': comment starter
+		";comment-starter",
+	} {
+		if _, err := runSSHConfig(t, "add", "demo", "--file", e.confPath,
+			"--host", "10.1.2.3", "--key", key, "--no-verify"); err == nil {
+			t.Fatalf("unsafe --key %q must be refused", key)
+		}
 	}
-	if !strings.Contains(err.Error(), "single token") {
-		t.Fatalf("refusal must name the rule: %v", err)
+	if e.conf() != before {
+		t.Fatalf("refused adds must not touch the file; file now:\n%s", e.conf())
 	}
 }
 
