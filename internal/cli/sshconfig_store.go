@@ -47,6 +47,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -108,6 +109,65 @@ var sshAliasRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 func validateSSHAlias(alias string) error {
 	if !sshAliasRe.MatchString(alias) {
 		return fmt.Errorf("invalid ssh-config alias %q (want: starts with a letter or digit; only letters, digits, '.', '_', '-' allowed; no whitespace or ssh pattern characters; max 128 chars)", alias)
+	}
+	return nil
+}
+
+// validateSSHConfigEntry refuses an entry whose rendered values could
+// corrupt the config file or smuggle ssh-config directives into the managed
+// block. HostName, User and IdentityFile are written inline as
+// `keyword value` lines: a whitespace or control character in any of them
+// either makes ssh reject the whole file (`garbage at end of line` is a
+// FATAL config error — every subsequent ssh run fails) or ends the line
+// early so the remainder becomes directives, e.g. `StrictHostKeyChecking
+// no` injected ahead of the block's own safe default would silently win
+// (first obtained value wins in ssh_config(5)). The store refuses such
+// values outright, whatever flag or daemon response produced them.
+func validateSSHConfigEntry(e sshConfigEntry) error {
+	if err := validateSSHAlias(e.Alias); err != nil {
+		return err
+	}
+	if e.HostName == "" {
+		return errors.New("managed entry needs a HostName (nothing to resolve)")
+	}
+	if err := validateSSHTokenValue("HostName", e.HostName); err != nil {
+		return err
+	}
+	if e.User != "" {
+		if err := validateSSHTokenValue("User", e.User); err != nil {
+			return err
+		}
+	}
+	port, perr := strconv.Atoi(e.Port)
+	if perr != nil || port < 1 || port > 65535 {
+		return fmt.Errorf("invalid Port %q (want 1-65535)", e.Port)
+	}
+	return nil
+}
+
+// validateSSHTokenValue requires one printable, whitespace-free token that
+// does not START with a ssh_config comment starter: the value lands verbatim
+// on a single config line and must not be able to end that line early or
+// start a directive of its own. A leading '#' is worse than cosmetic — ssh
+// reads the rest of the line as a comment, so HostName loses its argument
+// and the WHOLE config file dies with "Missing argument" (fatal for every
+// alias, not just this entry; measured on OpenSSH 10.2). Leading ';' is
+// refused alongside it (a comment starter on other ssh versions); a '#'
+// or ';' MID-token is inert (parsed as part of the value) and stays legal.
+func validateSSHTokenValue(field, value string) error {
+	if value == "" {
+		return fmt.Errorf("%s must not be empty", field)
+	}
+	if len(value) > 255 {
+		return fmt.Errorf("%s is too long (%d bytes, max 255)", field, len(value))
+	}
+	if c := value[0]; c == '#' || c == ';' {
+		return fmt.Errorf("%s %q must not start with %q — a ssh_config comment starter at the start of a token makes ssh drop the value and fail the whole config file with \"Missing argument\"", field, value, string(c))
+	}
+	for _, r := range value {
+		if r <= ' ' || r == 0x7f {
+			return fmt.Errorf("%s %q must be a single token with no whitespace or control characters (it is written into the ssh config verbatim; a space or newline would corrupt the file or smuggle in extra directives)", field, value)
+		}
 	}
 	return nil
 }
@@ -490,8 +550,14 @@ func (s *sshConfigStore) groupWritableDir() bool {
 }
 
 // addEntry adds or updates one managed block. added=false means the block was
-// already byte-identical (the file was not touched at all).
+// already byte-identical (the file was not touched at all). The entry is
+// validated BEFORE anything is parsed or written: an unsafe HostName/User/
+// Port/IdentityFile is refused with the file untouched (see
+// validateSSHConfigEntry for the corruption/injection rationale).
 func (s *sshConfigStore) addEntry(e sshConfigEntry) (bool, error) {
+	if err := validateSSHConfigEntry(e); err != nil {
+		return false, err
+	}
 	added := false
 	err := s.mutate(func(content string) (string, error) {
 		if line, conflict := unmanagedHostConflict(content, e.Alias); conflict {

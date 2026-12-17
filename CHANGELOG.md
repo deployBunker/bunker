@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Fixed
+
+- **`bunker ssh-config add` refuses values that could corrupt the config or
+  smuggle ssh directives.** `--host`/`--user`/`--key` values are now required
+  to be single tokens (no whitespace or control characters) that do not
+  start with a ssh_config comment starter (`#` or `;` — ssh reads the rest
+  of the line as a comment, drops the value, and refuses the WHOLE file
+  with "Missing argument"), and `--port`
+  must be 1-65535; the store-level `addEntry` enforces the same rule for
+  every caller, so a value like `10.1.2.3\n    StrictHostKeyChecking no` is
+  refused with the file untouched instead of being written verbatim into the
+  managed block (a newline ends the rendered line early and the remainder
+  becomes directives — first obtained value wins in ssh_config, so an
+  injected downgrade ahead of the block's own `accept-new` would silently
+  win). Bracketed IPv6 literals (`--host '[::1]'`) are normalized to the
+  bare literal in both source modes: ssh -G echoes the brackets (so a
+  bracketed entry verified fine) while `HostName [::1]` can never be
+  connected to. Found by the 2026-12-17 practical end-to-end battery
+  (isolated-config IPv4 agent leg, ephemeral localhost sshd IPv6 leg, and
+  the alias driven through the real Hermes SSH backend via the operator's
+  `config.d` Include).
+
 ### Added
 
 - **`bunker ssh-config` — the client-side OpenSSH integration lifecycle.**

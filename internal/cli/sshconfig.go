@@ -59,6 +59,29 @@ import (
 // operator asks otherwise.
 const defaultAgentLifetime = "4h"
 
+// normalizeSSHHostName strips the `[…]` wrapper ssh COMMAND LINES use for
+// IPv6 literals. ssh_config's HostName takes the bare literal (`HostName
+// ::1`); a bracketed value verifies fine under `ssh -G` (it echoes the
+// brackets) but can never be connected to, so the CLI normalizes instead of
+// writing a dead entry. A non-wrapped value passes through unchanged.
+func normalizeSSHHostName(host string) string {
+	if len(host) >= 3 && strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		return host[1 : len(host)-1]
+	}
+	return host
+}
+
+// validateSSHKeyFlagValue refuses --key values that would corrupt the
+// rendered `IdentityFile` line (the same single-token rule as HostName/User;
+// see validateSSHTokenValue). Checked BEFORE the existence probe so the
+// operator sees the real rule, not "file does not exist".
+func validateSSHKeyFlagValue(path string) error {
+	if err := validateSSHTokenValue("IdentityFile", path); err != nil {
+		return fmt.Errorf("--key: %w", err)
+	}
+	return nil
+}
+
 func NewSSHConfigCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ssh-config",
@@ -142,6 +165,9 @@ func newSSHConfigAddCommand() *cobra.Command {
 			}
 			if (agentID == "") == (host == "") {
 				return fmt.Errorf("choose exactly one source: --agent <id> (resolve via the daemon) or --host <host> (explicit target)")
+			}
+			if port > 65535 {
+				return fmt.Errorf("--port %d is out of range (ssh ports are 1-65535)", port)
 			}
 			if generateKey && agentID != "" {
 				return fmt.Errorf("--generate-key is only valid with --host: an agent's SSH key comes from the server (recover it with 'bunker key fetch <agent-id>')")
@@ -250,10 +276,10 @@ func newSSHConfigAddCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&serverName, "server", "", "Server alias (required unless BUNKER_SESSION_TARGET is set; mutating commands never fall back to the shared active default)")
 	cmd.Flags().StringVar(&agentID, "agent", "", "Register this agent (resolve user/host/key via the daemon)")
-	cmd.Flags().StringVar(&host, "host", "", "Explicit target host (alternative to --agent)")
-	cmd.Flags().StringVar(&user, "user", "", "SSH user (host mode; default: ssh's own login-name default)")
-	cmd.Flags().Uint32Var(&port, "port", 0, "SSH port (default 22)")
-	cmd.Flags().StringVar(&key, "key", "", "Identity file to point the entry at (agent mode default: ~/.bunker/keys/<agent-id>)")
+	cmd.Flags().StringVar(&host, "host", "", "Explicit target host (alternative to --agent); a single token with no whitespace or control characters (written into the ssh config verbatim); IPv6 literals: bare ::1 or [::1] (brackets are normalized away)")
+	cmd.Flags().StringVar(&user, "user", "", "SSH user (host mode; default: ssh's own login-name default; a single token, no whitespace)")
+	cmd.Flags().Uint32Var(&port, "port", 0, "SSH port (default 22; 1-65535)")
+	cmd.Flags().StringVar(&key, "key", "", "Identity file to point the entry at (agent mode default: ~/.bunker/keys/<agent-id>; a single-token path, no whitespace)")
 	cmd.Flags().BoolVar(&generateKey, "generate-key", false, "Host mode only: create a fresh ed25519 identity under the bunker state dir (never overwrites)")
 	cmd.Flags().BoolVar(&forwardAgent, "forward-agent", false, "Set ForwardAgent yes (unsafe: exposes your loaded agent keys to the remote host; see help)")
 	cmd.Flags().BoolVar(&noVerify, "no-verify", false, "Skip the post-write ssh -G verification (not recommended)")
@@ -303,6 +329,7 @@ func resolveAgentModeEntry(alias, agentID, serverName, keyFlag string, port uint
 		return sshConfigEntry{}, fmt.Errorf("resolve agent host: %w", err)
 	}
 	user, host, _ := strings.Cut(userAtHost, "@")
+	host = normalizeSSHHostName(host)
 
 	keyPath := keyFlag
 	if keyPath == "" {
@@ -310,6 +337,8 @@ func resolveAgentModeEntry(alias, agentID, serverName, keyFlag string, port uint
 		if err != nil {
 			return sshConfigEntry{}, err
 		}
+	} else if err := validateSSHKeyFlagValue(keyPath); err != nil {
+		return sshConfigEntry{}, err
 	}
 	if _, serr := os.Stat(keyPath); serr != nil {
 		return sshConfigEntry{}, fmt.Errorf("SSH key for agent %s not found at %s — recover it with 'bunker key fetch %s', or pass --key", agentID, keyPath, agentID)
@@ -331,7 +360,7 @@ func resolveAgentModeEntry(alias, agentID, serverName, keyFlag string, port uint
 func buildHostModeEntry(alias, host, user string, port uint32, key string, generateKey bool) (sshConfigEntry, *identityResult, error) {
 	e := sshConfigEntry{
 		Alias:    alias,
-		HostName: host,
+		HostName: normalizeSSHHostName(host),
 		User:     user,
 		Port:     sshConfigPortString(port),
 	}
@@ -349,6 +378,9 @@ func buildHostModeEntry(alias, host, user string, port uint32, key string, gener
 		return e, &res, nil
 	}
 	if key != "" {
+		if err := validateSSHKeyFlagValue(key); err != nil {
+			return e, nil, err
+		}
 		if _, err := os.Stat(key); err != nil {
 			return e, nil, fmt.Errorf("--key %s does not exist (create it or drop the flag)", key)
 		}
