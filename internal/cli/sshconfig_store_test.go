@@ -471,6 +471,12 @@ func TestSSHConfigStore_RefusesInsecurePerms(t *testing.T) {
 	if err := os.WriteFile(path, []byte("Host mine\n"), 0o664); err != nil { // group-writable file
 		t.Fatal(err)
 	}
+	// umask strips bits at WriteFile time too (the CI runner's umask 022 turns
+	// 0664 into 0644); chmod sets them regardless so the fixture is what the
+	// assertion names: a genuinely group-writable file.
+	if err := os.Chmod(path, 0o664); err != nil {
+		t.Fatal(err)
+	}
 	s2 := &sshConfigStore{path: path}
 	if _, err := s2.addEntry(sshConfigEntry{Alias: "a", HostName: "h", Port: "22"}); err == nil {
 		t.Fatal("group-writable config file must be refused")
