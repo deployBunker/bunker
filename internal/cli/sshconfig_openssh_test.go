@@ -494,3 +494,159 @@ func TestSSHBinaryMissing_IsActionable(t *testing.T) {
 		t.Fatalf("error should stay rooted in the ssh lookup: %v", err)
 	}
 }
+
+// --- Failed generation must leave no orphaned key files --------------------
+//
+// generateIdentity refused to OVERWRITE existing files, but a generation
+// that FAILED after ssh-keygen started used to leave whatever had been
+// written on disk: a partial private key (unusable), a keypair nobody ever
+// saw the public half of, and — worst — files that make every retry die
+// with "already exists" until the operator cleans up by hand. A failed
+// generation must clean up only what IT created (the pre-check guarantees
+// nothing pre-existed) and keep the refusal behavior for pre-existing files.
+
+func TestGenerateIdentity_SeamFailureLeavesNoOrphanFiles(t *testing.T) {
+	orig := sshKeygenSeam
+	defer func() { sshKeygenSeam = orig }()
+	dir := t.TempDir()
+
+	t.Run("partial private key only", func(t *testing.T) {
+		path := filepath.Join(dir, "partial")
+		sshKeygenSeam = func([]string) (string, error) {
+			// Simulate ssh-keygen dying mid-write (disk full / interrupt):
+			// a truncated private key exists, no .pub.
+			if err := os.WriteFile(path, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\ntrunc"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return "", errors.New("simulated: interrupted after writing the private key")
+		}
+		_, err := generateIdentity(path, "orphan")
+		if err == nil {
+			t.Fatal("expected the simulated failure to surface")
+		}
+		for _, p := range []string{path, path + ".pub"} {
+			if _, serr := os.Lstat(p); serr == nil {
+				t.Fatalf("orphaned key file left behind after failed generation: %s", p)
+			}
+		}
+	})
+
+	t.Run("complete-looking pair written then failure", func(t *testing.T) {
+		path := filepath.Join(dir, "pair")
+		sshKeygenSeam = func([]string) (string, error) {
+			if err := os.WriteFile(path, []byte("private"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path+".pub", []byte("ssh-ed25519 AAAA... comment\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return "", errors.New("simulated: failure after keygen wrote both files")
+		}
+		if _, err := generateIdentity(path, "orphan"); err == nil {
+			t.Fatal("expected the simulated failure to surface")
+		}
+		for _, p := range []string{path, path + ".pub"} {
+			if _, serr := os.Lstat(p); serr == nil {
+				t.Fatalf("orphaned key file left behind after failed generation: %s", p)
+			}
+		}
+	})
+
+	t.Run("retry after failure succeeds", func(t *testing.T) {
+		// The orphan cleanup exists so a retry is possible; pin that the
+		// retried generation actually lands a keypair. The retry writes a
+		// REAL keypair (the fingerprint step runs the real ssh-keygen -lf,
+		// which refuses garbage).
+		requireBinary(t, "ssh-keygen")
+		path := filepath.Join(dir, "retry")
+		realPriv := filepath.Join(dir, "real-source")
+		if out, err := exec.Command("ssh-keygen", "-t", "ed25519", "-f", realPriv, "-N", "", "-C", "retry-source").CombinedOutput(); err != nil {
+			t.Fatalf("ssh-keygen: %v\n%s", err, out)
+		}
+		attempt := 0
+		sshKeygenSeam = func([]string) (string, error) {
+			attempt++
+			if attempt == 1 {
+				if err := os.WriteFile(path, []byte("half-written"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				return "", errors.New("simulated first-attempt failure")
+			}
+			for _, pair := range [][2]string{{realPriv, path}, {realPriv + ".pub", path + ".pub"}} {
+				data, rerr := os.ReadFile(pair[0])
+				if rerr != nil {
+					t.Fatal(rerr)
+				}
+				if werr := os.WriteFile(pair[1], data, 0o600); werr != nil {
+					t.Fatal(werr)
+				}
+			}
+			return "", nil
+		}
+		if _, err := generateIdentity(path, "orphan"); err == nil {
+			t.Fatal("first attempt must fail")
+		}
+		if _, serr := os.Lstat(path); serr == nil {
+			t.Fatal("first attempt left an orphan; retry would refuse")
+		}
+		res, err := generateIdentity(path, "orphan")
+		if err != nil {
+			t.Fatalf("retry after failed generation must succeed: %v", err)
+		}
+		if res.PrivateKey != path {
+			t.Fatalf("retry reported the wrong path: %q", res.PrivateKey)
+		}
+	})
+}
+
+// The fingerprint step shells out to the REAL `ssh-keygen -lf`; a failure
+// there (garbage key) happens after files exist, so the same no-orphan
+// contract applies.
+func TestGenerateIdentity_FingerprintFailureLeavesNoOrphanFiles(t *testing.T) {
+	requireBinary(t, "ssh-keygen")
+	orig := sshKeygenSeam
+	defer func() { sshKeygenSeam = orig }()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "garbage")
+	sshKeygenSeam = func([]string) (string, error) {
+		// "Succeed" but write garbage the real `ssh-keygen -lf` fingerprint
+		// step (not seamed) will reject.
+		if err := os.WriteFile(path, []byte("not a key\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path+".pub", []byte("not a public key\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return "", nil
+	}
+	if _, err := generateIdentity(path, "orphan"); err == nil {
+		t.Fatal("expected the fingerprint step to fail on a garbage key")
+	}
+	for _, p := range []string{path, path + ".pub"} {
+		if _, serr := os.Lstat(p); serr == nil {
+			t.Fatalf("orphaned key file left behind after fingerprint failure: %s", p)
+		}
+	}
+}
+
+// Cleanup must never over-reach: a refusal because files ALREADY exist must
+// leave those files exactly as they were.
+func TestGenerateIdentity_RefusalKeepsPreExistingFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "keepme")
+	if err := os.WriteFile(path, []byte("operator's existing key\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".pub", []byte("operator's existing pub\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := generateIdentity(path, "no"); err == nil {
+		t.Fatal("expected the already-exists refusal")
+	}
+	if got := readThrough(t, path); got != "operator's existing key\n" {
+		t.Fatalf("pre-existing private key was modified:\n%s", got)
+	}
+	if got := readThrough(t, path+".pub"); got != "operator's existing pub\n" {
+		t.Fatalf("pre-existing public key was modified:\n%s", got)
+	}
+}

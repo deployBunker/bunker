@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -352,7 +353,13 @@ var sshKeygenSeam = func(args []string) (string, error) {
 
 // generateIdentity creates a new ed25519 keypair at path via the real
 // ssh-keygen. It refuses to overwrite anything — key lifecycle operations
-// must never destroy an existing identity as a side effect.
+// must never destroy an existing identity as a side effect — and a FAILED
+// generation leaves no orphaned key files behind: whatever ssh-keygen wrote
+// before failing (a truncated private key, an unreported keypair) is removed,
+// because the caller never received a public key to install and leftover
+// files would block every retry with "already exists". Only files this call
+// created are ever removed: the pre-check guarantees nothing pre-existed, so
+// an existing key is never touched.
 func generateIdentity(path, comment string) (identityResult, error) {
 	for _, p := range []string{path, path + ".pub"} {
 		if _, err := os.Stat(p); err == nil {
@@ -364,6 +371,20 @@ func generateIdentity(path, comment string) (identityResult, error) {
 			return identityResult{}, fmt.Errorf("create %s: %w", dir, err)
 		}
 	}
+	res, err := generateIdentityOnce(path, comment)
+	if err != nil {
+		if cleanupErr := removeOrphanedIdentityFiles(path); cleanupErr != nil {
+			return identityResult{}, fmt.Errorf("%v; additionally the orphaned key files could not be removed (%v) — remove %s and %s.pub manually before retrying", err, cleanupErr, path, path)
+		}
+		return identityResult{}, err
+	}
+	return res, nil
+}
+
+// generateIdentityOnce runs the keygen seam and reads back the generated
+// identity; every error return after the seam ran must be treated by the
+// caller as "files may exist on disk now".
+func generateIdentityOnce(path, comment string) (identityResult, error) {
 	if _, err := sshKeygenSeam([]string{"-t", "ed25519", "-f", path, "-N", "", "-C", comment}); err != nil {
 		return identityResult{}, fmt.Errorf("ssh-keygen: %w", err)
 	}
@@ -380,6 +401,22 @@ func generateIdentity(path, comment string) (identityResult, error) {
 		Fingerprint: fp,
 		PrivateKey:  path,
 	}, nil
+}
+
+// removeOrphanedIdentityFiles removes a failed generation's key files. It is
+// only ever called after the pre-existing-files check passed, so it can never
+// destroy an identity the operator had before the call.
+func removeOrphanedIdentityFiles(path string) error {
+	var problems []string
+	for _, p := range []string{path, path + ".pub"} {
+		if rmErr := os.Remove(p); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
+			problems = append(problems, fmt.Sprintf("%s: %v", p, rmErr))
+		}
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(problems, "; "))
 }
 
 // keyFingerprint returns the SHA256 fingerprint of a private/public key file

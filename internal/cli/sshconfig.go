@@ -210,6 +210,11 @@ func newSSHConfigAddCommand() *cobra.Command {
 			if warn := s.permWarning(); warn != "" {
 				_, _ = fmt.Fprintln(out, warn)
 			}
+			// Writing THROUGH a symlinked config is never silent: name the
+			// link and the file that will actually receive the block.
+			if target := s.symlinkTarget(); target != "" {
+				_, _ = fmt.Fprintf(out, "note: %s is a symlink to %s — the managed block is written to the target file; the link itself is preserved\n", confPath, target)
+			}
 
 			// Conflict check happens on the pre-write content; the store
 			// re-checks under the lock, this copy just fails fast.
@@ -432,6 +437,9 @@ func newSSHConfigRemoveCommand() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if target := s.symlinkTarget(); target != "" {
+				_, _ = fmt.Fprintf(out, "note: %s is a symlink to %s — the change is written to the target file; the link itself is preserved\n", confPath, target)
+			}
 
 			entry, err := s.findEntry(alias)
 			if err != nil {

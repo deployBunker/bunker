@@ -173,6 +173,88 @@ func TestSSHConfigAdd_RefusesUnsafeKeyPath(t *testing.T) {
 	}
 }
 
+// --- Provenance metadata (Server / Agent) injection — the review's P1 ------
+//
+// The metadata values are rendered verbatim onto the managed block's single
+// `# bunker: server=<server> agent=<agent>` COMMENT line. A value containing
+// a newline would end that comment early and smuggle live ssh directives
+// AHEAD of the block's safe defaults (first obtained value wins in
+// ssh_config(5)); the verify path inspects only the six resolution keys, so
+// a smuggled `UserKnownHostsFile /dev/null` would ride through with a green
+// report. The store must refuse such values before anything is written.
+
+func TestValidateSSHConfigEntry_RefusesNewlineDirectiveInjectionViaMetadata(t *testing.T) {
+	// The exact attack shape the independent review demonstrated: a newline +
+	// leading-whitespace directive in the Agent provenance metadata.
+	evilAgent := sshConfigEntry{Alias: "demo", HostName: "10.1.1.1", Port: "22",
+		Agent: "x\n    UserKnownHostsFile /dev/null"}
+	if err := validateSSHConfigEntry(evilAgent); err == nil {
+		t.Fatal("a newline-carrying Agent metadata value must be refused at the entry boundary")
+	} else if !strings.Contains(err.Error(), "single token") {
+		t.Fatalf("refusal must name the token rule, got: %v", err)
+	}
+	evilServer := sshConfigEntry{Alias: "demo", HostName: "10.1.1.1", Port: "22",
+		Server: "x\r\n    StrictHostKeyChecking no"}
+	if err := validateSSHConfigEntry(evilServer); err == nil {
+		t.Fatal("a CRLF-carrying Server metadata value must be refused")
+	}
+}
+
+func TestStore_AddEntry_RefusesUnsafeProvenanceMetadata(t *testing.T) {
+	e := newSSHConfigTestEnv(t)
+	e.writeConf("# operator config\n")
+	before := e.conf()
+	for _, entry := range []sshConfigEntry{
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Agent: "x\n    UserKnownHostsFile /dev/null"},
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Server: "s\n    ForwardAgent yes"},
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Agent: "a b"},    // space
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Server: "s\tt"},  // tab
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Agent: "a\rb"},   // CR
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Agent: "a\x00b"}, // NUL
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Agent: "a\x1fb"}, // escape
+		{Alias: "demo", HostName: "10.1.1.1", Port: "22", Server: strings.Repeat("s", 256)},
+	} {
+		if _, err := e2StoreAdd(e, entry); err == nil {
+			t.Fatalf("provenance metadata entry %+v must be refused", entry)
+		}
+	}
+	if e.conf() != before {
+		t.Fatalf("refused adds must not touch the file; file now:\n%s", e.conf())
+	}
+}
+
+// Valid metadata must keep working end to end: rendered once, parsed back,
+// and byte-identical on re-add (the idempotence contract depends on the
+// render/parse round trip staying exact).
+func TestStore_AddEntry_MetadataRoundTrip(t *testing.T) {
+	e := newSSHConfigTestEnv(t)
+	e.writeConf("# operator config\n")
+	entry := sshConfigEntry{Alias: "demo", HostName: "10.1.1.1", Port: "22", Server: "prod", Agent: "ag123"}
+	added, err := e2StoreAdd(e, entry)
+	if err != nil || !added {
+		t.Fatalf("valid metadata add: added=%v err=%v", added, err)
+	}
+	conf := e.conf()
+	if !strings.Contains(conf, "# bunker: server=prod agent=ag123\n") {
+		t.Fatalf("metadata line not rendered as intended:\n%s", conf)
+	}
+	s, err := openSSHConfigStore(e.confPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Server != "prod" || got[0].Agent != "ag123" {
+		t.Fatalf("parsed-back metadata wrong: %+v", got)
+	}
+	added, err = e2StoreAdd(e, entry)
+	if err != nil || added {
+		t.Fatalf("byte-identical re-add must be a no-op: added=%v err=%v", added, err)
+	}
+}
+
 // e2StoreAdd is the store-level helper: the same call addEntry makes, against
 // the test env's config path.
 func e2StoreAdd(e *sshConfigTestEnv, entry sshConfigEntry) (bool, error) {

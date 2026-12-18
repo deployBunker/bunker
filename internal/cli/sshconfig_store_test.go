@@ -331,6 +331,66 @@ func TestSSHConfigStore_ParseEntry(t *testing.T) {
 	}
 }
 
+// --- Unmanaged-conflict scan must accept every Host-line shape ssh accepts -
+//
+// ssh_config(5) separates a keyword from its arguments with any whitespace
+// (spaces OR tabs) or an optional '=' sign. The conflict scan used to cut on
+// a single space, so an unmanaged `Host<TAB>demo` line was invisible to it:
+// addEntry appended a managed block that the unmanaged block shadows
+// (first obtained value wins), and remove would not report the twin.
+
+func TestSSHConfigStore_UnmanagedHostConflict_LineShapeCoverage(t *testing.T) {
+	cases := []struct {
+		name string
+		line string
+		want bool
+	}{
+		{"space separated (positive control)", "Host demo\n", true},
+		{"tab separated", "Host\tdemo\n", true},
+		{"multiple spaces", "Host   demo\n", true},
+		{"leading tab", "\tHost demo\n", true},
+		{"glued equals form", "Host=demo\n", true},
+		{"spaced equals form", "Host = demo\n", true},
+		{"tab separated equals", "Host=\tdemo\n", true},
+		{"hostname keyword is not a Host line", "Hostname demo\n", false},
+		{"other keyword glued with equals", "IdentityFile=demo\n", false},
+		{"comment line", "# Host demo\n", false},
+		{"keyword without argument", "Host\n", false},
+		{"lone equals placeholder", "Host=\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			line, ok := unmanagedHostConflict(tc.line, "demo")
+			if ok != tc.want {
+				t.Fatalf("conflict = %v (line %d), want %v for %q", ok, line, tc.want, tc.line)
+			}
+			if ok && line != 1 {
+				t.Fatalf("conflict line = %d, want 1", line)
+			}
+		})
+	}
+}
+
+// The store-level consequence of the tab shape: add must REFUSE (the tab
+// block would shadow the fresh block) and leave the file untouched — the
+// probe's exact scenario, now pinned in the repo.
+func TestStore_AddEntry_RefusesTabSeparatedUnmanagedHost(t *testing.T) {
+	e := newSSHConfigTestEnv(t)
+	pre := "Host\tvictim\n    HostName 10.9.9.9\n    User bot\n"
+	e.writeConf(pre)
+	before := e.conf()
+	_, err := e2StoreAdd(e, sshConfigEntry{Alias: "victim", HostName: "10.1.1.1", Port: "22", User: "deploy"})
+	if err == nil {
+		t.Fatal("a tab-separated unmanaged 'Host' line must be treated as a shadowing conflict")
+	}
+	if !strings.Contains(err.Error(), "unmanaged") || !strings.Contains(err.Error(), "line 1") {
+		t.Fatalf("refusal must name the conflict and the line, got: %v", err)
+	}
+	if e.conf() != before {
+		t.Fatalf("refused add must leave the file untouched; file now:\n%s", e.conf())
+	}
+}
+
 func TestSSHConfigStore_WriteAtomicAndLock(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config")

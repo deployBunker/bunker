@@ -28,6 +28,12 @@ package cli
 //     <path>.bunker-lock, re-reads the file under the lock, and lands via a
 //     temp-file + rename in the same directory. Readers never see a torn
 //     file, and concurrent writers cannot lose each other's blocks.
+//   - Symlinks are followed only to a REGULAR FILE, and the atomic write
+//     lands on the resolved target — the link itself is never replaced (a
+//     dotfile-managed config stays one file). A dangling link, link loop,
+//     link to a directory/special file, or a link into a world-writable
+//     target directory is refused; the CLI prints the resolved target so
+//     writing through a link is never silent.
 //   - Fail-closed on structure and permissions: an unclosed or mismatched
 //     marker pair is an error (never a silent partial rewrite), and a
 //     world/group-writable config file or parent directory is refused with
@@ -121,8 +127,12 @@ func validateSSHAlias(alias string) error {
 // FATAL config error — every subsequent ssh run fails) or ends the line
 // early so the remainder becomes directives, e.g. `StrictHostKeyChecking
 // no` injected ahead of the block's own safe default would silently win
-// (first obtained value wins in ssh_config(5)). The store refuses such
-// values outright, whatever flag or daemon response produced them.
+// (first obtained value wins in ssh_config(5)). The provenance metadata
+// (Server / Agent) lands on the block's `# bunker: ...` COMMENT line, where
+// a newline would end the comment early and smuggle live directives ahead
+// of the safe defaults — the same rule applies (see
+// validateSSHMetadataValue). The store refuses such values outright,
+// whatever flag or daemon response produced them.
 func validateSSHConfigEntry(e sshConfigEntry) error {
 	if err := validateSSHAlias(e.Alias); err != nil {
 		return err
@@ -146,6 +156,12 @@ func validateSSHConfigEntry(e sshConfigEntry) error {
 	port, perr := strconv.Atoi(e.Port)
 	if perr != nil || port < 1 || port > 65535 {
 		return fmt.Errorf("invalid Port %q (want 1-65535)", e.Port)
+	}
+	if err := validateSSHMetadataValue("Server", e.Server); err != nil {
+		return err
+	}
+	if err := validateSSHMetadataValue("Agent", e.Agent); err != nil {
+		return err
 	}
 	return nil
 }
@@ -172,6 +188,31 @@ func validateSSHTokenValue(field, value string) error {
 	for _, r := range value {
 		if r <= ' ' || r == 0x7f {
 			return fmt.Errorf("%s %q must be a single token with no whitespace or control characters (it is written into the ssh config verbatim; a space or newline would corrupt the file or smuggle in extra directives)", field, value)
+		}
+	}
+	return nil
+}
+
+// validateSSHMetadataValue is the provenance rule for the entry's Server and
+// Agent metadata. The values are rendered verbatim onto the managed block's
+// single `# bunker: server=<server> agent=<agent>` COMMENT line: a newline
+// (or any other control character) would END that comment early and smuggle
+// live ssh_config directives AHEAD of the block's safe defaults — e.g.
+// `UserKnownHostsFile /dev/null` would TOFU-nullify the entry and still
+// verify green, because verification inspects only the resolution keys.
+// Whitespace is refused too, so the values also survive the parse-back
+// round trip (fields are split on whitespace) that keeps re-adds
+// byte-identical. Empty stays legal: it renders as the "-" placeholder.
+func validateSSHMetadataValue(field, value string) error {
+	if value == "" {
+		return nil
+	}
+	if len(value) > 255 {
+		return fmt.Errorf("%s metadata is too long (%d bytes, max 255)", field, len(value))
+	}
+	for _, r := range value {
+		if r <= ' ' || r == 0x7f {
+			return fmt.Errorf("%s metadata %q must be a single token with no whitespace or control characters (it is written verbatim into the managed block's provenance comment; a newline or space would end the comment early and smuggle live ssh directives ahead of the block's safe defaults)", field, value)
 		}
 	}
 	return nil
@@ -456,11 +497,11 @@ func scanHostAliasLines(content, alias string) (managedLine int, unmanaged []int
 			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 				continue
 			}
-			key, value, ok := strings.Cut(trimmed, " ")
-			if !ok || !strings.EqualFold(key, "host") {
+			pats, isHost := hostLinePatterns(trimmed)
+			if !isHost {
 				continue
 			}
-			for _, pat := range strings.Fields(value) {
+			for _, pat := range pats {
 				if pat == alias {
 					unmanaged = append(unmanaged, lineNo)
 					break
@@ -469,6 +510,41 @@ func scanHostAliasLines(content, alias string) (managedLine int, unmanaged []int
 		}
 	}
 	return managedLine, unmanaged
+}
+
+// hostLinePatterns reports whether a trimmed, non-comment config line is a
+// `Host` pattern line and, if so, returns its pattern list. ssh_config(5)
+// separates a keyword from its arguments with ANY whitespace (spaces or
+// tabs) or an optional '=' sign, optionally glued (`Host=demo`) or spaced
+// (`Host = demo`) — the conflict scan must recognize every shape ssh itself
+// accepts, or an unmanaged block written that way would be invisible to it
+// and shadow the managed block silently. The scan is exact-match on the
+// pattern list; wildcards are not a conflict here (the `ssh -G` verification
+// is what catches effective shadowing of any shape).
+func hostLinePatterns(trimmed string) ([]string, bool) {
+	fields := strings.Fields(trimmed)
+	if len(fields) == 0 {
+		return nil, false
+	}
+	key := fields[0]
+	args := fields[1:]
+	if eq := strings.Index(key, "="); eq >= 0 {
+		// Glued `Keyword=arg[=arg...]` form: the remainder after the first
+		// '=' is the first argument, any further whitespace-separated tokens
+		// follow.
+		args = append([]string{key[eq+1:]}, args...)
+		key = key[:eq]
+	}
+	if !strings.EqualFold(key, "host") {
+		return nil, false
+	}
+	var pats []string
+	for _, a := range args {
+		if a != "" && a != "=" { // a spaced `Host = demo` leaves a bare "=" token
+			pats = append(pats, a)
+		}
+	}
+	return pats, len(pats) > 0
 }
 
 // splitLinesManaged splits a part's text into its PHYSICAL lines: a trailing
@@ -610,10 +686,29 @@ func (s *sshConfigStore) read() ([]byte, error) {
 // mutate runs fn under the exclusive lock with a fresh read and lands the
 // result atomically. fn receives the current content (nil when the file does
 // not exist yet) and returns the new content.
+//
+// Symlink safety: the write lands on the symlink's RESOLVED target (temp
+// file + rename in the target's directory), never on the link itself —
+// renaming over a symlink would replace it with a regular file and leave
+// dotfile-manager setups with two silently diverging copies of the config.
+// The link is followed only to a regular file (see
+// resolveSSHConfigWritePath); every other shape is refused.
 func (s *sshConfigStore) mutate(fn func(content string) (string, error)) error {
-	mode, err := s.checkPerms()
+	writePath, err := resolveSSHConfigWritePath(s.path)
 	if err != nil {
 		return err
+	}
+	mode, err := checkSSHConfigPerms(writePath)
+	if err != nil {
+		return err
+	}
+	// The link's own directory matters too when it differs from the target's:
+	// it hosts the lock file, and anyone who can write there can swap the
+	// symlink itself to point somewhere else.
+	if linkDir := filepath.Dir(s.path); linkDir != filepath.Dir(writePath) {
+		if err := refuseWorldWritableDir(linkDir); err != nil {
+			return err
+		}
 	}
 	unlock, err := lockSSHConfigFile(s.path + lockSuffix)
 	if err != nil {
@@ -621,50 +716,119 @@ func (s *sshConfigStore) mutate(fn func(content string) (string, error)) error {
 	}
 	defer unlock()
 
-	current, err := s.read()
+	current, err := readSSHConfigContent(writePath)
 	if err != nil {
 		return err
 	}
-	next, err := fn(string(current))
+	next, err := fn(current)
 	if err != nil {
 		return err
 	}
-	if next == string(current) {
+	if next == current {
 		return nil // nothing to write
 	}
-	return writeAtomic(s.path, []byte(next), mode)
+	return writeAtomic(writePath, []byte(next), mode)
 }
 
-// checkPerms refuses to mutate an insecure target and resolves the mode any
-// rewrite must preserve. A NEW file lands as 0600. Policy:
+// resolveSSHConfigWritePath returns the path a mutation may write to. A
+// symlinked config is followed ONLY to a regular file — the safe case, where
+// the atomic temp+rename update replaces the target's bytes in place and the
+// symlink itself survives (and keeps pointing where the operator's dotfile
+// manager put it). Everything else fails closed: a dangling link, a link
+// loop, a link to a directory or any special file is refused with the reason
+// named, and the link is left exactly as found.
+func resolveSSHConfigWritePath(path string) (string, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return path, nil // fresh file: nothing to resolve
+		}
+		return "", fmt.Errorf("lstat %s: %w", path, err)
+	}
+	if fi.Mode()&os.ModeSymlink == 0 {
+		return path, nil
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", fmt.Errorf("%s is a symlink whose target cannot be resolved (%v); fix or remove the link and run bunker ssh-config again", path, err)
+	}
+	rfi, err := os.Lstat(resolved)
+	if err != nil {
+		return "", fmt.Errorf("lstat %s (the symlink target of %s): %w", resolved, path, err)
+	}
+	if !rfi.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is a symlink to %s, which is not a regular file (%s); refusing to manage it through the link", path, resolved, rfi.Mode())
+	}
+	return resolved, nil
+}
+
+// symlinkTarget returns the resolved write target when the config is a
+// symlink ("" when it is not). The CLI surfaces it so writing THROUGH a
+// link is never silent.
+func (s *sshConfigStore) symlinkTarget() string {
+	resolved, err := resolveSSHConfigWritePath(s.path)
+	if err != nil || resolved == s.path {
+		return ""
+	}
+	return resolved
+}
+
+// checkSSHConfigPerms refuses to mutate an insecure target and resolves the
+// mode any rewrite must preserve. A NEW file lands as 0600. Policy:
 //   - the config FILE must not be group/world-writable (OpenSSH itself
 //     refuses such a file with "Bad owner or permissions");
 //   - the parent directory must not be WORLD-writable (anyone could then
 //     replace the file); a group-writable directory is allowed but reported,
 //     because shared-group setups legitimately run that way.
-func (s *sshConfigStore) checkPerms() (os.FileMode, error) {
-	dir := filepath.Dir(s.path)
+//
+// path is the RESOLVED write target (a symlinked config is checked at the
+// file its link points at — that is the file ssh reads and the file a
+// mutation would replace).
+func checkSSHConfigPerms(path string) (fs.FileMode, error) {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return 0, fmt.Errorf("create %s: %w", dir, err)
 	}
-	di, err := os.Stat(dir)
-	if err != nil {
-		return 0, fmt.Errorf("stat %s: %w", dir, err)
-	}
-	if perm := di.Mode().Perm(); perm&0o002 != 0 {
-		return 0, fmt.Errorf("refusing to manage %s: directory %s is world-writable (%v); run: chmod o-w %s", s.path, dir, perm, dir)
+	if err := refuseWorldWritableDir(dir); err != nil {
+		return 0, err
 	}
 	mode := fs.FileMode(0o600)
-	if fi, err := os.Stat(s.path); err == nil {
+	if fi, err := os.Stat(path); err == nil {
 		if fi.IsDir() {
-			return 0, fmt.Errorf("%s is a directory", s.path)
+			return 0, fmt.Errorf("%s is a directory", path)
 		}
 		mode = fi.Mode().Perm()
 		if mode&0o022 != 0 {
-			return 0, fmt.Errorf("refusing to manage %s: file is group/world-writable (%v) and ssh itself would ignore it; run: chmod 600 %s", s.path, mode, s.path)
+			return 0, fmt.Errorf("refusing to manage %s: file is group/world-writable (%v) and ssh itself would ignore it; run: chmod 600 %s", path, mode, path)
 		}
 	}
 	return mode, nil
+}
+
+// refuseWorldWritableDir refuses a world-writable directory: anyone could
+// then replace the config (or, for a symlinked config, swap the link itself).
+func refuseWorldWritableDir(dir string) error {
+	di, err := os.Stat(dir)
+	if err != nil {
+		return fmt.Errorf("stat %s: %w", dir, err)
+	}
+	if perm := di.Mode().Perm(); perm&0o002 != 0 {
+		return fmt.Errorf("refusing to manage the ssh config: directory %s is world-writable (%v); run: chmod o-w %s", dir, perm, dir)
+	}
+	return nil
+}
+
+// readSSHConfigContent reads the config file's content; a missing file
+// yields empty content rather than an error.
+func readSSHConfigContent(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	return string(data), nil
 }
 
 // groupWritableDir reports whether the config's parent directory carries the
